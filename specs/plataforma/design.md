@@ -28,7 +28,7 @@ Servidor único en la UE (VM con Docker Compose; `docker-compose.yml` + `docker-
 | `app` | Node 22 slim, `npm run start -w apps/server` | ≤ 150 MB |
 | `postgres` | `postgres:17`, `shared_buffers=64MB`, `max_connections=30` | ≤ 150 MB |
 | `caddy` | TLS automático, cabeceras (`X-Robots-Tag: noindex, nofollow`, HSTS) | ≤ 30 MB |
-| `backup` | script `pg_dump` + `tar` por cron (03:00 Europe/Madrid) | puntual |
+| `backup` | script `pg_dump` + `tar` por `cron` del host (03:00 Europe/Madrid) | puntual |
 
 - **Copias** (Q6): `pg_dump -Fc` y `tar` del volumen `files` a `/backups/aeris-AAAAMMDD/`, cifradas con `age` (clave en gestor de secretos), copia **fuera del servidor principal** en la UE; retención 30 días (`find -mtime +30 -delete`). Restauración documentada y probada: `pg_restore` en BD vacía + extraer `tar`; PP-PLAT-07 la comprueba sobre una copia de prueba.
 - **Observabilidad mínima**: `GET /api/health` (BD y volumen), logs JSON `pino` a stdout (nunca correo, alias, cuerpos ni tokens: lista de redacción), contador de errores 5xx en el log; alerta externa de disponibilidad sobre `/api/health`.
@@ -134,7 +134,7 @@ la regla «esperar visto bueno / commit a petición» aplica al trabajo manual f
 
 Q9 un correo = un hospital; Q10 rol de plataforma y quién crea hospitales; Q11 qué pasa si un hospital tiene <2 admins; Q12 límite = inicio; Q13 redondeo de puntos; Q14 borrar preguntas con confirmaciones; Q15 alias único por hospital; Q16 nombre real vs alias. Todas con propuesta por defecto en este diseño y marcadas `[PENDIENTE]` en los módulos afectados.
 
-Cuestiones para el arquitecto (propuesta por defecto en el diseño): Q-A versiones exactas sin acceso al registro (se fijan en SP-01); Q-B ficheros en disco frente a almacenamiento S3 (el entorno de pruebas ya incluye `minio`); Q-C plan de pruebas de #2 sin código ejecutable (casos documentales).
+Cuestiones para el arquitecto (propuesta por defecto en el diseño): Q-A versiones exactas sin acceso al registro (se fijan en SP-01); Q-B ficheros en disco con proxy autenticado, sin MinIO (aprobado; el contrato de `files` oculta el almacenamiento tras una interfaz para poder pasar a S3 sin tocar los módulos); Q-C plan de pruebas de #2 sin código ejecutable (casos documentales).
 
 ## Tests por criterio
 

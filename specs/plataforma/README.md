@@ -49,6 +49,13 @@ Definir el diseño técnico global de AERIS (21 módulos, multi-hospital) antes 
 
 Ver preguntas Q9–Q16 de [`design.md`](design.md) §Preguntas abiertas. Ninguna regla se ha inventado: cada hueco tiene propuesta por defecto marcada.
 
+## Estado de criterios
+
+- CA-PLAT-02 — **cubierto en diseño, cerrado en SP-01** (versiones exactas; criterio de salida de L0a).
+- Decisiones de la revisión del arquitecto (#2): ficheros en disco sin MinIO; cron del host; `vite-plugin-pwa` después del piloto; Q9–Q16 pendientes del responsable en #1 (Q13: redondear solo al mostrar).
+
 ## Historial de cambios
+
+- 2026-12-25 — Aplicada la revisión del arquitecto (#2)
 
 - 2026-12-25 — Creado (#2)

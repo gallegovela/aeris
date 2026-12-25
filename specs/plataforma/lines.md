@@ -13,39 +13,38 @@ No se crean issues desde #2. El arquitecto decide el reparto.
 
 | Línea | Issues propuestos | Módulos | Depende de |
 | --- | --- | --- | --- |
-| L0 Base | 0a esqueleto monorepo + spike SP-01..06 + design tokens + CI + `test:stack`; 0b esquema BD completo + migración + seed; 0c `rules-engine` (permisos, fechas, ritmo) ; 0d `files`; 0e `hospitals`; 0f `layout` | PLAT, REG, FIL, HOS, NAV | — |
-| L1 Identidad | 1a `auth`; 1b `profiles`; 1c `landing` | M02, M17, M18, M01 | L0 |
-| L2 Contenido | 2a `modules` (M04–M06); 2b `question-bank` (M10, con M05 bibliografía como recurso compartido); 2c `library` | M04, M05, M06, M10, M11 | L1 |
-| L3 Residente | 3a `practice` motor + estudio (M07); 3b simulacros (M08, tras 3a); 3c `clinical-cases` (M09) | M07, M08, M09, M19 | L2 |
+| L0 Base | 0a `module:plataforma`: esqueleto monorepo + spike SP-01..06 (criterio de salida: columna «Exacta» rellena) + design tokens + CI + `test:stack` + esquema BD completo + migración + seed (un solo hijo; ver nota); 0b `module:rules-engine` (permisos, fechas, ritmo); 0c `module:files`; 0d `module:hospitals`; 0e `module:layout` | PLAT, REG, FIL, HOS, NAV | — |
+| L1 Identidad | 1a `module:auth`; 1b `module:profiles`; 1c `module:landing` | M02, M17, M18, M01 | L0 |
+| L2 Contenido | 2a `module:modules` (M04–M06); 2b `module:question-bank` (M10, con M05 bibliografía como recurso compartido); 2c `module:library` | M04, M05, M06, M10, M11 | L1 |
+| L3 Residente | 3a `module:practice` (motor + estudio M07 + simulacros M08, un solo hijo); 3b `module:clinical-cases` (M09) | M07, M08, M09, M19 | L2 |
 | L4 Seguimiento y logros | 4a `tracking`; 4b `achievements`; 4c `ranking` (tras 4a y 4b) | M12–M16 | L3 (4a), L1+`files` (4b) |
 
 ## Grafo
 
 ```mermaid
 flowchart TD
-  L0a[0a esqueleto+spike] --> L0b[0b BD+seed]
-  L0b --> L0c[0c rules-engine]
-  L0b --> L0d[0d files]
-  L0b --> L0e[0e hospitals]
-  L0c --> L0f[0f layout]
-  L0c & L0e --> L1a[1a auth] --> L1b[1b profiles]
+  L0a[0a esqueleto+spike+BD+seed] --> L0b[0b rules-engine]
+  L0a --> L0c[0c files]
+  L0a --> L0d[0d hospitals]
+  L0b --> L0e[0e layout]
+  L0b & L0d --> L1a[1a auth] --> L1b[1b profiles]
   L1a --> L1c[1c landing]
   L1b --> L2a[2a modules]
   L2a --> L2b[2b question-bank]
   L2a --> L2c[2c library]
-  L0d --> L2b
-  L2b --> L3a[3a estudio] --> L3b[3b simulacros]
-  L2b --> L3c[3c casos]
+  L0c --> L2b
+  L2b --> L3a[3a practice: estudio+simulacros]
+  L2b --> L3b[3b casos]
   L3a --> L4a[4a tracking]
-  L0d --> L4b[4b logros]
+  L0c --> L4b[4b logros]
   L1b --> L4b
   L4a & L4b --> L4c[4c ranking]
 ```
 
 ## Reglas para el paralelismo
 
-- Dentro de un mismo módulo, las piezas dependientes (p. ej. 3a→3b) van **fusionadas en orden**; no se abren a la vez.
-- Líneas L2 y L3c pueden avanzar en paralelo tras 2a; 4b es independiente de 3x.
+- Ningún hijo depende de otro del mismo módulo: M07+M08 van en un solo hijo (`practice`). **Excepción justificada**: 0a une esqueleto, spike y esquema de BD en un hijo porque el esquema no se puede desarrollar desde `main` sin el esqueleto; si resulta demasiado grande, el arquitecto decide la división.
+- Líneas L2 y 3b pueden avanzar en paralelo tras 2b; 4b es independiente de 3x.
 - Ninguna línea modifica `packages/shared` de otra: si necesita un tipo ajeno, lo importa; si falta, lo pide en el issue.
 - Pruebas globales de módulo (`module-test`) al cerrar cada línea.
 

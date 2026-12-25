@@ -27,6 +27,10 @@ Estados: `borrador` → `requisitos listos` → `diseñado` → `en desarrollo` 
 
 Agrupaciones justificadas (CA-PLAT-01): M05+M10 comparten edición de contenido pero se separan en dos carpetas por tamaño; M07+M08 comparten el motor de preguntas; M12+M13 comparten el cálculo de avance; M14+M15 comparten la entidad `achievement`; M03+M19 comparten el layout y el modo de prueba.
 
+La carpeta de un módulo se resuelve por la etiqueta del issue: `module:plataforma` → `specs/plataforma/` (no `platform`).
+
+**Los `PP-*` de los módulos se ejecutan en la PR de su hijo, no en #2.** El analista del hijo comprueba de nuevo que cada caso tiene comando y resultado comprobable.
+
 ## Documentos transversales (en `plataforma/`)
 
 - [`stack.md`](plataforma/stack.md): librerías, versiones y spike de compatibilidad.

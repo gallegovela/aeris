@@ -15,7 +15,7 @@ Requisitos: RF-PLAT-04, CA-PLAT-03, CA-PLAT-04. Motor: PostgreSQL 17 local. ORM:
 | --- | --- | --- |
 | `hospital` | `id`, `name`, `slug`, `status` (`active`/`archived`), `created_at` | `unique(slug)` |
 | `account` | `id`, `email` (citext), `email_verified_at`, `is_platform_admin` | `unique(email)` global |
-| `profile` | `id`, `hospital_id`, `account_id`, `alias`, `role` (`resident`/`tutor`/`admin`), `status` (`pending`/`active`/`rejected`/`suspended`), `course` (1–5), `join_date`, `created_at` | `unique(account_id)` (un perfil por cuenta, Q9); `unique(hospital_id, lower(alias))`; índice parcial `unique(hospital_id, account_id) where role='admin'` y trigger/servicio que limita a 2 admins activos por hospital |
+| `profile` | `id`, `hospital_id`, `account_id`, `alias`, `role` (`resident`/`tutor`/`admin`), `status` (`pending`/`active`/`rejected`/`suspended`), `course` (1–5), `join_date`, `admin_slot` (1/2, nulo si no es admin), `created_at` | `unique(account_id)` (un perfil por cuenta, Q9); `unique(hospital_id, lower(alias))`; **límite de 2 administradores por hospital en la propia BD**: `check ((role='admin') = (admin_slot is not null))`, `check (admin_slot in (1,2))` y `unique(hospital_id, admin_slot)`; así un tercer admin es imposible aunque falle el servicio. `admin_slot` coincide con `reserved_admin.slot` al vincular |
 | `reserved_admin` | `hospital_id`, `slot` (1/2), `email` | `unique(hospital_id, slot)`, `unique(email)`; vincula al primer acceso verificado |
 | `invitation` | `id`, `hospital_id`, `email`, `created_by`, `revoked_at` | `unique(hospital_id, email) where revoked_at is null`; `unique(email) where revoked_at is null` (un correo, un hospital) |
 | `magic_link` | `token_hash`, `email`, `expires_at`, `used_at` | `token_hash` PK; TTL 15 min |
@@ -53,7 +53,7 @@ Todo lo demás (confirmaciones, módulos, logros, baremo) es agregable. Los logr
 
 | Invariante (`CLAUDE.md`) | Implementación |
 | --- | --- |
-| Exactamente dos administradores | `reserved_admin` con 2 slots por hospital; un hospital sin los 2 cubiertos no puede activarse; no se puede suspender/crear/promocionar admins (servicio + test) |
+| Exactamente dos administradores | `reserved_admin` con 2 slots por hospital; `profile.admin_slot` con `unique(hospital_id, admin_slot)` y checks (restricción de BD, no solo servicio); un hospital sin los 2 cubiertos no puede activarse; no se puede suspender/crear/promocionar admins (servicio). Test de BD: insertar un tercer `role='admin'` en un hospital falla por la restricción (PP-HOS) |
 | Administradores fuera del ranking | el ranking filtra `role='resident' and status='active'` |
 | Alias único | por hospital, sin distinguir mayúsculas |
 | Correo único | global; un correo pertenece a un solo hospital (Q9) |

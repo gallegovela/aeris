@@ -2,7 +2,7 @@
 
 Requisitos: RF-PLAT-01, RF-PLAT-02, RNF-PLAT-02.
 
-> **Aviso sobre versiones**: en la etapa `design` no hay acceso al registro de npm, así que **no se han verificado números de versión exactos** y no se inventan. La tabla fija la **línea mayor** propuesta; el spike SP-01 resuelve la versión exacta (`npm install --save-exact`), la anota en la columna «Exacta» y la registra en `package-lock.json`. Hasta entonces CA-PLAT-02 queda parcialmente cubierto (ver pregunta Q-A del diseño).
+> **Aviso sobre versiones**: en la etapa `design` no hay acceso al registro de npm, así que **no se han verificado números de versión exactos** y no se inventan. La tabla fija la **línea mayor** propuesta; el spike SP-01 resuelve la versión exacta (`npm install --save-exact`), la anota en la columna «Exacta» y la registra en `package-lock.json`. CA-PLAT-02: «cubierto en diseño, cerrado en SP-01». SP-01 es **criterio de salida de L0a**: no se fusiona L0a con la columna «Exacta» vacía.
 
 ## Arquitectura de paquetes
 
@@ -42,13 +42,13 @@ Alternativa descartada: Next.js + Prisma (propuesto en las skills genéricas). M
 | Tailwind CSS | 4.x | SP-01 | Estilos con design tokens (`@theme`) | web |
 | shadcn/ui (Radix UI, `class-variance-authority`, `lucide-react`) | CLI vigente | SP-01 | Componentes accesibles (diálogos, pestañas, toasts) | web |
 | `react-hook-form` + `@hookform/resolvers` | 7.x / 5.x | SP-01 | Formularios con Zod | web |
-| `vite-plugin-pwa` | 1.x | SP-01 | PWA (instalable; caché del shell) | web |
+| `vite-plugin-pwa` | — | **después del piloto** (no se instala en L0) | PWA instalable; el modo sin conexión está fuera del piloto y ningún requisito lo pide aún | web |
 | Fuentes Lora e Inter (`@fontsource-variable/*`) | 5.x | SP-01 | Tipografías autoalojadas | web |
-| Vitest | 3.x/4.x (la que acepte Vite 7) | SP-01 | Unitarios e integración con BD real | todos |
+| Vitest | la única versión que declare compatible Vite 7 (se fija en SP-01) | SP-01 | Unitarios e integración con BD real | todos |
 | Playwright | 1.5x | SP-01 | e2e (incluye viewport móvil) | todos |
 | ESLint + typescript-eslint, Prettier | vigentes | SP-01 | `npm run lint` | todos |
 
-Sin dependencias adicionales para: enlace mágico y sesiones (código propio, ~150 líneas, ver `auth`), cifrado de justificantes (módulo `node:crypto`, AES-256-GCM), copias (`pg_dump` + `tar`), cron (contenedor `ofelia` o `cron` del host: ver design).
+Sin dependencias adicionales para: enlace mágico y sesiones (código propio, ~150 líneas, ver `auth`), cifrado de justificantes (módulo `node:crypto`, AES-256-GCM), copias (`pg_dump` + `tar`), cron (el `cron` del host, decidido por ser lo más simple; `ofelia` descartado por añadir un contenedor).
 
 ## Reglas de compatibilidad
 
