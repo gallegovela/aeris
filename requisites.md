@@ -2,7 +2,7 @@
 
 > Documento de análisis previo a la construcción desde cero de AERIS.
 > Fuentes analizadas:
-> - `AERIS_Guia_funcional_y_tecnica.docx` (guía funcional y técnica del cliente, generada con ChatGPT).
+> - `aeris.md` (guía funcional y técnica del cliente, generada con ChatGPT; transformación a Markdown del documento original).
 > - `Guia_modulos_AERIS.md` (definición funcional de módulos).
 > - `diseño/` (11 capturas de la aplicación de referencia, vista de administrador).
 > - `original/` (HTML guardado de la app de referencia: estructura, textos, formulario «Configurar módulo» y hoja de estilos).

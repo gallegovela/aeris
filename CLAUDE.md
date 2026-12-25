@@ -10,7 +10,7 @@ AERIS es el campus de formación de los residentes de Cirugía General y del Apa
 
 1. **Decisiones registradas** en `requisites.md` §6 «Registro de decisiones». Prevalecen sobre todo lo demás.
 2. `requisites.md`: análisis de requisitos, módulos (M01–M21), criterios de aceptación y cuestiones abiertas.
-3. `AERIS_Guia_funcional_y_tecnica.docx` y `Guia_modulos_AERIS.md`: definición funcional del cliente.
+3. `aeris.md` y `Guia_modulos_AERIS.md`: definición funcional del cliente.
 4. `diseño/`: capturas de referencia visual (vista de administrador).
 5. `original/`: HTML guardado de la app de ChatGPT. **Solo como referencia** de textos, campos y estilos. No copiar su arquitectura (dependía del alojamiento de ChatGPT).
 
