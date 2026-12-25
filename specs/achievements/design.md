@@ -1,0 +1,62 @@
+# Diseño técnico · Logros
+
+Requisitos: [README](README.md) · Tabla `achievement` en [data-model](../plataforma/data-model.md)
+
+## Esquemas (`packages/shared/src/achievements.schema.ts`)
+
+```ts
+export const Category = z.enum(["publication","research","congress","course","clinical_session","other"]);
+export const AchievementInput = z.object({
+  category: Category, title: z.string().trim().min(1).max(200),
+  doneOn: z.string().date(), description: z.string().max(2000).optional(),
+  proofFileId: z.string().uuid(),   // subido antes con POST /api/files/proofs
+});
+export const ReviewInput = z.discriminatedUnion("decision", [
+  z.object({ decision: z.literal("validate") }),
+  z.object({ decision: z.literal("return"), comment: z.string().trim().min(1).max(1000) }),
+]);
+export type AchievementRow = { id; category; title; doneOn:string; year:number; description:string|null; status:"pending"|"validated"|"returned"; reviewComment:string|null; proofFileId:string };
+export type AchievementStaffRow = AchievementRow & { alias:string; course:number };
+```
+
+## Servicio y repositorio
+
+`apps/server/src/achievements/achievements.service.ts`: `create(session, input)`; `listMine(session, year)`; `update(session, id, input)` (solo `pending|returned`; vuelve a `pending`); `remove(session, id)` (solo `pending`); `listForReview(scope, {year,status?,q?}): {rows; counts}`; `review(scope, id, input)` — `UPDATE … SET status=… WHERE id=$1 AND hospital_id=$2 AND status IN ('pending','returned') RETURNING`; 0 filas → 409. Año = `madridYear` de `done_on` (fecha pura → año de la cadena). `packages/db/src/achievements.ts`. El permiso de lectura del justificante lo concede `files.readFile` consultando `achievement`.
+
+## Endpoints
+
+| Método y ruta | Rol | Respuestas |
+| --- | --- | --- |
+| `POST /api/achievements` | residente activo | 201; 404 fichero ajeno; 422 |
+| `GET /api/achievements?year=` | residente | 200 `AchievementRow[]` |
+| `PUT /api/achievements/:id`, `DELETE /api/achievements/:id` | titular | 200/204; 409 si validado |
+| `GET /api/achievements/review?year=&status=&q=` | tutor, admin | 200 `{rows: AchievementStaffRow[], counts}` |
+| `POST /api/achievements/:id/review` | tutor, admin | 200; 409 ya validado; 422 sin comentario |
+
+Los logros **no son práctica privada**: el equipo docente del hospital puede leerlos.
+
+## Pantallas
+
+`/logros` (formulario `AchievementDialog` con `ProofUpload` y aviso de pacientes; lista por año), `/logros/validacion` (pestañas con contador, buscador, botones Validar / Devolver).
+
+## Errores
+
+| Error | HTTP | Mensaje |
+| --- | --- | --- |
+| `AlreadyReviewed` | 409 | Este logro ya está validado. |
+| `CommentRequired` | 422 | Indica el motivo de la devolución. |
+| `NotEditable` | 409 | Este logro ya no se puede modificar. |
+
+## Tests
+
+| CA | Test | Tipo |
+| --- | --- | --- |
+| CA-LOG-01/02/03/07 | `achievements.int.test.ts` | Vitest + BD |
+| CA-LOG-04 | `achievements.year.test.ts` | Vitest |
+| CA-LOG-05/06 | `achievements.authz.int.test.ts` | Vitest + BD |
+| CA-LOG-08 | `files.int.test.ts` (FIL) | Vitest |
+| UI | `e2e/achievements.spec.ts` | Playwright |
+
+## Historial de cambios
+
+- 2026-12-25 — Creado (#2)

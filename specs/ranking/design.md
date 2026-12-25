@@ -1,0 +1,57 @@
+# Diseño técnico · Ranking y baremo
+
+Requisitos: [README](README.md) · Fórmula y lógica pura: [rules-engine](../rules-engine/design.md) (`ranking.ts`)
+
+## Esquemas (`packages/shared/src/ranking.schema.ts`)
+
+```ts
+export const RubricInput = z.object({
+  studyPoints: z.number().min(0).max(100),
+  weights: z.object({ publication:z.number().min(0), research:..., congress:..., course:..., clinical_session:..., other:... }),
+});
+export type RankingRow = { position:number; label:string /* "Tú" | "Residente" | alias */; isSelf:boolean; total:number;
+  breakdown?: { study:number; achievements:Record<Category, { count:number; points:number }> } };  // breakdown solo para docentes y para la fila propia
+export type RankingView = { year:number; rows:RankingRow[]; rubric: RubricInput };
+```
+
+## Servicio
+
+`apps/server/src/ranking/ranking.service.ts`: `getRanking(actor, year): RankingView` — 1) `getOrCreateRubric(hospitalId, year)`; 2) `countConfirmationsInYear(hospitalId, year)` por residente (`confirmed_year = year`, solo preguntas vigentes de módulos obligatorios aplicables) y total de preguntas; 3) `sumValidatedByCategory(hospitalId, year)`; 4) `studyPoints` + pesos; 5) `rankRows` (empates). Si el actor es residente: `label` = «Tú»/«Residente» y se elimina `breakdown` de las filas ajenas y el alias. `updateRubric(scope, year, input)`.
+Módulos aplicables en el año: obligatorios, publicados, cuyo intervalo `[start,due]` toca el año natural o sin fechas. Repositorio `packages/db/src/ranking.ts` (solo `question_confirmation`, `achievement`, `rubric`, `profile`).
+
+## Endpoints
+
+| Método y ruta | Rol | Audiencia | Respuestas |
+| --- | --- | --- | --- |
+| `GET /api/ranking?year=` | activo | `staff` (para tutor/admin) / `self` (residente) | 200 `RankingView` |
+| `PUT /api/ranking/rubric/:year` | admin | `staff` | 200 `RubricInput`; 403; 422 |
+
+## Pantallas
+
+`/ranking` con selector de año, tabla y bloque de baremo; diálogo «Editar baremo» (solo admin).
+
+## Errores
+
+| Error | HTTP | Mensaje |
+| --- | --- | --- |
+| `InvalidYear` | 422 | Año no válido. |
+| `RubricInvalid` | 422 | Revisa los pesos del baremo. |
+
+## Seguridad
+
+El anonimizado se hace en el servidor (no se envían alias al residente). El ranking nunca lee tablas privadas.
+
+## Tests
+
+| CA | Test | Tipo |
+| --- | --- | --- |
+| CA-RNK-01/02/03/04/09 | `ranking.int.test.ts` | Vitest + BD |
+| CA-RNK-05 | `ranking.year.int.test.ts` | Vitest + BD |
+| CA-RNK-06 | `ranking.visibility.int.test.ts` | Vitest + BD |
+| CA-RNK-07 | `ranking.test.ts` (shared) | Vitest |
+| CA-RNK-08 | `rubric.int.test.ts` | Vitest + BD |
+| UI | `e2e/ranking.spec.ts` | Playwright |
+
+## Historial de cambios
+
+- 2026-12-25 — Creado (#2)

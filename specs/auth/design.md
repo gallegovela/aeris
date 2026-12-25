@@ -1,0 +1,67 @@
+# Diseño técnico · Autenticación
+
+Requisitos: [README](README.md) · Visión general: [plataforma/design](../plataforma/design.md) §Autenticación
+
+## Ficheros
+
+| Ruta | Contenido |
+| --- | --- |
+| `packages/shared/src/auth.schema.ts` | `MagicLinkRequest = z.object({ email: z.string().email().max(254) })`; `ProfileRequest = z.object({ alias: z.string().trim().min(2).max(30), role: z.enum(["resident","tutor"]), course: z.number().int().min(1).max(5).optional(), joinDate: z.string().date().optional() })` (curso obligatorio si `role=resident`) |
+| `apps/server/src/auth/tokens.ts` | `newToken(): { token:string; hash:string }` (32 B base64url; SHA-256) |
+| `apps/server/src/auth/auth.service.ts` | `requestMagicLink(email, ip): Promise<void>`; `redeem(token): Promise<{ sessionId:string }>`; `requestProfile(accountId, input): Promise<Profile>`; `logout(sessionId)` |
+| `apps/server/src/auth/mailer.ts` | `sendMagicLink(to, url)` con Nodemailer (`SMTP_URL`) |
+| `apps/server/src/auth/session.middleware.ts` | carga `Actor` desde la cookie |
+| `apps/server/src/auth/rate-limit.ts` | contador por clave (BD tabla `rate_limit(key, window_start, count)`) |
+| `packages/db/src/auth.ts` | `findInvitation(email)`, `findReservedAdmin(email)`, `insertMagicLink`, `consumeMagicLink` (UPDATE … WHERE used_at IS NULL AND expires_at > now() RETURNING), `createSession`, `deleteSessionsByAccount` |
+| `apps/web/src/routes/acceso/*.tsx` | formulario de correo, «Revisa tu correo», formulario de solicitud de perfil, estado «Solicitud pendiente» |
+
+## Endpoints
+
+| Método y ruta | Auth | Cuerpo | Respuestas |
+| --- | --- | --- | --- |
+| `POST /api/auth/magic-link` | — | `MagicLinkRequest` | 202 siempre; 429 límite |
+| `GET /api/auth/callback?token=` | — | — | 302 a `/` con cookie; 400 token inválido/caducado |
+| `POST /api/auth/logout` | sesión | — | 204 |
+| `POST /api/profiles/request` | cuenta sin perfil | `ProfileRequest` | 201 `Profile` (`pending`); 409 alias repetido en el hospital; 409 ya tiene perfil |
+| `GET /api/me` | sesión | — | ver layout |
+
+El hospital del perfil solicitado sale de la `invitation` del correo. Alias provisional del admin reservado: parte local del correo; podrá cambiarlo en M18.
+
+## Flujo
+
+```mermaid
+sequenceDiagram
+  U->>API: POST /auth/magic-link {email}
+  API->>DB: invitation/reserved?
+  API-->>U: 202
+  API->>SMTP: enlace (si procede)
+  U->>API: GET /auth/callback?token
+  API->>DB: consume token, crea session
+  API-->>U: 302 + cookie
+```
+
+## Errores
+
+| Error | HTTP | Mensaje |
+| --- | --- | --- |
+| `RateLimited` | 429 | Demasiados intentos. Inténtalo más tarde. |
+| `InvalidToken` | 400 | El enlace no es válido o ha caducado. |
+| `AliasTaken` | 409 | Ese alias ya está en uso. |
+
+## Seguridad
+
+Token solo se guarda como hash; cookie `HttpOnly; Secure; SameSite=Lax`; el correo no aparece en logs (se registra hash corto); `Referrer-Policy: no-referrer` en el callback.
+
+## Tests
+
+| CA | Test | Tipo |
+| --- | --- | --- |
+| CA-AUT-01..03,06 | `auth.int.test.ts` (lee el correo en `mailpit:8025`) | Vitest + BD |
+| CA-AUT-04 | `access-states.int.test.ts` | Vitest + BD |
+| CA-AUT-05 | `course.test.ts` | Vitest |
+| CA-AUT-07 | `rate-limit.int.test.ts` | Vitest + BD |
+| Flujo completo | `e2e/login.spec.ts` | Playwright |
+
+## Historial de cambios
+
+- 2026-12-25 — Creado (#2)
