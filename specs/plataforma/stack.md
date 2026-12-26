@@ -70,7 +70,7 @@ Se ejecuta en el primer issue hijo de la línea Base (L0). Resultado: tabla «Ex
 | --- | --- | --- | --- |
 | SP-01 | Esqueleto del monorepo con todas las librerías de la tabla | `npm ci && npm ls --all` | Sale 0, sin `invalid`/`UNMET`/duplicados de zod/react |
 | SP-02 | Build y typecheck | `npm run typecheck && npm run build` | Sale 0 en todos los workspaces |
-| SP-03 | Tests | `npm test` (Vitest con una consulta real a PostgreSQL) y `npx playwright test` (un e2e que abre `/` y `/api/health`) | Sale 0 |
+| SP-03 | Tests | `npm test` (Vitest, proyecto `unit`), `npm run test:integration` (Vitest con una consulta real a PostgreSQL, dentro de `tests`) y `npx playwright test` (un e2e que abre `/` y `/api/health`) | Sale 0 |
 | SP-04 | Arranque con PostgreSQL y Garage externos | `npm run test:stack:up` (el compose solo define `web`, `mailpit`, `tests`, unidos a `gvinfra`) y `curl -fsS http://web:3000/api/health` | `{"status":"ok","db":"up","storage":"up"}`; `docker compose -f docker-compose.test.yml config` no contiene `postgres`, `garage` ni `minio`; con las credenciales de pruebas, `psql` contra la BD de producción falla con permiso denegado y el bucket de producción devuelve acceso denegado (rol de BD y claves S3 de pruebas distintos de los de producción) |
 | SP-05 | Consumo en reposo | `docker stats --no-stream` (o `/proc/<pid>/status`) tras 60 s del arranque | app ≤ 150 MB RSS, PostgreSQL ≤ 150 MB con `shared_buffers=64MB` |
 | SP-06 | Sharp, tipo real, S3 y correo | Subir un PNG con EXIF y un fichero DICOM falso (`DICM` en offset 128); guardar y leer un objeto en el bucket `aeris-test` de Garage vía `FileStorage`; enviar un correo a Mailpit | EXIF eliminado; DICOM rechazado; objeto recuperado idéntico; correo en `mailpit:8025` |

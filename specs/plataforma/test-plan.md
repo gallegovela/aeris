@@ -121,6 +121,7 @@ Ejecutar desde la raíz del repositorio, en la rama de la PR. Para PP-PLAT-11..1
   2. `npm run test:stack:run -- npm run check:versions`
   3. `grep -nE '"[^"]+": *"[\^~]' package.json apps/server/package.json apps/web/package.json packages/shared/package.json packages/db/package.json`
   4. `npm run test:stack:run -- npx vitest run scripts/check-versions.test.ts`
+- **Nota de alcance**: `check:versions` exige una sola versión solo a `SINGLETONS` y a las dependencias directas, no a toda la dependencia transitiva.
 - **Resultado esperado**: (1) sale 0 sin `invalid` ni `UNMET`; (2) sale 0 e imprime `OK`; (3) no imprime nada; (4) sale 0 e incluye casos de `^`, de `zod` duplicado y uno correcto.
 
 ### PP-PLAT-13 — Columna «Exacta» rellena (CA-PLAT-10, #4)
@@ -140,16 +141,17 @@ Ejecutar desde la raíz del repositorio, en la rama de la PR. Para PP-PLAT-11..1
 - **Pasos**:
   1. `npm run test:stack:run -- bash scripts/spike/sp-01.sh`, y lo mismo con `sp-02.sh`, `sp-03.sh`, `sp-04.sh`, `sp-06.sh`
   2. `npm run test:stack:run -- bash scripts/spike/sp-05.sh`
-  3. `DATABASE_URL=postgres://u:p@postgres:5432/aeris S3_BUCKET=aeris-test bash scripts/test-stack.sh up; echo "salida=$?"`
-  4. `DATABASE_URL=postgres://u:p@postgres:5432/aeris_test S3_BUCKET=aeris bash scripts/test-stack.sh up; echo "salida=$?"`
-- **Resultado esperado**: (1) cada uno sale 0; el de `sp-04.sh` imprime `permission denied` (psql con el rol de pruebas contra la BD de producción) y `AccessDenied` (bucket de producción con las claves de pruebas) y termina con `ISOLATION OK`; (2) sale 0 e imprime RSS de la app ≤ 150 MB (si no se puede medir en el runner, ⏭️ con el motivo); (3) y (4) imprimen el mensaje de guarda y `salida=1` **sin** haber llamado a Docker.
+  3. Crear un `docker` falso: `d=$(mktemp -d); printf '#!/bin/sh\ntouch %s/llamado\nexit 99\n' "$d" > "$d/docker"; chmod +x "$d/docker"` y ejecutar `PATH="$d:$PATH" DATABASE_URL=postgres://u:p@postgres:5432/aeris S3_BUCKET=aeris-test bash scripts/test-stack.sh up; echo "salida=$?"; test ! -e "$d/llamado" && echo SIN_DOCKER`
+  4. Lo mismo con `PATH="$d:$PATH" DATABASE_URL=postgres://u:p@postgres:5432/aeris_test S3_BUCKET=aeris bash scripts/test-stack.sh up; echo "salida=$?"; test ! -e "$d/llamado" && echo SIN_DOCKER` (reutiliza el mismo `$d`; borrar `llamado` antes si existe)
+  5. `env -u PROD_DB_PROBE_URL bash scripts/spike/sp-04.sh; echo "salida=$?"`
+- **Resultado esperado**: (1) cada uno sale 0; el de `sp-04.sh` imprime `permission denied` (psql con el rol de pruebas contra la BD de producción) y `AccessDenied` (bucket de producción con las claves de pruebas) y termina con `ISOLATION OK`; (2) sale 0 e imprime RSS de la app ≤ 150 MB (si no se puede medir en el runner, ⏭️ con el motivo); (3) y (4) imprimen el mensaje de guarda, `salida=1` y `SIN_DOCKER` (el `docker` falso, que saldría con 99, no se ha llamado); (5) imprime `salida` distinto de 0 con un mensaje que nombra `PROD_DB_PROBE_URL` (no se salta en silencio).
 
 ### PP-PLAT-15 — Lint, typecheck, tests y build (CA-PLAT-11, #4)
 
 - **Cubre**: CA-PLAT-11
 - **Tipo**: automático
-- **Pasos**: `npm run test:stack:run -- npm run lint`; `npm run test:stack:run -- npm run typecheck`; `npm run test:stack:run -- npm test`; `npm run test:stack:run -- npm run build`
-- **Resultado esperado**: los cuatro salen 0. `npm test` incluye `packages/db/src/client.test.ts` (consulta real a PostgreSQL de `gvinfra`, no saltada) y `apps/server/src/health.test.ts`; el resumen de Vitest no muestra tests omitidos (`skipped`) en `client.test.ts`.
+- **Pasos**: `npm run test:stack:run -- npm run lint`; `npm run test:stack:run -- npm run typecheck`; `npm run test:stack:run -- npm test`; `npm run test:stack:run -- npm run test:integration`; `npm run test:stack:run -- npm run build`
+- **Resultado esperado**: los cinco salen 0. `npm test` ejecuta el proyecto `unit` (incluye `apps/server/src/health.test.ts`) sin BD. `npm run test:integration` ejecuta `packages/db/src/client.test.ts` (consulta real a PostgreSQL de `gvinfra`) y el resumen de Vitest lo muestra como **pasado**, no omitido (`skipped` = 0).
 
 ### PP-PLAT-16 — Design tokens en un único sitio (RF-PLAT-13, #4)
 
@@ -165,8 +167,8 @@ Ejecutar desde la raíz del repositorio, en la rama de la PR. Para PP-PLAT-11..1
 - **Cubre**: CA-PLAT-11
 - **Tipo**: automático / curl
 - **Pasos**:
-  1. `npm run test:stack:run -- curl -fsS http://web:3000/api/health`
-  2. `npm run test:stack:run -- curl -fsS http://web:3000/`
+  1. `npm run test:stack:run -- curl -fsS http://web:3000/api/health` (se ejecuta dentro de `tests`: `web` solo se resuelve en la red `gvinfra`)
+  2. `npm run test:stack:run -- curl -fsSI http://web:3000/` y `npm run test:stack:run -- curl -fsS http://web:3000/`
   3. `npm run test:stack:run -- npx playwright test`
   4. `docker compose -f docker-compose.test.yml config --services`
   5. `docker compose -f docker-compose.yml config --services`
@@ -178,8 +180,8 @@ Ejecutar desde la raíz del repositorio, en la rama de la PR. Para PP-PLAT-11..1
 
 - **Cubre**: CA-PLAT-11
 - **Tipo**: automático (estático)
-- **Pasos**: `for s in "npm ci" "check:specs" "check:versions" "npm run lint" "npm run typecheck" "npm test" "npm run build" "test:stack:up" "test:stack:down"; do grep -q -- "$s" .github/workflows/ci.yml || echo FALTA "$s"; done` y `grep -nE "uses: [^@]+@(v?[0-9]+)?$|@main|@master" .github/workflows/ci.yml`
-- **Resultado esperado**: no imprime ninguna línea `FALTA`; la segunda orden no imprime nada (acciones fijadas a versión exacta, no a rama). Que la CI esté en verde en la propia PR lo comprueba el arquitecto en la etapa `merge`.
+- **Pasos**: `for s in "npm ci" "check:specs" "check:versions" "npm run lint" "npm run typecheck" "npm test" "test:integration" "npm run build" "test:stack:up" "test:stack:down" "ionos-l1-test"; do grep -q -- "$s" .github/workflows/ci.yml || echo FALTA "$s"; done` y `grep -E "uses:" .github/workflows/ci.yml | grep -vE "uses: [^@]+@(v[0-9]+\.[0-9]+\.[0-9]+|[0-9a-f]{40})( |$)"`
+- **Resultado esperado**: no imprime ninguna línea `FALTA`; la segunda orden no imprime nada (toda acción va fijada a `@vX.Y.Z` o SHA de 40 caracteres; `@v4`, `@main` y `@master` aparecerían). Que la CI esté en verde en la propia PR lo comprueba el arquitecto en la etapa `merge`.
 
 ## Comprobaciones manuales
 
@@ -193,6 +195,7 @@ Ninguna.
 
 ## Historial de cambios
 
+- 2026-12-26 — Revisión del arquitecto en #4: `docker` falso en PP-PLAT-14, `test:integration` en PP-PLAT-15, `curl` dentro de `tests` en PP-PLAT-17, patrón de acciones en PP-PLAT-18, alcance en PP-PLAT-12 (#4)
 - 2026-12-26 — PP-PLAT-11..18 para CA-PLAT-01, 02, 10 y 11 del esqueleto 0a-1 (#4)
 - 2026-12-25 — Creado (#2)
 - 2026-12-25 — Casos documentales sin stack; PP-PLAT-02..04 reforzados; SP-01..06 y PP-PLAT-07 marcados no ejecutables (#2)

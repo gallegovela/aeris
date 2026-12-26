@@ -174,7 +174,8 @@ packages/db/              src/client.ts (pool `pg` + `drizzle`), src/index.ts; s
 | `dev:web` | `npm run dev -w @aeris/web` (Vite, proxy `/api` → `:3000`) | segunda terminal; sin `concurrently` |
 | `lint` | `eslint .` | falla con avisos (`--max-warnings 0`) |
 | `typecheck` | `npm run typecheck --workspaces --if-present` (cada workspace: `tsc --noEmit -p .`) | |
-| `test` | `vitest run` (config raíz con `projects` por workspace) | incluye una consulta real a PostgreSQL (§Prueba de BD) |
+| `test` | `vitest run --project unit` | solo el proyecto `unit`; no necesita BD ni red (§Prueba de BD) |
+| `test:integration` | `vitest run --project integration` | solo `packages/db/src/client.test.ts`; se lanza únicamente dentro de `tests` (`test:stack:run -- npm run test:integration`) |
 | `build` | `npm run build --workspaces --if-present` (web: `vite build`; server: `tsc -p tsconfig.build.json`) | server sirve `apps/web/dist` |
 | `start` | `node apps/server/dist/index.js` | |
 | `check:specs` | `tsx scripts/check-specs.ts` | CA-PLAT-01 |
@@ -198,6 +199,8 @@ Sin argumentos; ejecuta desde la raíz. Lee `specs/README.md`, extrae de la tabl
 1. En el `package.json` raíz y en los de todos los workspaces, cada valor de `dependencies`, `devDependencies`, `optionalDependencies` y `overrides` debe ser una versión exacta (`/^\d+\.\d+\.\d+(-[\w.]+)?$/`) o `"*"`/`workspace:*` solo para los paquetes `@aeris/*`. Cualquier `^`, `~`, `>`, `<`, `x`, `latest` o rango es error.
 2. La misma librería directa declarada en varios workspaces lleva **la misma versión**.
 3. En `package-lock.json`, `zod`, `react`, `react-dom`, `typescript`, `drizzle-orm`, `hono` y `@aws-sdk/client-s3` aparecen con **una sola versión** (todas las entradas `node_modules/**/<nombre>`). Lista exportada `SINGLETONS`.
+
+**Alcance de CA-PLAT-02**: la versión única se exige solo a `SINGLETONS` y a las dependencias directas (regla 2). No se exige a toda la dependencia transitiva, porque forzar una sola versión de todo el árbol es inviable. `tsx` y Node (`.nvmrc`) llevan versión exacta (no «4.x»).
 4. `engines.node` del raíz coincide con la major de `.nvmrc`.
 
 Test unitario `scripts/check-versions.test.ts` con fixtures en memoria: un caso con `^1.0.0`, otro con dos versiones de `zod` y uno correcto.
@@ -252,22 +255,25 @@ export function createApp(deps: { checkDb: () => Promise<boolean>; checkStorage:
 
 ### Prueba de BD (SP-03)
 
-`packages/db/src/client.test.ts`: con `DATABASE_URL`, `createPool` y `select 1 as ok` devuelve `ok = 1`. Se ejecuta con `npm run test:stack:run -- npm test`; sin `DATABASE_URL` el test se **salta explícitamente** (`describe.skipIf`) solo fuera de `test:stack` y de la CI (en esos entornos la variable existe siempre y su ausencia es un fallo: `expect(process.env.DATABASE_URL).toBeDefined()` cuando `CI=true`).
+Vitest con dos proyectos en la config raíz: `unit` (todos los `*.test.ts` salvo el de BD; sin BD) e `integration` (solo `packages/db/src/client.test.ts`). `npm test` ejecuta `unit`; `npm run test:integration` ejecuta `integration` y solo se lanza dentro de `tests` (`npm run test:stack:run -- npm run test:integration`).
+
+`client.test.ts`: con `DATABASE_URL`, `createPool` y `select 1 as ok` devuelve `ok = 1`. **No usa `skipIf` ni depende de `CI`**: si falta `DATABASE_URL`, el test falla (`expect(process.env.DATABASE_URL).toBeDefined()`).
 
 ### Compose
 
 - `docker-compose.yml`: `app` (build del `Dockerfile`, `env_file`/`environment` por variables, `networks: [gvinfra]`, `restart: unless-stopped`, `healthcheck` con `GET /api/health`); `networks: { gvinfra: { external: true } }`. **Sin** `postgres`, `garage` ni `minio`. Caddy solo si Q-F lo requiere.
 - `docker-compose.test.yml`: `web` (misma imagen, puerto 3000 solo en la red, `env_file: .env.test`), `mailpit` (imagen oficial, 1025/8025) y `tests` (imagen de build con todo el árbol, Playwright y navegadores, `command: sleep infinity`, `env_file: .env.test`); los tres con `networks: [gvinfra]` (externa). **Sin** `postgres` ni `minio`. Se retira la referencia a `postgres`/`minio` que traiga el compose de pruebas actual.
-- `scripts/test-stack.sh up`: (1) lee `.env.test` (las variables ya exportadas en el entorno tienen **prioridad** sobre el fichero); (2) **antes de llamar a Docker**, falla con código 1 y el mensaje `DATABASE_URL debe apuntar a aeris_test` o `S3_BUCKET debe ser aeris-test` si `DATABASE_URL` no termina en `/aeris_test` o `S3_BUCKET` ≠ `aeris-test` (§Aislamiento); (3) `docker compose -f docker-compose.test.yml up -d --build`; (4) espera hasta 60 s a que `curl -fsS http://web:3000/api/health` devuelva `status":"ok"`; si no, sale 1 con los logs de `web`.
+- `scripts/test-stack.sh up`: (1) lee `.env.test` (las variables ya exportadas en el entorno tienen **prioridad** sobre el fichero); (2) **antes de llamar a Docker**, falla con código 1 y el mensaje `DATABASE_URL debe apuntar a aeris_test` o `S3_BUCKET debe ser aeris-test` si `DATABASE_URL` no termina en `/aeris_test` o `S3_BUCKET` ≠ `aeris-test` (§Aislamiento); (3) `docker compose -f docker-compose.test.yml up -d --build`; (4) espera hasta 60 s a que `docker compose -f docker-compose.test.yml exec -T tests curl -fsS http://web:3000/api/health` devuelva `"status":"ok"`; si no, sale 1 con los logs de `web`. El nombre `web` solo se resuelve dentro de la red `gvinfra`, así que **todo `curl` a `http://web:3000` se ejecuta dentro de `tests`**, nunca desde el host (también en PP-PLAT-17).
+- **Pipeline** (fuera de `specs/` y de la PR del desarrollador; lo aplica el responsable): `issue-pipeline.yml` (≈ líneas 592 y 796) menciona `postgres` y `minio` en los prompts de `testPR` y `module-test`. Texto correcto: los servicios del compose de pruebas son `web`, `mailpit` y `tests`; `postgres` y `garage` viven en `gvinfra`, fuera del compose.
 - `.env.test` **no se versiona**: lo inyecta el entorno de CI/pipeline desde secretos; `.env.test.example` documenta las claves. Si el entorno no la trae, `up` falla con mensaje claro (no se usan valores por defecto).
 
 ### CI (`.github/workflows/ci.yml`, RF-PLAT-15)
 
-Disparador: `pull_request` y `push` a `main`. Runner: el mismo de despliegue con acceso a `gvinfra` (`ionos-l1-docker`; confirmar, Q-I). Pasos: `actions/checkout`, `actions/setup-node` con `node-version-file: .nvmrc` y caché npm, `npm ci`, `npm run check:specs`, `npm run check:versions`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:stack:up`, `npm run test:stack:run -- npm test`, `npm run test:stack:run -- npx playwright test`, y `npm run test:stack:down` con `if: always()`. Acciones de terceros fijadas por versión exacta. Permisos del workflow: `contents: read`. **Entrada**: si el runner no llega a `gvinfra`, el paso `test:stack:up` falla y se para con `needs-info`; no se simula el entorno.
+Disparador: `pull_request` y `push` a `main`. Runner: un único job en `runs-on: ionos-l1-test`, el que ejecuta `test:stack` en `issue-pipeline.yml` y puede hacer `docker compose` y llegar a `gvinfra` (`ionos-l1-docker` es el de despliegue). El desarrollador comprueba en el primer paso que llega a `gvinfra`; si no, `needs-info`. Anota la elección en el PR. Pasos: `actions/checkout`, `actions/setup-node` con `node-version-file: .nvmrc` y caché npm, `npm ci`, `npm run check:specs`, `npm run check:versions`, `npm run lint`, `npm run typecheck`, `npm test` (unit, en el host), `npm run build`, `npm run test:stack:up`, `npm run test:stack:run -- npm run test:integration`, `npm run test:stack:run -- npx playwright test`, y `npm run test:stack:down` con `if: always()`. Todas las acciones se fijan con `@vX.Y.Z` o SHA de 40 caracteres (no `@v4`, ni `@main`). Permisos del workflow: `contents: read`. **Entrada**: si el runner no llega a `gvinfra`, el paso `test:stack:up` falla y se para con `needs-info`; no se simula el entorno.
 
 ### Spike reproducible (RF-PLAT-17)
 
-`scripts/spike/sp-0N.sh` implementa cada fila de [`stack.md`](stack.md) §Spike (mismos comandos y aceptación). `sp-04.sh` incluye las comprobaciones de aislamiento: con `TEST_DATABASE_URL` el `psql` contra la BD de producción (`PROD_DB_PROBE_URL`, variable de solo lectura sin credenciales de producción reales: se usa el **mismo rol de pruebas** apuntando a la BD de producción) debe fallar con `permission denied`, y `aws s3 ls s3://<bucket-producción>` con las claves de pruebas debe devolver `AccessDenied`. El desarrollador anota en `stack.md` la versión exacta de cada librería (`npm ls <pkg> --depth=0`), la versión de PostgreSQL (`SHOW server_version`) y la de Garage, y sustituye los marcadores `SP-01` y «se anota en SP-04».
+`scripts/spike/sp-0N.sh` implementa cada fila de [`stack.md`](stack.md) §Spike (mismos comandos y aceptación). `sp-04.sh` falla (sale ≠ 0, sin saltar la prueba) si `PROD_DB_PROBE_URL` o el nombre del bucket de producción (`PROD_S3_BUCKET`) no están definidos. Incluye las comprobaciones de aislamiento: con `TEST_DATABASE_URL` el `psql` contra la BD de producción (`PROD_DB_PROBE_URL`, variable de solo lectura sin credenciales de producción reales: se usa el **mismo rol de pruebas** apuntando a la BD de producción) debe fallar con `permission denied`, y `aws s3 ls s3://<bucket-producción>` con las claves de pruebas debe devolver `AccessDenied`. El desarrollador anota en `stack.md` la versión exacta de cada librería (`npm ls <pkg> --depth=0`), la versión de PostgreSQL (`SHOW server_version`) y la de Garage, y sustituye los marcadores `SP-01` y «se anota en SP-04».
 
 ## Demo del piloto (CA-PLAT-06)
 
@@ -316,9 +322,11 @@ Abiertas, con propuesta por defecto: Q-A versiones exactas sin acceso al registr
 | CA-PLAT-01 (0a-1) | `scripts/check-specs.test.ts` y `npm run check:specs` (PP-PLAT-11) | Vitest + script |
 | CA-PLAT-02 (0a-1) | `scripts/check-versions.test.ts`, `npm ls --all`, `npm run check:versions` (PP-PLAT-12) | Vitest + script |
 | CA-PLAT-10 | `scripts/spike/sp-01..06.sh` y `grep` sobre `stack.md` (PP-PLAT-13, PP-PLAT-14) | Script |
-| CA-PLAT-11 | `ci.yml`, `test:stack`, `e2e/smoke.spec.ts` (PP-PLAT-15..17) | Script + Playwright |
+| CA-PLAT-11 | `ci.yml`, `test:stack`, `e2e/smoke.spec.ts` (PP-PLAT-15..18) | Script + Playwright |
 
 ## Historial de cambios
+
+- 2026-12-26 — Revisión del arquitecto en #4: proyectos Vitest `unit`/`integration`, `curl` dentro de `tests`, runner `ionos-l1-test`, acciones con versión exacta, alcance de CA-PLAT-02, `sp-04.sh` sin saltos
 
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — Aislamiento de las pruebas frente a producción y criterios de entrada/salida de 0a (#2, revisión del arquitecto)
