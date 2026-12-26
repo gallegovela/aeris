@@ -1,36 +1,43 @@
 # Hospitales (`HOS`)
 
 Estado: borrador
-Origen: decisión Q2 (#1), RF-PLAT-06, D5; issue #2. Módulo nuevo (no existe en `requisites.md`).
+Origen: decisiones Q2, Q9–Q11 (#1), RF-PLAT-06, D5; issue #2. Módulo nuevo (no existe en `requisites.md`).
 Depende de: [plataforma](../plataforma/README.md)
 
 ## Objetivo
 
-El hospital es una entidad de primer nivel: todo dato de negocio pertenece a uno y los hospitales están aislados entre sí.
+El hospital es una entidad de primer nivel: todo dato de negocio pertenece a uno y los hospitales están aislados entre sí. Un rol de plataforma gestiona hospitales y asignaciones de plataforma sin ver datos de negocio.
 
 ## Requisitos funcionales
 
-- RF-HOS-01 — CRUD de hospitales (crear, listar, editar nombre, archivar) por el **administrador de plataforma**.
-- RF-HOS-02 — El seed crea el hospital «Hospital Universitario de Valme» (`slug: valme`) con sus dos administradores reservados.
-- RF-HOS-03 — Cada hospital tiene exactamente dos administradores reservados por correo (`reserved_admin` slots 1 y 2); no se crea un tercero.
-- RF-HOS-04 — Alias único por hospital (sin distinguir mayúsculas); correo único global y un correo pertenece a un solo hospital.
+- RF-HOS-01 — CRUD de hospitales (crear, listar, editar nombre, archivar) por el rol de plataforma `platform_admin`.
+- RF-HOS-02 — El seed crea el hospital «Hospital Universitario de Valme» (`slug: valme`) con sus administradores iniciales.
+- RF-HOS-03 — **Mínimo un administrador activo por hospital** (Q11). Al crear un hospital hay que indicar **al menos un** correo de administrador; el hospital y su primer admin se crean en la misma transacción.
+- RF-HOS-04 — Alias único por hospital, sin distinguir mayúsculas (Q15); la cuenta (correo) es global y puede tener membresía en varios hospitales (Q9).
 - RF-HOS-05 — Los administradores no entran en el ranking de su hospital.
-- RF-HOS-06 — Un hospital archivado no permite acceso a sus perfiles (se trata como baja) y conserva los datos.
+- RF-HOS-06 — Un hospital archivado no permite acceso a sus membresías (se trata como baja) y conserva los datos.
+- RF-HOS-07 — Gestión de roles de plataforma: `platform_admin` puede conceder y retirar el rol de plataforma a una cuenta; nunca se puede retirar el último. El arranque inicial se hace con `PLATFORM_BOOTSTRAP_EMAIL` en `db:seed`, que no se vuelve a leer si ya existe una asignación.
+- RF-HOS-08 — Ninguna operación (suspender, cambiar rol, baja de una membresía) puede dejar un hospital activo sin administrador activo; un administrador puede suspender a otro mientras quede uno activo.
 
 ## Criterios de aceptación
 
-- CA-HOS-01 — Dado un administrador de plataforma, cuando crea un hospital con dos correos de administrador, entonces queda activo y los admins se vinculan en su primer acceso.
-- CA-HOS-02 — Dado un hospital con un solo correo de administrador, cuando se intenta crear, entonces 422.
+- CA-HOS-01 — Dado un `platform_admin`, cuando crea un hospital con uno o más correos de administrador, entonces queda activo y cada admin obtiene su membresía en su primer acceso.
+- CA-HOS-02 — Dado un hospital sin ningún correo de administrador, cuando se intenta crear, entonces 422.
 - CA-HOS-03 — Dados dos hospitales, cuando un admin del hospital A pide un recurso del B, entonces 404.
 - CA-HOS-04 — Dado el alias «Ana» en el hospital A, cuando se registra «ana» en el B, entonces se permite; en el A, 409.
 - CA-HOS-05 — Dado un usuario sin rol de plataforma, cuando llama a `/api/hospitals`, entonces 403.
+- CA-HOS-06 — Dado un hospital con un solo administrador activo, cuando se intenta suspenderlo, cambiarle el rol o darlo de baja, entonces 409 `LastAdmin` y no cambia nada.
+- CA-HOS-07 — Dado un hospital con dos administradores, cuando uno suspende al otro, entonces se permite; si el segundo intenta suspender al primero (quedaría ninguno), 409.
+- CA-HOS-08 — Dado un hospital con dos administradores, cuando ambos se suspenden a la vez (peticiones concurrentes), entonces como mucho una tiene éxito y queda uno activo.
+- CA-HOS-09 — Dada la base de datos, cuando se hace directamente un `UPDATE` que deja un hospital activo sin administrador, entonces el disparador lo rechaza al confirmar.
+- CA-HOS-10 — Dada una cuenta con rol de plataforma y sin membresía, cuando intenta leer datos de un hospital (módulos, seguimiento, práctica), entonces 403 o 404; solo ve la ficha del hospital.
+- CA-HOS-11 — Dado `platform_admin` único, cuando intenta retirarse el rol, entonces 409 `LastPlatformAdmin`.
 
 ## [PENDIENTE]
 
-- Q10: ¿quién es el administrador de plataforma y quién crea hospitales? Propuesta: cuenta definida por `PLATFORM_ADMIN_EMAILS` (variable de entorno), sin acceso a datos de negocio.
-- Q9: ¿un correo puede pertenecer a varios hospitales? Propuesta: no (un perfil por cuenta).
-- Q11: ¿puede existir un hospital con menos de 2 admins? Propuesta: no.
+Resueltos: Q9, Q10, Q11 (ver [plataforma](../plataforma/README.md)). Sin pendientes de producto.
 
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2026-12-26 — Q9–Q11: cuenta global, RBAC de plataforma, mínimo un administrador; CA-HOS-06..11 (#2)

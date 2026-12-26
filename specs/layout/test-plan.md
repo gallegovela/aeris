@@ -40,6 +40,16 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 - **Pasos**: `npm run test:stack:run -- npm run lint:tokens`
 - **Resultado esperado**: salida 0.
 
+### PP-NAV-06 — Menú de plataforma
+- **Cubre**: CA-NAV-09 · **Tipo**: Vitest
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/web/src/components/layout/nav-items.test.ts -t "plataforma"`
+- **Resultado esperado**: salida 0; solo «Hospitales».
+
+### PP-NAV-07 — Selector de hospital
+- **Cubre**: CA-NAV-07, CA-NAV-08 · **Tipo**: Playwright
+- **Pasos**: `npm run test:stack:run -- npx playwright test e2e/hospital-switch.spec.ts`
+- **Resultado esperado**: salida 0; `multi@aeris.example` ve selector y cambia de hospital; un residente de un solo hospital no lo ve.
+
 ## Comprobaciones manuales
 
 Aspecto visual frente a `diseño/` (administrador); vistas de residente y móvil son derivadas.
@@ -51,3 +61,4 @@ La hace el workflow.
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2026-12-26 — PP-NAV-06/07 (Q9, Q10) (#2)

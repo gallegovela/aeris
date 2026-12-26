@@ -11,8 +11,8 @@ Depende de: [files](../files/README.md), [profiles](../profiles/README.md)
 - RF-LOG-03 — Validación docente: página con selector de año, pestañas Todos/Pendientes/Validados/Devueltos con contador, buscador; cada registro muestra alias, categoría, título, fecha, descripción y acceso al justificante.
 - RF-LOG-04 — Acciones **Validar** y **Devolver con comentario** (comentario obligatorio). Solo los validados puntúan; validar dos veces no suma dos veces (idempotente).
 - RF-LOG-05 — Estado vacío «Todavía no hay logros en {año}».
-- RF-LOG-06 — [PENDIENTE, propuesta por defecto] Un logro `pending` o `returned` puede **editarse** y reenviarse (vuelve a `pending`); un `pending` puede borrarse; un `validated` no se toca.
-- RF-LOG-07 — Los justificantes los ve el titular y el equipo docente del mismo hospital; se borran al borrar el perfil.
+- RF-LOG-06 — Un logro `returned` se corrige y se reenvía (vuelve a `pending`) (Q17, decidido); un `pending` puede editarse y borrarse; un `validated` no se toca.
+- RF-LOG-07 — Los justificantes los ve el titular y el equipo docente del mismo hospital; se borran al borrar la membresía. Los logros pertenecen a la membresía del hospital activo; el revisor ve solo el alias (Q16).
 
 ## Criterios de aceptación
 
@@ -24,7 +24,9 @@ Depende de: [files](../files/README.md), [profiles](../profiles/README.md)
 - CA-LOG-06 — Dado un justificante de otro residente, cuando lo pide un residente, entonces 404.
 - CA-LOG-07 — Dado un logro devuelto, cuando se corrige y reenvía, entonces vuelve a `pending`.
 - CA-LOG-08 — Dado un justificante de 9 MB o `.exe`, entonces 413/415.
+- CA-LOG-09 — Dado un residente con membresía en A y B, cuando registra un logro en A, entonces no aparece en el listado ni en la validación de B; y la respuesta de validación solo lleva alias (sin correo ni nombre real).
 
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2026-12-26 — Reenvío de logros devueltos (Q17), membresías (Q9), solo alias (Q16); CA-LOG-09 (#2)

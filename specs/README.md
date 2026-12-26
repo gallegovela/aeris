@@ -40,4 +40,5 @@ La carpeta de un módulo se resuelve por la etiqueta del issue: `module:platafor
 
 ## Historial de cambios
 
+- 2026-12-26 — Q9–Q17 aplicadas a todos los módulos (cuenta global y `membership`, RBAC, mínimo un administrador, retiradas, Garage); PostgreSQL y Garage fuera del compose en la red `gvinfra` (#2). Los hijos de L0 deben leer `plataforma/data-model.md` antes de empezar.
 - 2026-12-25 — Creado el índice con los 16 módulos (#2)

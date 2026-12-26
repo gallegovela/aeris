@@ -25,6 +25,7 @@ Depende de: [modules](../modules/README.md), [question-bank](../question-bank/RE
 - RF-PRA-12 — Nota = aciertos / total de preguntas del intento × 10 (0–10, sin penalización; en blanco no acierta) (Q4).
 - RF-PRA-13 — Historial: continuar abiertos, revisar entregados con respuestas comentadas.
 - RF-PRA-14 — Los simulacros no escriben en `question_confirmation` ni afectan avance ni ranking.
+- RF-PRA-15 — Preguntas retiradas (Q14): una pregunta retirada deja de ofrecerse en estudio y en simulacros nuevos; un simulacro **ya realizado conserva su nota**, congelada con las versiones de `attempt_item.version_id`, y sigue pudiéndose revisar. Todo el estado de práctica es por membresía del hospital activo.
 
 ## Criterios de aceptación
 
@@ -38,7 +39,9 @@ Depende de: [modules](../modules/README.md), [question-bank](../question-bank/RE
 - CA-PRA-08 — Entregar simulacros no cambia avance ni ranking.
 - CA-PRA-09 — Otro usuario (tutor, admin u otro residente) no puede leer intentos, notas, respuestas ni marcas (403/404).
 - CA-PRA-10 — Con un módulo sin simulacros permitidos, crear intento da 403.
+- CA-PRA-11 — Dado un simulacro entregado con nota 6,0, cuando después se retira o se edita una de sus preguntas, entonces la nota y la revisión (con la versión usada) no cambian, y las preguntas retiradas no aparecen en simulacros nuevos.
 
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2026-12-26 — Q14 (retiradas) y nota congelada; membresía (Q9); CA-PRA-11 (#2)

@@ -4,21 +4,22 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 
 ## Preparación
 
-1. `npm run test:stack:up` (workflow).
-2. `npm run test:stack:run -- npm run db:seed`
+1. `npm run test:stack:up` (workflow). PostgreSQL y Garage son los del servidor, en la red `gvinfra`.
+2. `npm run test:stack:run -- npm run db:migrate`
+3. `npm run test:stack:run -- npm run db:seed`
 
 ## Comprobaciones generales
 
-### PP-HOS-G1 — Valme sembrado
+### PP-HOS-G1 — Valme y `prueba` sembrados
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/seed.int.test.ts`
-- **Resultado esperado**: salida 0; existe `valme` con 2 `reserved_admin`.
+- **Resultado esperado**: salida 0; existen `valme` y `prueba`, cada uno con ≥1 administrador activo; existe una cuenta con rol de plataforma y sin membresía.
 
 ## Casos
 
 ### PP-HOS-01 — Crear hospital
 - **Cubre**: CA-HOS-01, CA-HOS-02 · **Tipo**: Vitest + BD
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/hospitals.int.test.ts`
-- **Resultado esperado**: salida 0; con dos correos → 201; con uno → 422.
+- **Resultado esperado**: salida 0; con uno o dos correos → 201; con `adminEmails: []` → 422.
 
 ### PP-HOS-02 — Aislamiento entre hospitales
 - **Cubre**: CA-HOS-03 · **Tipo**: Vitest + BD
@@ -33,7 +34,27 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 ### PP-HOS-04 — Rol de plataforma
 - **Cubre**: CA-HOS-05 · **Tipo**: curl
 - **Pasos**: `npm run test:stack:run -- curl -s -o /dev/null -w "%{http_code}" http://web:3000/api/hospitals`
-- **Resultado esperado**: `401` (sin sesión). Con sesión de residente (cubierto en PP-HOS-01): 403.
+- **Resultado esperado**: `401` (sin sesión). Con sesión de residente (en PP-HOS-01): 403.
+
+### PP-HOS-05 — No dejar un hospital sin administrador
+- **Cubre**: CA-HOS-06, CA-HOS-07, CA-PLAT-09 · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/last-admin.int.test.ts`
+- **Resultado esperado**: salida 0; suspender, cambiar rol y baja del único admin → 409 `LastAdmin`; con dos admins, uno suspende al otro (204) y el segundo ya no puede suspender al primero (409).
+
+### PP-HOS-06 — Concurrencia
+- **Cubre**: CA-HOS-08, CA-PLAT-09 · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/last-admin.concurrent.int.test.ts`
+- **Resultado esperado**: salida 0; en 20 repeticiones de dos suspensiones simultáneas queda siempre exactamente 1 admin activo.
+
+### PP-HOS-07 — Disparador de BD
+- **Cubre**: CA-HOS-09, CA-PLAT-09 · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/last-admin.trigger.int.test.ts`
+- **Resultado esperado**: salida 0; un `UPDATE membership SET status='suspended'` directo sobre el único admin falla al confirmar con el error del disparador.
+
+### PP-HOS-08 — Plataforma sin datos de negocio y último administrador de plataforma
+- **Cubre**: CA-HOS-10, CA-HOS-11 · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/platform-no-business.int.test.ts apps/server/test/platform-roles.int.test.ts`
+- **Resultado esperado**: salida 0; la cuenta de plataforma sin membresía recibe 403/404 en módulos, seguimiento y práctica; retirar el último `platform_admin` → 409 `LastPlatformAdmin`.
 
 ## Comprobaciones manuales
 
@@ -46,3 +67,4 @@ La hace el workflow.
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2026-12-26 — PP-HOS-05..08 (mínimo un administrador, plataforma) (#2)

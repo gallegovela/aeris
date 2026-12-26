@@ -50,6 +50,11 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/attempts.authz.int.test.ts`
 - **Resultado esperado**: salida 0; tutor, admin y otro residente → 404.
 
+### PP-PRA-08 — Nota congelada tras retirar una pregunta
+- **Cubre**: CA-PRA-11 · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/attempts.frozen.int.test.ts` (ver también PP-REG-11)
+- **Resultado esperado**: salida 0; la nota 6,0 de un intento entregado no cambia tras retirar y editar una de sus preguntas; un intento nuevo no incluye la retirada.
+
 ## Comprobaciones manuales
 
 Fluidez percibida del estudio en un móvil real; zoom de imagen con pellizco.
@@ -61,3 +66,4 @@ La hace el workflow.
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2026-12-26 — PP-PRA-08 (Q14) (#2)

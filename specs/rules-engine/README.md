@@ -10,7 +10,10 @@ Núcleo de dominio compartido: permisos, fechas Europe/Madrid, avance, ritmo, ra
 
 ## Requisitos funcionales
 
-- RF-REG-01 — Matriz de permisos `can(actor, action, resource)` por rol × estado × propiedad × hospital.
+- RF-REG-01 — RBAC (Q10): permisos como constantes (`PERMISSIONS`) con ámbito plataforma u hospital; `can(actor, action, resource)` por rol × estado × propiedad × hospital. En BD solo va la asignación de roles. El rol de plataforma no tiene permiso sobre datos de negocio ni privados.
+- RF-REG-09 — `assertNotLastAdmin` (Q11): ninguna operación deja un hospital sin administrador activo (ver [hospitals](../hospitals/design.md)).
+- RF-REG-10 — `formatPoints` (Q13): los puntos no se redondean al calcular; se muestran a 2 decimales.
+- RF-REG-11 — Preguntas retiradas (Q14): avance y total las excluyen a la vez; el simulacro ya realizado conserva su nota.
 - RF-REG-02 — Utilidad única de fechas en Europe/Madrid (`dates.ts`).
 - RF-REG-03 — Cálculo de avance (preguntas distintas confirmadas / total vigente) y de ritmo y estado (`pace.ts`).
 - RF-REG-04 — Cálculo de puntos de estudio y ranking (`ranking.ts`), con empates en la misma posición.
@@ -29,12 +32,18 @@ Núcleo de dominio compartido: permisos, fechas Europe/Madrid, avance, ritmo, ra
 - CA-REG-06 — Dado un perfil pendiente, rechazado o suspendido, cuando pide contenido, entonces recibe 403; de otro hospital, 404.
 - CA-REG-07 — Dado un simulacro de 10 preguntas con 6 aciertos, 1 en blanco y 3 fallos, entonces la nota es 6,0.
 - CA-REG-08 — Dado el ejemplo 225/300 + 2 sesiones + 1 curso + 1 comunicación, entonces la puntuación es 34.
-- CA-REG-09 — Dado un administrador, cuando intenta suspender al otro o crear un tercero, entonces recibe 409.
+- CA-REG-09 — Dado un hospital con dos administradores, cuando uno suspende al otro, entonces se permite; cuando el último intenta suspenderse, cambiar su rol o darse de baja, entonces 409 `LastAdmin`.
+- CA-REG-10 — Dado un hospital con un único administrador, cuando dos peticiones concurrentes intentan quitarlo, entonces ninguna lo consigue y el hospital conserva un admin activo.
+- CA-REG-11 — Dado un `platform_admin` sin membresía, cuando llama a cualquier endpoint de negocio o docente, entonces 403/404 y ningún campo privado en ninguna respuesta.
+- CA-REG-12 — Dados 225/300 con una pregunta retirada que tenía 1 confirmación del residente, entonces numerador 224 y total 299 y la confirmación se conserva en BD.
+- CA-REG-13 — Dado un simulacro ya realizado cuya pregunta se retira o edita después, entonces su nota no cambia.
+- CA-REG-14 — Dado 225/299 de estudio con peso 20, cuando se calcula, entonces el valor interno no está redondeado y `formatPoints` lo muestra con 2 decimales.
 
 ## [PENDIENTE]
 
-Q12 (límite = inicio), Q13 (redondeo), con propuesta por defecto en el diseño.
+Ninguno: Q12, Q13 y Q14 están decididas.
 
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2026-12-26 — RBAC (Q10), mínimo un administrador (Q11), puntos sin redondeo (Q13), retiradas (Q14); CA-REG-09 reescrito y CA-REG-10..14 (#2)

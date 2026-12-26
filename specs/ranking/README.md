@@ -14,7 +14,8 @@ Depende de: [tracking](../tracking/README.md), [achievements](../achievements/RE
 - RF-RNK-06 — Solo `resident` `active`; administradores y tutores no aparecen. Simulacros, aciertos y casos no puntúan.
 - RF-RNK-07 — «Editar baremo» solo administradores; al guardar se recalcula el año (el ranking se calcula al consultar, sin tabla materializada).
 - RF-RNK-08 — Estado vacío «Sin residentes en la clasificación».
-- RF-RNK-09 — [PENDIENTE] Redondeo: se muestra a 2 decimales (propuesta).
+- RF-RNK-09 — Sin redondeo al calcular; se muestra a 2 decimales con `formatPoints` (Q13, decidido). Los empates se deciden con el valor sin redondear, y se muestran como empate solo si son iguales sin redondear.
+- RF-RNK-10 — El ranking es por hospital y membresía: solo `resident` `active` del hospital activo. Las preguntas retiradas (Q14) salen del total y de las hechas a la vez.
 
 ## Criterios de aceptación
 
@@ -27,7 +28,12 @@ Depende de: [tracking](../tracking/README.md), [achievements](../achievements/RE
 - CA-RNK-07 — Empates comparten posición (1, 1, 3).
 - CA-RNK-08 — Un admin edita el baremo y el ranking del año cambia; tutor o residente → 403.
 - CA-RNK-09 — Un módulo no obligatorio no cuenta en el estudio.
+- CA-RNK-10 — Con 225 hechas de 299 (una pregunta retirada con confirmación incluida), estudio = 20 × 225/299 = 15,050167…; se muestra «15,05».
+- CA-RNK-11 — Una pregunta retirada cuya confirmación existía sale de numerador y denominador; la confirmación sigue en BD.
+- CA-RNK-12 — Un residente con membresía en A y B tiene una fila en cada ranking, solo con la actividad de su hospital; los admins de ninguno aparecen.
+- CA-RNK-13 — Dos residentes con 15,0501 y 15,0499 puntos (se muestran «15,05» ambos) se ordenan por valor real y no comparten posición.
 
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2026-12-26 — Q13 (sin redondeo), Q14 (retiradas), Q9 (membresía); CA-RNK-10..13 (#2)

@@ -42,8 +42,10 @@ Ninguna. Ejecutar desde la raíz del repositorio, en la rama `issue-2`.
 - **Tipo**: documental
 - **Pasos**:
   1. `grep -c "hospital_id" specs/plataforma/data-model.md`
-  2. `sed -n '/^## Invariantes por hospital/,/^## Índices/p' specs/plataforma/data-model.md | grep -c '^| '`
-- **Resultado esperado**: (1) un número ≥ 10; (2) exactamente `8` (cabecera + separador + 6 invariantes de `CLAUDE.md`: dos administradores, ranking, alias, correo, simulacros/casos/vista, una realización).
+  2. `sed -n '/^## Invariantes por hospital/,/^## Preguntas retiradas/p' specs/plataforma/data-model.md | grep -c '^| '`
+  3. `grep -rn "admin_slot\|reserved_admin\|PLATFORM_ADMIN_EMAILS\|SEED_ADMIN_EMAILS" specs --include=README.md --include=design.md --include=data-model.md --include=stack.md --include=lines.md | grep -v "Sin .admin_slot.\|desaparece\|Historial\|sustituye\|sin .admin_slot."`
+  4. `grep -c "membership" specs/plataforma/data-model.md`
+- **Resultado esperado**: (1) un número ≥ 10; (2) exactamente `9` (cabecera + separador + 7 invariantes: mínimo un administrador, ranking, alias por hospital, cuenta global, simulacros/casos/vista, una realización por membresía, práctica privada frente a la plataforma); (3) no imprime nada (ningún resto del modelo antiguo fuera de menciones de retirada); (4) un número ≥ 10.
 
 ### PP-PLAT-04 — Datos privados y test de privacidad (CA-PLAT-04)
 
@@ -52,7 +54,8 @@ Ninguna. Ejecutar desde la raíz del repositorio, en la rama `issue-2`.
 - **Pasos**:
   1. `grep -n "question_answer\|attempt\|case_decision\|question_mark\|study_cursor" specs/plataforma/data-model.md`
   2. `grep -n -A8 "PP-REG-06" specs/rules-engine/test-plan.md`
-- **Resultado esperado**: (1) lista de datos privados presente; (2) el caso PP-REG-06 existe con **pasos** (comando que recorre los endpoints docentes y falla si aparece un campo privado) y un resultado esperado, no solo el nombre.
+  3. `grep -n "platform_admin" specs/rules-engine/test-plan.md`
+- **Resultado esperado**: (1) lista de datos privados presente; (2) el caso PP-REG-06 existe con **pasos** (comando que recorre los endpoints docentes y falla si aparece un campo privado) y un resultado esperado; (3) el caso recorre también con un `platform_admin` sin membresía.
 
 ### PP-PLAT-05 — Fechas y ritmo definidos (CA-PLAT-05)
 
@@ -73,8 +76,22 @@ Ninguna. Ejecutar desde la raíz del repositorio, en la rama `issue-2`.
 - **Cubre**: RF-PLAT-03
 - **Tipo**: ejecución
 - **Estado en esta PR**: ⏭️ no ejecutable en esta PR (necesita código; se ejecuta en L0a).
-- **Pasos (en L0a)**: `npm run test:stack:run -- npm run test:backup` (crea una BD, carga el seed, hace `pg_dump`, restaura en una BD vacía y compara recuentos de `profile` y `question_confirmation`).
-- **Resultado esperado**: salida 0 y recuentos iguales.
+- **Pasos (en L0a)**: `npm run test:stack:run -- npm run test:backup` (carga el seed en `aeris_test`; hace `pg_dump` y `rclone sync` del bucket `aeris-test`; restaura en una BD vacía y un bucket vacío; compara recuentos de `membership` y `question_confirmation` y las sumas de comprobación de los objetos).
+- **Resultado esperado**: salida 0, recuentos iguales y mismos objetos.
+
+### PP-PLAT-09 — Administradores mínimos (CA-PLAT-09)
+
+- **Cubre**: CA-PLAT-09
+- **Tipo**: documental (la ejecución real está en PP-HOS-05..08 y PP-REG-10)
+- **Pasos**: `grep -n "assertNotLastAdmin\|FOR UPDATE\|CONSTRAINT TRIGGER" specs/plataforma/data-model.md specs/rules-engine/design.md specs/hospitals/design.md` y `grep -n "PP-HOS-0[5-8]" specs/hospitals/test-plan.md`
+- **Resultado esperado**: las tres capas (servicio con bloqueo, disparador de BD y alta atómica) aparecen descritas y existen los cuatro casos de prueba PP-HOS-05..08.
+
+### PP-PLAT-10 — PostgreSQL y Garage fuera del compose (RNF-PLAT-04)
+
+- **Cubre**: RNF-PLAT-04
+- **Tipo**: documental (en L0a pasa a `docker compose config`, SP-04)
+- **Pasos**: `grep -n "gvinfra" specs/plataforma/design.md specs/plataforma/stack.md` y `grep -rn "Pruebas en contenedores" -A2 specs/plataforma/design.md`
+- **Resultado esperado**: aparece la red `gvinfra` y la decisión de que `postgres` y `garage` no están en el compose del repo, ni en el de pruebas.
 
 ### PP-PLAT-08 — Líneas paralelas y [PENDIENTE] (CA-PLAT-07, CA-PLAT-08)
 
@@ -95,4 +112,5 @@ Ninguna.
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2026-12-26 — PP-PLAT-03/04/07 reforzados; PP-PLAT-09 (CA-PLAT-09) y PP-PLAT-10 (`gvinfra`) nuevos (#2)
 - 2026-12-25 — Casos documentales sin stack; PP-PLAT-02..04 reforzados; SP-01..06 y PP-PLAT-07 marcados no ejecutables (#2)

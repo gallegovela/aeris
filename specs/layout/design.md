@@ -14,11 +14,11 @@ Requisitos: [README](README.md)
 | `apps/web/src/hooks/use-view-mode.ts` | `useViewMode(): { mode: "staff"\|"resident"; toggle() }`, estado en `sessionStorage` |
 | `apps/server/src/me/me.routes.ts` | `GET /api/me` |
 
-`GET /api/me` → 200 `{ account:{email}, profile:{id,alias,role,status,course,joinDate}|null, hospital:{id,name,slug}|null, platformAdmin:boolean }`; 401 sin sesión.
+`GET /api/me` → 200 `{ account:{email}, membership:{id,alias,role,status,course,joinDate}|null, hospital:{id,name,slug}|null (activo), memberships:{hospitalId,hospitalName,role,status}[], platformRoles:("platform_admin")[] }`; 401 sin sesión. `membership` es la del hospital activo (nulo si no hay hospital elegido). `HospitalSwitcher` (`apps/web/src/components/layout/HospitalSwitcher.tsx`) lista `memberships` activas y llama a `POST /api/session/switch`; con una sola, no se muestra. `navFor` recibe además `platformRoles`: con `platform_admin` y sin membresía solo devuelve «Hospitales».
 
 ## Vista de residente
 
-Solo en cliente: `mode="resident"` cambia `navFor` y las rutas de práctica (`/estudio`, `/simulacros`, `/casos`) se sirven con el **mismo perfil** del docente. El servidor no tiene modo suplantación: las rutas de práctica aceptan cualquier rol activo y operan sobre `session.profileId`. La exclusión de seguimiento/ranking se garantiza porque ambos filtran `role='resident'` ([data-model](../plataforma/data-model.md)). La barra muestra «Volver a tutoría» y una banda «Vista de residente: tu actividad de prueba no cuenta».
+Solo en cliente: `mode="resident"` cambia `navFor` y las rutas de práctica (`/estudio`, `/simulacros`, `/casos`) se sirven con el **mismo perfil** del docente. El servidor no tiene modo suplantación: las rutas de práctica aceptan cualquier rol activo y operan sobre `session.membershipId`. La exclusión de seguimiento/ranking se garantiza porque ambos filtran `role='resident'` ([data-model](../plataforma/data-model.md)). La barra muestra «Volver a tutoría» y una banda «Vista de residente: tu actividad de prueba no cuenta».
 
 ## Pantallas
 
@@ -41,7 +41,10 @@ Campana de notificaciones.
 | CA-NAV-04 | `e2e/layout.spec.ts` + `curl -I` | Playwright |
 | CA-NAV-05 | `e2e/preview-mode.spec.ts` y `tracking.int.test.ts` | Playwright + Vitest |
 | CA-NAV-06 | `npm run lint:tokens` (script que busca `#[0-9a-f]{6}` fuera de `tokens.css`) | script |
+| CA-NAV-07/08 | `e2e/hospital-switch.spec.ts` y `nav-items.test.ts` | Playwright + Vitest |
+| CA-NAV-09 | `nav-items.test.ts` | Vitest |
 
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2026-12-26 — `/api/me` con `memberships` y `platformRoles`, selector de hospital (Q9, Q10) (#2)

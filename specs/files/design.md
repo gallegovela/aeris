@@ -10,7 +10,7 @@ Requisitos: [README](README.md) · Tabla `file` en [data-model](../plataforma/da
 | `apps/server/src/files/image.ts` | `processImage(input: Buffer): Promise<{ data: Buffer; mime: "image/jpeg"\|"image/png"\|"image/webp"; width:number; height:number }>` con `sharp` (`rotate()`, `resize({width:2560,height:2560,fit:"inside",withoutEnlargement:true})`, sin `withMetadata`); reduce calidad hasta ≤ 8 MB |
 | `apps/server/src/files/sniff.ts` | `detectType(buf): Promise<"jpeg"\|"png"\|"webp"\|"pdf"\|"dicom"\|"unknown">` con `file-type` + comprobación `DICM` en offset 128 |
 | `apps/server/src/files/crypto.ts` | `encrypt(buf): Buffer`, `decrypt(buf): Buffer` AES-256-GCM (iv 12 B + tag 16 B prefijados) |
-| `apps/server/src/files/storage.ts` | `put(key, data)`, `get(key)`, `remove(key)` sobre `FILES_DIR`; claves `hospitalId/aa/uuid` |
+| `apps/server/src/files/storage.ts` | `interface FileStorage { put(key:string, data:Buffer, mime:string): Promise<void>; get(key:string): Promise<Buffer>; remove(key:string): Promise<void>; removePrefix(prefix:string): Promise<void>; ping(): Promise<boolean> }`; `createS3Storage(cfg): FileStorage` (`@aws-sdk/client-s3`, `forcePathStyle: true`, config de `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`); `createMemoryStorage(): FileStorage` (doble para tests unitarios). Claves `<hospitalId>/<fileId>`; `removePrefix("<hospitalId>/")` permite borrar los datos de un hospital |
 | `apps/server/src/files/files.service.ts` | `uploadImage(scope, purpose, buf): Promise<FileRef>`, `uploadProof(scope, buf): Promise<FileRef>`, `readFile(scope, id): Promise<{data:Buffer; mime:string}>`, `deleteFile(scope, id)` |
 | `packages/db/src/files.ts` | `insertFile`, `findFile(hospitalId, id)` |
 | `apps/server/src/files/files.routes.ts` | rutas |
@@ -41,7 +41,11 @@ Permisos de lectura: imágenes → cualquier perfil activo con acceso al módulo
 
 ## Fuera del piloto
 
-Ficheros de la Biblioteca; objeto S3 propio.
+Ficheros de la Biblioteca.
+
+## Almacén (Garage)
+
+El almacén es el Garage del servidor, en la red `gvinfra`, fuera del compose del repo (producción y pruebas). Acceso solo por el proxy autenticado de la API; no se generan URLs firmadas ni se expone Garage al exterior. El cifrado de justificantes es de aplicación (`crypto.ts`): Garage no cifra en servidor. Copias: `rclone sync` diario del bucket (ver plataforma §Despliegue).
 
 ## Tests
 
@@ -51,7 +55,11 @@ Ficheros de la Biblioteca; objeto S3 propio.
 | CA-FIL-02 | `image.test.ts` con fixture generado con `sharp` | Vitest |
 | CA-FIL-03 | `sniff.test.ts` con buffer sintético DICOM y PNG renombrado | Vitest |
 | CA-FIL-04 | `files.access.int.test.ts` | Vitest + BD |
+| CA-FIL-06 | `files.storage.int.test.ts` (Garage de pruebas: lee el objeto crudo con el cliente S3) | Vitest + BD + S3 |
+| CA-FIL-07 | `files.access.int.test.ts` (hospital ajeno) | Vitest + BD |
+| CA-FIL-08 | `files.storage.int.test.ts` y `GET /api/health` | Vitest + S3 |
 
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2026-12-26 — `FileStorage` con Garage (S3), prefijo por hospital (#2)

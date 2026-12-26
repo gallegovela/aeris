@@ -35,6 +35,11 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/files.int.test.ts -t "justificante"`
 - **Resultado esperado**: salida 0; 9 MB → 413; ejecutable → 415.
 
+### PP-LOG-06 — Dos hospitales y solo alias
+- **Cubre**: CA-LOG-09 · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/achievements.multi.int.test.ts`
+- **Resultado esperado**: salida 0; el logro de A no aparece en B; la respuesta docente no contiene `email` ni `fullName`.
+
 ### PP-LOG-05 — e2e
 - **Cubre**: CA-LOG-01, CA-LOG-03 · **Tipo**: Playwright
 - **Pasos**: `npm run test:stack:run -- npx playwright test e2e/achievements.spec.ts`
@@ -51,3 +56,4 @@ La hace el workflow.
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2026-12-26 — PP-LOG-06 (Q9, Q16, Q17) (#2)

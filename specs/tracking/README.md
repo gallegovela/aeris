@@ -14,6 +14,7 @@ Depende de: [rules-engine](../rules-engine/README.md), [practice](../practice/RE
 - RF-SEG-06 — Estado vacío: «Sin residentes activos — el seguimiento aparece cuando un residente aprobado tiene un módulo asignado».
 - RF-SEG-07 — Guardar `completed_at` (fecha de la última confirmación que completa el módulo) para distinguir completado en plazo/tarde ([PENDIENTE] mostrarlo: se guarda, no se muestra en el piloto).
 - RF-SEG-08 — Fuera del piloto: exportación CSV/PDF e histórico de trimestres.
+- RF-SEG-09 — Una pregunta retirada (Q14) sale a la vez del total y de las hechas del residente; sus confirmaciones se conservan. Todo se calcula por membresía en el hospital activo.
 
 ## Criterios de aceptación
 
@@ -25,7 +26,11 @@ Depende de: [rules-engine](../rules-engine/README.md), [practice](../practice/RE
 - CA-SEG-06 — Un tutor con actividad en vista de residente no aparece como fila.
 - CA-SEG-07 — «Solo retrasos» devuelve únicamente `behind` y `overdue`.
 - CA-SEG-08 — Sin residentes activos, devuelve lista vacía y la UI muestra el estado vacío.
+- CA-SEG-09 — Con 150/300 hechas y una pregunta retirada que el residente tenía confirmada, el avance pasa a 149/299 y la confirmación sigue en BD.
+- CA-SEG-10 — Con una pregunta retirada que el residente **no** había confirmado, el total baja a 299 y las hechas no cambian.
+- CA-SEG-11 — Un residente con membresía en dos hospitales ve en `/api/progress` solo el avance del hospital activo; el seguimiento de un hospital nunca incluye al otro.
 
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2026-12-26 — Membresías (Q9) y preguntas retiradas (Q14); CA-SEG-09..11 (#2)

@@ -13,7 +13,7 @@ No se crean issues desde #2. El arquitecto decide el reparto.
 
 | Línea | Issues propuestos | Módulos | Depende de |
 | --- | --- | --- | --- |
-| L0 Base | 0a `module:plataforma`: esqueleto monorepo + spike SP-01..06 (criterio de salida: columna «Exacta» rellena) + design tokens + CI + `test:stack` + esquema BD completo + migración + seed (un solo hijo; ver nota); 0b `module:rules-engine` (permisos, fechas, ritmo); 0c `module:files`; 0d `module:hospitals`; 0e `module:layout` | PLAT, REG, FIL, HOS, NAV | — |
+| L0 Base | 0a `module:plataforma`: esqueleto monorepo + spike SP-01..06 (criterio de salida: columna «Exacta» rellena) + design tokens + CI + `test:stack` (sin `postgres`/`garage` en el compose; red `gvinfra`) + esquema BD completo (`account`, `membership`, RBAC de asignación, disparador de administradores) + migración + seed (hospitales Valme y `prueba`, cuenta de plataforma, `multi@aeris.example`) (un solo hijo; ver nota); 0b `module:rules-engine` (RBAC `PERMISSIONS`, `assertNotLastAdmin`, fechas, ritmo; **debe cerrarse antes de que 1a use permisos**); 0c `module:files` (Garage); 0d `module:hospitals`; 0e `module:layout` | PLAT, REG, FIL, HOS, NAV | — |
 | L1 Identidad | 1a `module:auth`; 1b `module:profiles`; 1c `module:landing` | M02, M17, M18, M01 | L0 |
 | L2 Contenido | 2a `module:modules` (M04–M06); 2b `module:question-bank` (M10, con M05 bibliografía como recurso compartido); 2c `module:library` | M04, M05, M06, M10, M11 | L1 |
 | L3 Residente | 3a `module:practice` (motor + estudio M07 + simulacros M08, un solo hijo); 3b `module:clinical-cases` (M09) | M07, M08, M09, M19 | L2 |
@@ -51,3 +51,4 @@ flowchart TD
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2026-12-26 — L0 incorpora Q9–Q17, Garage y `gvinfra`; tests de línea base (aislamiento, usuario con dos hospitales, último administrador incl. concurrente, RBAC, plataforma sin práctica privada) como definición de hecho (#2)

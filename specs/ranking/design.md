@@ -16,8 +16,8 @@ export type RankingView = { year:number; rows:RankingRow[]; rubric: RubricInput 
 
 ## Servicio
 
-`apps/server/src/ranking/ranking.service.ts`: `getRanking(actor, year): RankingView` — 1) `getOrCreateRubric(hospitalId, year)`; 2) `countConfirmationsInYear(hospitalId, year)` por residente (`confirmed_year = year`, solo preguntas vigentes de módulos obligatorios aplicables) y total de preguntas; 3) `sumValidatedByCategory(hospitalId, year)`; 4) `studyPoints` + pesos; 5) `rankRows` (empates). Si el actor es residente: `label` = «Tú»/«Residente» y se elimina `breakdown` de las filas ajenas y el alias. `updateRubric(scope, year, input)`.
-Módulos aplicables en el año: obligatorios, publicados, cuyo intervalo `[start,due]` toca el año natural o sin fechas. Repositorio `packages/db/src/ranking.ts` (solo `question_confirmation`, `achievement`, `rubric`, `profile`).
+`apps/server/src/ranking/ranking.service.ts`: `getRanking(actor, year): RankingView` — 1) `getOrCreateRubric(hospitalId, year)`; 2) `countConfirmationsInYear(hospitalId, year)` por residente (`confirmed_year = year`, solo preguntas vigentes de módulos obligatorios aplicables) y total de preguntas; 3) `sumValidatedByCategory(hospitalId, year)`; 4) `studyPoints` + pesos, **sin redondear** (en BD `numeric`; en JS el cálculo se hace con el cociente entero `done/total` y `Number`, sin `Math.round`); 5) `rankRows` (empates por valor sin redondear). La serialización lleva `total:number` sin redondear y el cliente muestra `formatPoints(total)`. Si el actor es residente: `label` = «Tú»/«Residente» y se elimina `breakdown` de las filas ajenas y el alias. `updateRubric(scope, year, input)`.
+Módulos aplicables en el año: obligatorios, publicados, cuyo intervalo `[start,due]` toca el año natural o sin fechas. Repositorio `packages/db/src/ranking.ts` (solo `question_confirmation`, `achievement`, `rubric`, `membership`; todas las consultas filtran `hospital_id` de la sesión y `question.retired_at IS NULL`).
 
 ## Endpoints
 
@@ -50,8 +50,12 @@ El anonimizado se hace en el servidor (no se envían alias al residente). El ran
 | CA-RNK-06 | `ranking.visibility.int.test.ts` | Vitest + BD |
 | CA-RNK-07 | `ranking.test.ts` (shared) | Vitest |
 | CA-RNK-08 | `rubric.int.test.ts` | Vitest + BD |
+| CA-RNK-10/13 | `ranking.rounding.int.test.ts` | Vitest + BD |
+| CA-RNK-11 | `ranking.retired.int.test.ts` | Vitest + BD |
+| CA-RNK-12 | `ranking.multi.int.test.ts` | Vitest + BD |
 | UI | `e2e/ranking.spec.ts` | Playwright |
 
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2026-12-26 — Sin redondeo (Q13), retiradas (Q14), membresías (Q9) (#2)

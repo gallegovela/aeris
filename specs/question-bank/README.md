@@ -9,7 +9,7 @@ Depende de: [modules](../modules/README.md), [files](../files/README.md)
 - RF-BNK-01 — Listado numerado por módulo con resumen «N preguntas · M temas», buscador y filtro por tema; acciones Editar y Eliminar; «Probar estudio» abre la vista de residente.
 - RF-BNK-02 — Crear/editar pregunta: tema y enunciado obligatorios; imagen opcional (subida o enlace HTTPS); 2–6 opciones con letras consecutivas A–F y textos distintos; exactamente una correcta; comentario explicativo **obligatorio**; referencia y enlace HTTPS opcionales.
 - RF-BNK-03 — **Editar crea versión nueva** (Q5): las confirmaciones previas siguen contando y apuntan a su versión.
-- RF-BNK-04 — Eliminar = retirar (`retired_at`): la pregunta sale del total y del mapa; las confirmaciones se conservan pero dejan de contar para el avance del módulo (Q14, propuesta por defecto).
+- RF-BNK-04 — Eliminar = retirar (`retired_at`): la pregunta sale del total y del mapa; las confirmaciones se conservan pero dejan de contar para el avance del módulo (Q14, decidido).
 - RF-BNK-05 — Importar CSV UTF-8 con columnas `Tema, Pregunta, A, B, C, D, E, F, Correcta, Comentario, Referencia, Enlace, Imagen`; plantilla descargable; **añade** filas, detecta enunciados repetidos (mismo módulo, comparación normalizada) y informa de errores por fila sin abortar las válidas.
 - RF-BNK-06 — Exportar CSV con el mismo formato.
 - RF-BNK-07 — Los temas deben coincidir con el temario del módulo para los filtros; si no coincide, aviso (no error).

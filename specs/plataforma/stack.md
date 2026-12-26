@@ -26,7 +26,9 @@ Alternativa descartada: Next.js + Prisma (propuesto en las skills genéricas). M
 | Hono + `@hono/node-server` | 4.x | SP-01 | API ligera | todos (API) |
 | `@hono/zod-openapi` | 1.x | SP-01 | Rutas tipadas + OpenAPI desde Zod | todos (API) |
 | Zod | 4.x | SP-01 | Validación compartida (versión única en workspaces) | todos |
-| PostgreSQL | 17 | imagen `postgres:17.x` fijada por digest | BD local | todos |
+| PostgreSQL | 17 | versión instalada en el servidor (se anota en SP-04) | BD del servidor, red `gvinfra`, **no en el compose del repo** | todos |
+| Garage (servidor S3) | la instalada en el servidor (se anota en SP-04) | no es dependencia npm | Almacén de ficheros, red `gvinfra`, **no en el compose del repo** | files |
+| `@aws-sdk/client-s3` | 3.x | SP-01 | Cliente S3 hacia Garage (path-style, región fija) | files |
 | Drizzle ORM + drizzle-kit | 0.4x | SP-01 | ORM tipado y migraciones SQL versionadas | `packages/db` |
 | `pg` (node-postgres) | 8.x | SP-01 | Driver | `packages/db` |
 | Nodemailer | 7.x | SP-01 | SMTP (Mailpit en pruebas) | auth, notificaciones futuras |
@@ -48,7 +50,7 @@ Alternativa descartada: Next.js + Prisma (propuesto en las skills genéricas). M
 | Playwright | 1.5x | SP-01 | e2e (incluye viewport móvil) | todos |
 | ESLint + typescript-eslint, Prettier | vigentes | SP-01 | `npm run lint` | todos |
 
-Sin dependencias adicionales para: enlace mágico y sesiones (código propio, ~150 líneas, ver `auth`), cifrado de justificantes (módulo `node:crypto`, AES-256-GCM), copias (`pg_dump` + `tar`), cron (el `cron` del host, decidido por ser lo más simple; `ofelia` descartado por añadir un contenedor).
+Sin dependencias adicionales para: enlace mágico y sesiones (código propio, ~150 líneas, ver `auth`), cifrado de justificantes (módulo `node:crypto`, AES-256-GCM), copias (`pg_dump` + `rclone`, herramientas del servidor, no npm), cron (el `cron` del host, decidido por ser lo más simple; `ofelia` descartado por añadir un contenedor).
 
 ## Reglas de compatibilidad
 
@@ -66,10 +68,11 @@ Se ejecuta en el primer issue hijo de la línea Base (L0). Resultado: tabla «Ex
 | SP-01 | Esqueleto del monorepo con todas las librerías de la tabla | `npm ci && npm ls --all` | Sale 0, sin `invalid`/`UNMET`/duplicados de zod/react |
 | SP-02 | Build y typecheck | `npm run typecheck && npm run build` | Sale 0 en todos los workspaces |
 | SP-03 | Tests | `npm test` (Vitest con una consulta real a PostgreSQL) y `npx playwright test` (un e2e que abre `/` y `/api/health`) | Sale 0 |
-| SP-04 | Arranque | `npm run test:stack:up` y `curl -fsS http://web:3000/api/health` | `{"status":"ok","db":"up"}` |
+| SP-04 | Arranque con PostgreSQL y Garage externos | `npm run test:stack:up` (el compose solo define `web`, `mailpit`, `tests`, unidos a `gvinfra`) y `curl -fsS http://web:3000/api/health` | `{"status":"ok","db":"up","storage":"up"}`; `docker compose -f docker-compose.test.yml config` no contiene `postgres`, `garage` ni `minio` |
 | SP-05 | Consumo en reposo | `docker stats --no-stream` (o `/proc/<pid>/status`) tras 60 s del arranque | app ≤ 150 MB RSS, PostgreSQL ≤ 150 MB con `shared_buffers=64MB` |
-| SP-06 | Sharp, tipo real y correo | Subir un PNG con EXIF y un fichero DICOM falso (`DICM` en offset 128); enviar un correo a Mailpit | EXIF eliminado; DICOM rechazado; correo en `mailpit:8025` |
+| SP-06 | Sharp, tipo real, S3 y correo | Subir un PNG con EXIF y un fichero DICOM falso (`DICM` en offset 128); guardar y leer un objeto en el bucket `aeris-test` de Garage vía `FileStorage`; enviar un correo a Mailpit | EXIF eliminado; DICOM rechazado; objeto recuperado idéntico; correo en `mailpit:8025` |
 
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2026-12-26 — Garage y cliente S3; PostgreSQL y Garage fuera del compose en `gvinfra`; SP-04 y SP-06 ampliados (#2)

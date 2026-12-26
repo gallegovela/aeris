@@ -8,11 +8,11 @@ Requisitos: [README](README.md) · Visión general: [plataforma/design](../plata
 | --- | --- |
 | `packages/shared/src/auth.schema.ts` | `MagicLinkRequest = z.object({ email: z.string().email().max(254) })`; `ProfileRequest = z.object({ alias: z.string().trim().min(2).max(30), role: z.enum(["resident","tutor"]), course: z.number().int().min(1).max(5).optional(), joinDate: z.string().date().optional() })` (curso obligatorio si `role=resident`) |
 | `apps/server/src/auth/tokens.ts` | `newToken(): { token:string; hash:string }` (32 B base64url; SHA-256) |
-| `apps/server/src/auth/auth.service.ts` | `requestMagicLink(email, ip): Promise<void>`; `redeem(token): Promise<{ sessionId:string }>`; `requestProfile(accountId, input): Promise<Profile>`; `logout(sessionId)` |
+| `apps/server/src/auth/auth.service.ts` | `requestMagicLink(email, ip): Promise<void>`; `redeem(token): Promise<{ sessionId:string }>`; `requestMembership(accountId, hospitalId, input): Promise<Membership>`; `switchHospital(sessionId, hospitalId): Promise<{ sessionId:string }>` (valida membresía `active` de la cuenta, crea sesión nueva y borra la anterior); `logout(sessionId)` |
 | `apps/server/src/auth/mailer.ts` | `sendMagicLink(to, url)` con Nodemailer (`SMTP_URL`) |
 | `apps/server/src/auth/session.middleware.ts` | carga `Actor` desde la cookie |
 | `apps/server/src/auth/rate-limit.ts` | contador por clave (BD tabla `rate_limit(key, window_start, count)`) |
-| `packages/db/src/auth.ts` | `findInvitation(email)`, `findReservedAdmin(email)`, `insertMagicLink`, `consumeMagicLink` (UPDATE … WHERE used_at IS NULL AND expires_at > now() RETURNING), `createSession`, `deleteSessionsByAccount` |
+| `packages/db/src/auth.ts` | `findInvitations(email)` (todas las activas), `findMemberships(accountId)`, `findPlatformRoles(accountId)`, `insertMagicLink`, `consumeMagicLink` (UPDATE … WHERE used_at IS NULL AND expires_at > now() RETURNING), `createSession`, `deleteSessionsByAccount` |
 | `apps/web/src/routes/acceso/*.tsx` | formulario de correo, «Revisa tu correo», formulario de solicitud de perfil, estado «Solicitud pendiente» |
 
 ## Endpoints
@@ -22,10 +22,11 @@ Requisitos: [README](README.md) · Visión general: [plataforma/design](../plata
 | `POST /api/auth/magic-link` | — | `MagicLinkRequest` | 202 siempre; 429 límite |
 | `GET /api/auth/callback?token=` | — | — | 302 a `/` con cookie; 400 token inválido/caducado |
 | `POST /api/auth/logout` | sesión | — | 204 |
-| `POST /api/profiles/request` | cuenta sin perfil | `ProfileRequest` | 201 `Profile` (`pending`); 409 alias repetido en el hospital; 409 ya tiene perfil |
-| `GET /api/me` | sesión | — | ver layout |
+| `POST /api/session/switch` | sesión | `{ hospitalId }` | 204 con cookie nueva; 403 sin membresía activa en ese hospital |
+| `POST /api/memberships/request` | cuenta con invitación sin membresía en ese hospital | `ProfileRequest & { hospitalId }` | 201 `Membership` (`pending`); 403 sin invitación; 409 alias repetido en el hospital; 409 ya tiene membresía en él |
+| `GET /api/me` | sesión | — | ver layout (incluye `memberships` y `platformRoles`) |
 
-El hospital del perfil solicitado sale de la `invitation` del correo. Alias provisional del admin reservado: parte local del correo; podrá cambiarlo en M18.
+`hospitalId` de la solicitud debe corresponder a una `invitation` activa del correo. Alias provisional del administrador invitado: parte local del correo (si choca en el hospital, se le añade un sufijo numérico); podrá cambiarlo en M18. Con una sola membresía `active`, el callback crea la sesión con ese hospital. Los endpoints de negocio sin hospital activo devuelven 409 `NoActiveHospital`.
 
 ## Flujo
 
@@ -47,6 +48,8 @@ sequenceDiagram
 | `RateLimited` | 429 | Demasiados intentos. Inténtalo más tarde. |
 | `InvalidToken` | 400 | El enlace no es válido o ha caducado. |
 | `AliasTaken` | 409 | Ese alias ya está en uso. |
+| `NoActiveHospital` | 409 | Elige un hospital para continuar. |
+| `NotAMember` | 403 | No perteneces a ese hospital. |
 
 ## Seguridad
 
@@ -60,8 +63,10 @@ Token solo se guarda como hash; cookie `HttpOnly; Secure; SameSite=Lax`; el corr
 | CA-AUT-04 | `access-states.int.test.ts` | Vitest + BD |
 | CA-AUT-05 | `course.test.ts` | Vitest |
 | CA-AUT-07 | `rate-limit.int.test.ts` | Vitest + BD |
+| CA-AUT-08..11 | `hospital-switch.int.test.ts` | Vitest + BD |
 | Flujo completo | `e2e/login.spec.ts` | Playwright |
 
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2026-12-26 — Cuenta global, membresías, hospital activo y cambio de sesión (Q9) (#2)

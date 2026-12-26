@@ -44,7 +44,7 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 ### PP-REG-06 — Endpoints docentes sin campos privados
 - **Cubre**: CA-REG-05 · **Tipo**: Vitest + BD
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/privacy.test.ts`
-- **Resultado esperado**: salida 0; recorre todas las rutas `x-audience: staff` como tutor y admin.
+- **Resultado esperado**: salida 0; recorre todas las rutas `x-audience: staff` como tutor, admin y `platform_admin` sin membresía (este último recibe 403/404 en negocio y nunca un campo privado).
 
 ### PP-REG-07 — Matriz de permisos
 - **Cubre**: CA-REG-06 · **Tipo**: Vitest + BD
@@ -61,10 +61,20 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 - **Pasos**: `npm run test:stack:run -- npx vitest run packages/shared/src/ranking.test.ts`
 - **Resultado esperado**: salida 0; 225/300 + 6 + 5 + 8 = 34; más aciertos no cambian la cifra.
 
-### PP-REG-10 — Límite de administradores
-- **Cubre**: CA-REG-09 · **Tipo**: Vitest + BD
-- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/admins.int.test.ts`
-- **Resultado esperado**: salida 0; suspender al otro admin y crear un tercero devuelven 409.
+### PP-REG-10 — Mínimo un administrador
+- **Cubre**: CA-REG-09, CA-REG-10, CA-PLAT-09 · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/admins.int.test.ts apps/server/test/last-admin.concurrent.int.test.ts`
+- **Resultado esperado**: salida 0; un admin suspende a otro (permitido); el último no puede suspenderse, cambiar de rol ni darse de baja (409 `LastAdmin`); dos peticiones concurrentes dejan siempre un admin activo.
+
+### PP-REG-11 — Preguntas retiradas y simulacros congelados
+- **Cubre**: CA-REG-12, CA-REG-13 · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/retired.int.test.ts`
+- **Resultado esperado**: salida 0; 225/300 con una retirada con confirmación → 224/299 y la fila de `question_confirmation` sigue en BD; la nota de un simulacro previo no cambia.
+
+### PP-REG-12 — Puntos sin redondear y formato
+- **Cubre**: CA-REG-14 · **Tipo**: Vitest
+- **Pasos**: `npm run test:stack:run -- npx vitest run packages/shared/src/ranking.test.ts -t "formato"`
+- **Resultado esperado**: salida 0; `studyPoints(225,299,20)` conserva todos los decimales y `formatPoints` devuelve 2.
 
 ## Comprobaciones manuales
 
@@ -77,3 +87,4 @@ La hace el workflow.
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2026-12-26 — PP-REG-06/10 reescritos; PP-REG-11/12 nuevos (Q10, Q11, Q13, Q14) (#2)

@@ -27,7 +27,7 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 
 ### PP-AUT-03 — Administradores reservados
 - **Cubre**: CA-AUT-03 · **Tipo**: Vitest
-- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/auth.int.test.ts -t "admins reservados"`
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/auth.int.test.ts -t "admins invitados"`
 - **Resultado esperado**: salida 0.
 
 ### PP-AUT-04 — Estados sin acceso
@@ -50,6 +50,21 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/rate-limit.int.test.ts`
 - **Resultado esperado**: salida 0; la sexta da 429.
 
+### PP-AUT-09 — Usuario con dos hospitales
+- **Cubre**: CA-AUT-08 · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/hospital-switch.int.test.ts -t "dos hospitales"` (usa `multi@aeris.example`)
+- **Resultado esperado**: salida 0; sin hospital → 409 `NoActiveHospital`; tras `switch` a Valme solo ve datos de Valme.
+
+### PP-AUT-10 — Cambio de hospital emite sesión nueva
+- **Cubre**: CA-AUT-09, CA-AUT-10 · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/hospital-switch.int.test.ts -t "sesión nueva"`
+- **Resultado esperado**: salida 0; la cookie antigua da 401; un `hospitalId` ajeno da 403.
+
+### PP-AUT-11 — Baja en un hospital no afecta a otro
+- **Cubre**: CA-AUT-11 · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/hospital-switch.int.test.ts -t "baja parcial"`
+- **Resultado esperado**: salida 0.
+
 ### PP-AUT-08 — Flujo e2e de acceso
 - **Cubre**: CA-AUT-01, CA-AUT-03 · **Tipo**: Playwright
 - **Pasos**: `npm run test:stack:run -- npx playwright test e2e/login.spec.ts`
@@ -66,3 +81,4 @@ La hace el workflow.
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2026-12-26 — PP-AUT-09..11 (hospital activo, Q9) (#2)

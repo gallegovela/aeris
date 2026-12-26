@@ -4,7 +4,7 @@ Requisitos: [README](README.md)
 
 ## Modelo
 
-Tablas `clinical_case(id, hospital_id, module_id, current_version_id, retired_at)`, `clinical_case_version(id, case_id, version, title, body, options jsonb, reference_option, explanation, image_file_id, published)` (inmutable) y `case_decision(profile_id, case_version_id, selected, decided_at)` **privada**, `unique(profile_id, case_version_id)`.
+Tablas `clinical_case(id, hospital_id, module_id, current_version_id, retired_at)`, `clinical_case_version(id, case_id, version, title, body, options jsonb, reference_option, explanation, image_file_id, published)` (inmutable) y `case_decision(membership_id, case_version_id, selected, decided_at)` **privada**, `unique(membership_id, case_version_id)`.
 
 ## Esquemas (`packages/shared/src/cases.schema.ts`)
 

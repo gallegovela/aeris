@@ -23,7 +23,11 @@ Depende de: [rules-engine](../rules-engine/README.md)
 - CA-NAV-04 — Dadas las páginas, entonces incluyen `<meta name="robots" content="noindex, nofollow">` y la cabecera `X-Robots-Tag`.
 - CA-NAV-05 — Dado un tutor en vista de residente, cuando confirma una pregunta, entonces no aparece en seguimiento ni en ranking.
 - CA-NAV-06 — Dados los tokens, entonces no hay colores hexadecimales fuera de `tokens.css` (lint).
+- CA-NAV-07 — Dada una cuenta con membresías en dos hospitales, cuando entra, entonces ve el selector de hospital antes del menú; tras elegir, el encabezado muestra el hospital activo y el menú permite cambiarlo.
+- CA-NAV-08 — Dada una cuenta con un solo hospital, cuando entra, entonces no ve selector y el hospital activo se muestra en el encabezado.
+- CA-NAV-09 — Dada una cuenta de plataforma sin membresía, cuando entra, entonces el menú solo muestra «Hospitales» (y administradores de plataforma) y ningún elemento de negocio.
 
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2026-12-26 — Selector de hospital activo (Q9) y menú de plataforma (Q10); CA-NAV-07..09 (#2)

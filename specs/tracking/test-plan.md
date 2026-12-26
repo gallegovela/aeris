@@ -30,6 +30,11 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/tracking.authz.int.test.ts`
 - **Resultado esperado**: salida 0.
 
+### PP-SEG-05 — Retiradas y varios hospitales
+- **Cubre**: CA-SEG-09, CA-SEG-10, CA-SEG-11 · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/tracking.retired.int.test.ts apps/server/test/tracking.multi.int.test.ts`
+- **Resultado esperado**: salida 0; 150/300 con una retirada confirmada → 149/299 y la fila de `question_confirmation` sigue; retirada no confirmada → total 299 y hechas igual; el avance es solo del hospital activo.
+
 ### PP-SEG-04 — e2e
 - **Cubre**: CA-SEG-01, CA-SEG-08 · **Tipo**: Playwright
 - **Pasos**: `npm run test:stack:run -- npx playwright test e2e/tracking.spec.ts`
@@ -46,3 +51,4 @@ La hace el workflow.
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2026-12-26 — PP-SEG-05 (Q9, Q14) (#2)
