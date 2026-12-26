@@ -535,7 +535,7 @@ jobs:
         (github.event_name == 'issue_comment' && contains(github.event.issue.labels.*.name, 'develop')) ||
         (github.event_name == 'workflow_dispatch' && inputs.stage == 'develop')
       )
-    runs-on: ionos-l1-test
+    runs-on: ionos-l1-claude
     env:
       COMPOSE_PROJECT_NAME: formia-dev-${{ github.event.issue.number || inputs.issue }}
     steps:
@@ -1166,9 +1166,9 @@ jobs:
         (github.event_name == 'issue_comment' && contains(github.event.issue.labels.*.name, 'module-test')) ||
         (github.event_name == 'workflow_dispatch' && inputs.stage == 'module-test')
       )
-    runs-on: ionos-l1-test
+    runs-on: ionos-s1-test
     env:
-      COMPOSE_PROJECT_NAME: formia-moduletest-${{ github.event.issue.number || inputs.issue }}
+      COMPOSE_PROJECT_NAME: aeris-moduletest-${{ github.event.issue.number || inputs.issue }}
     steps:
       - uses: actions/checkout@v6
         with:
