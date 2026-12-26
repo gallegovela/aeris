@@ -53,8 +53,13 @@ flowchart TD
 - Ninguna línea modifica `packages/shared` de otra: si necesita un tipo ajeno, lo importa; si falta, lo pide en el issue.
 - Pruebas globales de módulo (`module-test`) al cerrar cada línea.
 
+## División de 0a (Q21, #4)
+
+0a se divide en dos hijos secuenciales: **0a-1** (#4: esqueleto, spike SP-01..06, tokens, CI, `check:specs`, `check:versions`, `test:stack`) y **0a-2** (esquema de BD completo, migración, seed; se crea cuando 0a-1 esté fusionado). Los criterios de entrada y salida de 0a se aplican a 0a-1. El resto de L0 depende de 0a-2 salvo lo que solo necesite el esqueleto.
+
 ## Historial de cambios
 
+- 2026-12-26 — 0a dividido en 0a-1 y 0a-2 (#4)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — L0 incorpora Q9–Q17, Garage y `gvinfra`; tests de línea base (aislamiento, usuario con dos hospitales, último administrador incl. concurrente, RBAC, plataforma sin práctica privada) como definición de hecho (#2)
 - 2026-12-26 — Criterios de entrada (runner con acceso a `gvinfra`) y salida (columna «Exacta» rellena) de 0a (#2, revisión del arquitecto)

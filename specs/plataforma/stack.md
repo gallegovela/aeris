@@ -49,6 +49,9 @@ Alternativa descartada: Next.js + Prisma (propuesto en las skills genéricas). M
 | Vitest | la única versión que declare compatible Vite 7 (se fija en SP-01) | SP-01 | Unitarios e integración con BD real | todos |
 | Playwright | 1.5x | SP-01 | e2e (incluye viewport móvil) | todos |
 | ESLint + typescript-eslint, Prettier | vigentes | SP-01 | `npm run lint` | todos |
+| `tsx` | 4.x | SP-01 | Ejecutar `scripts/*.ts` y `dev` del servidor sin compilar (#4; pendiente de aprobación, Q-H) | scripts, server |
+| `@tailwindcss/vite` | misma línea que Tailwind | SP-01 | Plugin de Tailwind 4 para Vite (#4) | web |
+| `@types/node`, `@types/react`, `@types/react-dom`, `@types/pg` | las de las líneas anteriores | SP-01 | Tipos (#4) | todos |
 
 Sin dependencias adicionales para: enlace mágico y sesiones (código propio, ~150 líneas, ver `auth`), cifrado de justificantes (módulo `node:crypto`, AES-256-GCM), copias (`pg_dump` + `rclone`, herramientas del servidor, no npm), cron (el `cron` del host, decidido por ser lo más simple; `ofelia` descartado por añadir un contenedor).
 
@@ -72,7 +75,10 @@ Se ejecuta en el primer issue hijo de la línea Base (L0). Resultado: tabla «Ex
 | SP-05 | Consumo en reposo | `docker stats --no-stream` (o `/proc/<pid>/status`) tras 60 s del arranque | app ≤ 150 MB RSS, PostgreSQL ≤ 150 MB con `shared_buffers=64MB` |
 | SP-06 | Sharp, tipo real, S3 y correo | Subir un PNG con EXIF y un fichero DICOM falso (`DICM` en offset 128); guardar y leer un objeto en el bucket `aeris-test` de Garage vía `FileStorage`; enviar un correo a Mailpit | EXIF eliminado; DICOM rechazado; objeto recuperado idéntico; correo en `mailpit:8025` |
 
+Los scripts del spike viven en `scripts/spike/sp-0N.sh` (ver [`design.md`](design.md) §Esqueleto del monorepo). Al terminar, el desarrollador sustituye cada «SP-01» por la versión exacta y «se anota en SP-04» por la versión real de PostgreSQL y de Garage; si el spike obliga a cambiar una librería, se documenta aquí con alternativa y motivo.
+
 ## Historial de cambios
 
+- 2026-12-26 — `tsx`, `@tailwindcss/vite` y tipos añadidos para el esqueleto 0a-1; scripts del spike (#4)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — Garage y cliente S3; PostgreSQL y Garage fuera del compose en `gvinfra`; SP-04 y SP-06 ampliados (#2)

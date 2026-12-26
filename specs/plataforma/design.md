@@ -135,6 +135,140 @@ El test de integración usa PostgreSQL real, migra con `drizzle-kit migrate` y c
 - **Entrada**: el runner de CI tiene acceso a la red `gvinfra` (y, por tanto, a PostgreSQL y Garage). Si no lo tiene, 0a se **bloquea** y se pregunta al responsable; no se vuelve a añadir `postgres` ni `minio` al compose para esquivarlo. Quedan además confirmados Q-E (nombres de host) y Q-F (proxy).
 - **Salida**: SP-01..06 superados y `grep -cE "^\| [^|]+\| [^|]+\| SP-01 \|" specs/plataforma/stack.md` devuelve `0` (columna «Exacta» rellena con versiones reales), y lo mismo para `grep -c "se anota en SP-04" specs/plataforma/stack.md`.
 
+## Esqueleto del monorepo (0a-1, issue #4)
+
+Alcance: lo que hace falta para que `main` compile, pase lint/typecheck/tests y arranque con CI. **Fuera**: esquema de BD completo, migración inicial, seed (`db:migrate`, `db:seed`: 0a-2) y cualquier módulo funcional. Las entidades de `data-model.md` no se crean aquí.
+
+### Estructura de ficheros
+
+```
+package.json              workspaces ["apps/*","packages/*"], scripts, overrides, engines
+package-lock.json         único lockfile
+.nvmrc                    versión exacta de Node 22 (p. ej. 22.x.y, la del spike)
+tsconfig.base.json        strict, ES2023, moduleResolution "Bundler", noUncheckedIndexedAccess
+eslint.config.js          flat config: typescript-eslint + prettier (sin reglas de estilo duplicadas)
+.prettierrc.json
+.env.example              claves de §Secretos, solo valores ficticios
+.env.test.example         plantilla de .env.test (nombres de host en gvinfra, aeris_test, aeris-test)
+Dockerfile                multi-stage: build de web+server; imagen final Node 22 slim, usuario no root
+docker-compose.yml        servicios app (y caddy solo si Q-F lo decide); red gvinfra externa
+docker-compose.test.yml   servicios web, mailpit, tests; red gvinfra externa
+.github/workflows/ci.yml  lint, typecheck, test, build, check:*, test:stack
+scripts/check-specs.ts
+scripts/check-versions.ts
+scripts/test-stack.sh     up | run | logs | down (envoltorio de docker compose)
+scripts/spike/sp-01.sh … sp-06.sh   spike reproducible (cada uno sale 0/≠0 e imprime lo medido)
+apps/server/              Hono (src/index.ts, src/app.ts, src/routes.ts, src/health.ts, src/config.ts)
+apps/web/                 Vite + React (index.html, src/main.tsx, src/styles/tokens.css, src/styles/index.css, src/routes/, src/components/ui/)
+packages/shared/          src/index.ts, carpetas por módulo vacías no se crean (YAGNI); src/dates.ts NO va aquí (0b)
+packages/db/              src/client.ts (pool `pg` + `drizzle`), src/index.ts; sin esquema
+```
+
+`apps/*` y `packages/*` declaran sus dependencias con versión exacta y se referencian entre sí con `"@aeris/shared": "*"` (workspace). Nombres: `@aeris/server`, `@aeris/web`, `@aeris/shared`, `@aeris/db`.
+
+### Scripts de la raíz (contrato)
+
+| Script | Comando | Notas |
+| --- | --- | --- |
+| `dev` | `npm run dev -w @aeris/server` (`tsx watch src/index.ts`) | API en `:3000` |
+| `dev:web` | `npm run dev -w @aeris/web` (Vite, proxy `/api` → `:3000`) | segunda terminal; sin `concurrently` |
+| `lint` | `eslint .` | falla con avisos (`--max-warnings 0`) |
+| `typecheck` | `npm run typecheck --workspaces --if-present` (cada workspace: `tsc --noEmit -p .`) | |
+| `test` | `vitest run` (config raíz con `projects` por workspace) | incluye una consulta real a PostgreSQL (§Prueba de BD) |
+| `build` | `npm run build --workspaces --if-present` (web: `vite build`; server: `tsc -p tsconfig.build.json`) | server sirve `apps/web/dist` |
+| `start` | `node apps/server/dist/index.js` | |
+| `check:specs` | `tsx scripts/check-specs.ts` | CA-PLAT-01 |
+| `check:versions` | `tsx scripts/check-versions.ts` | CA-PLAT-02 |
+| `test:stack:up` | `scripts/test-stack.sh up` | construye imágenes, arranca `web`, `mailpit`, `tests`, espera a que `/api/health` responda |
+| `test:stack:run` | `scripts/test-stack.sh run -- <cmd>` | `docker compose -f docker-compose.test.yml run --rm tests <cmd>` |
+| `test:stack:logs` | `scripts/test-stack.sh logs -- <svc>` | |
+| `test:stack:down` | `scripts/test-stack.sh down` | |
+| `e2e` | `playwright test` | un test: abre `/` y `/api/health` |
+
+`db:migrate` y `db:seed` **no existen** en 0a-1.
+
+### `scripts/check-specs.ts` (CA-PLAT-01)
+
+Sin argumentos; ejecuta desde la raíz. Lee `specs/README.md`, extrae de la tabla «Módulos» las carpetas con el patrón `\]\(([a-z-]+)/README\.md\)` y comprueba que existen `specs/<c>/README.md`, `design.md` y `test-plan.md`. Imprime `FALTA <c>/<fichero>` por cada ausencia y sale con código 1; si no falta nada imprime `OK: <n> módulos` y sale 0. Además falla (código 1) si encuentra una carpeta bajo `specs/` (salvo `_template`) que no está en el índice. Función pura exportada `checkSpecs(root: string): string[]` (lista de faltas) para el test unitario `scripts/check-specs.test.ts` con un directorio temporal.
+
+### `scripts/check-versions.ts` (CA-PLAT-02)
+
+`checkVersions(root: string): string[]` devuelve la lista de errores; el `main` los imprime y sale con 1 si hay alguno; si no, `OK`. Reglas:
+
+1. En el `package.json` raíz y en los de todos los workspaces, cada valor de `dependencies`, `devDependencies`, `optionalDependencies` y `overrides` debe ser una versión exacta (`/^\d+\.\d+\.\d+(-[\w.]+)?$/`) o `"*"`/`workspace:*` solo para los paquetes `@aeris/*`. Cualquier `^`, `~`, `>`, `<`, `x`, `latest` o rango es error.
+2. La misma librería directa declarada en varios workspaces lleva **la misma versión**.
+3. En `package-lock.json`, `zod`, `react`, `react-dom`, `typescript`, `drizzle-orm`, `hono` y `@aws-sdk/client-s3` aparecen con **una sola versión** (todas las entradas `node_modules/**/<nombre>`). Lista exportada `SINGLETONS`.
+4. `engines.node` del raíz coincide con la major de `.nvmrc`.
+
+Test unitario `scripts/check-versions.test.ts` con fixtures en memoria: un caso con `^1.0.0`, otro con dos versiones de `zod` y uno correcto.
+
+### Servidor (`apps/server`)
+
+```ts
+// config.ts
+export interface Config { databaseUrl: string; s3Endpoint: string; s3Region: string; s3Bucket: string;
+  s3AccessKeyId: string; s3SecretAccessKey: string; appUrl: string; port: number; }
+export function loadConfig(env: NodeJS.ProcessEnv): Config; // valida con Zod; lanza si falta DATABASE_URL o variables S3_*
+// app.ts
+export function createApp(deps: { checkDb: () => Promise<boolean>; checkStorage: () => Promise<boolean> }): Hono;
+// health.ts: GET /api/health
+```
+
+- `GET /api/health` → **200** `{"status":"ok","db":"up","storage":"up"}`; si alguna comprobación falla o supera 2 s → **503** `{"status":"degraded","db":"up|down","storage":"up|down"}`. Sin autenticación, sin datos internos ni mensajes de error.
+- `checkDb`: `select 1` con el pool de `packages/db`. `checkStorage`: `HeadBucketCommand` de `@aws-sdk/client-s3` con `forcePathStyle: true`, endpoint `S3_ENDPOINT`, región `S3_REGION`. La interfaz `FileStorage` completa es de `files` (0c); aquí solo se comprueba el bucket.
+- `routes.ts`: `export function registerRoutes(app: Hono): void` con una línea por módulo (vacía salvo el router de salud). Sirve `apps/web/dist` con `serveStatic` y *fallback* a `index.html` para rutas que no empiecen por `/api`. Cabecera `X-Robots-Tag: noindex, nofollow` en todas las respuestas.
+- Logs `pino` JSON a stdout; no se registran cabeceras ni cuerpos.
+- Arranque: `index.ts` carga `loadConfig(process.env)`, crea el pool y llama a `serve({ fetch: app.fetch, port })`.
+- Test unitario `apps/server/src/health.test.ts` con `createApp` y comprobaciones simuladas: 200 con ambas arriba; 503 con `db` caído; 503 con `storage` caído.
+
+### Web (`apps/web`)
+
+- Vite + React 19 + TanStack Router + Tailwind 4 (plugin `@tailwindcss/vite`) + shadcn/ui inicializado solo con los componentes que usa la pantalla (`Button`); `components.json` en `apps/web`. Fuentes `@fontsource-variable/lora` y `@fontsource-variable/inter` importadas en `index.css`.
+- **Design tokens (RF-PLAT-13)**: un único fichero `src/styles/tokens.css` con `@theme { … }`:
+
+| Token | Valor |
+| --- | --- |
+| `--color-ink` | `#122f45` |
+| `--color-nav` | `#112f45` |
+| `--color-primary` | `#086f69` |
+| `--color-accent` | `#ab813b` |
+| `--color-danger` | `#a03e35` |
+| `--color-surface` | `#f6f8f9` |
+| `--color-line` | `#dce3e6` |
+| `--color-text` | `#344b5d` |
+| `--color-muted` | `#607384` |
+| `--color-success-soft` | `#eaf4f1` |
+| `--font-serif` | `"Lora Variable", serif` |
+| `--font-sans` | `"Inter Variable", sans-serif` |
+
+  Ningún `.css` ni `.tsx` fuera de `tokens.css` contiene un literal `#rrggbb` (lo comprueba PP-PLAT-16 con `grep`). Las variables de shadcn (`--primary`, `--background`…) se mapean a estos tokens en `index.css`.
+- `src/routes/`: ruta raíz `/` con una página mínima («AERIS», texto provisional sin datos reales) y `src/components/ui/` con `button.tsx`. TanStack Router con carpeta de rutas por módulo (`routes/<modulo>/`) aún vacía. Sin PWA (después del piloto).
+- Sin test de componentes (evita `@testing-library`, no justificado en `stack.md`): la raíz se cubre con el e2e de Playwright (`e2e/smoke.spec.ts`: abre `/`, ve el texto «AERIS»; `GET /api/health` devuelve 200 y `status: "ok"`).
+
+### `packages/shared` y `packages/db`
+
+- `@aeris/shared` exporta `export const APP_NAME = "AERIS" as const;` y el esquema `healthResponseSchema` (Zod): `z.object({ status: z.enum(["ok","degraded"]), db: z.enum(["up","down"]), storage: z.enum(["up","down"]) })` con su tipo `HealthResponse`; lo usan servidor y test. Sin `dates.ts`, `pace.ts` ni `permissions.ts` (0b).
+- `@aeris/db` exporta `createPool(databaseUrl: string): pg.Pool` y `createDb(pool): NodePgDatabase` (Drizzle); sin esquema. `drizzle.config.ts` se crea en 0a-2.
+
+### Prueba de BD (SP-03)
+
+`packages/db/src/client.test.ts`: con `DATABASE_URL`, `createPool` y `select 1 as ok` devuelve `ok = 1`. Se ejecuta con `npm run test:stack:run -- npm test`; sin `DATABASE_URL` el test se **salta explícitamente** (`describe.skipIf`) solo fuera de `test:stack` y de la CI (en esos entornos la variable existe siempre y su ausencia es un fallo: `expect(process.env.DATABASE_URL).toBeDefined()` cuando `CI=true`).
+
+### Compose
+
+- `docker-compose.yml`: `app` (build del `Dockerfile`, `env_file`/`environment` por variables, `networks: [gvinfra]`, `restart: unless-stopped`, `healthcheck` con `GET /api/health`); `networks: { gvinfra: { external: true } }`. **Sin** `postgres`, `garage` ni `minio`. Caddy solo si Q-F lo requiere.
+- `docker-compose.test.yml`: `web` (misma imagen, puerto 3000 solo en la red, `env_file: .env.test`), `mailpit` (imagen oficial, 1025/8025) y `tests` (imagen de build con todo el árbol, Playwright y navegadores, `command: sleep infinity`, `env_file: .env.test`); los tres con `networks: [gvinfra]` (externa). **Sin** `postgres` ni `minio`. Se retira la referencia a `postgres`/`minio` que traiga el compose de pruebas actual.
+- `scripts/test-stack.sh up`: (1) lee `.env.test` (las variables ya exportadas en el entorno tienen **prioridad** sobre el fichero); (2) **antes de llamar a Docker**, falla con código 1 y el mensaje `DATABASE_URL debe apuntar a aeris_test` o `S3_BUCKET debe ser aeris-test` si `DATABASE_URL` no termina en `/aeris_test` o `S3_BUCKET` ≠ `aeris-test` (§Aislamiento); (3) `docker compose -f docker-compose.test.yml up -d --build`; (4) espera hasta 60 s a que `curl -fsS http://web:3000/api/health` devuelva `status":"ok"`; si no, sale 1 con los logs de `web`.
+- `.env.test` **no se versiona**: lo inyecta el entorno de CI/pipeline desde secretos; `.env.test.example` documenta las claves. Si el entorno no la trae, `up` falla con mensaje claro (no se usan valores por defecto).
+
+### CI (`.github/workflows/ci.yml`, RF-PLAT-15)
+
+Disparador: `pull_request` y `push` a `main`. Runner: el mismo de despliegue con acceso a `gvinfra` (`ionos-l1-docker`; confirmar, Q-I). Pasos: `actions/checkout`, `actions/setup-node` con `node-version-file: .nvmrc` y caché npm, `npm ci`, `npm run check:specs`, `npm run check:versions`, `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`, `npm run test:stack:up`, `npm run test:stack:run -- npm test`, `npm run test:stack:run -- npx playwright test`, y `npm run test:stack:down` con `if: always()`. Acciones de terceros fijadas por versión exacta. Permisos del workflow: `contents: read`. **Entrada**: si el runner no llega a `gvinfra`, el paso `test:stack:up` falla y se para con `needs-info`; no se simula el entorno.
+
+### Spike reproducible (RF-PLAT-17)
+
+`scripts/spike/sp-0N.sh` implementa cada fila de [`stack.md`](stack.md) §Spike (mismos comandos y aceptación). `sp-04.sh` incluye las comprobaciones de aislamiento: con `TEST_DATABASE_URL` el `psql` contra la BD de producción (`PROD_DB_PROBE_URL`, variable de solo lectura sin credenciales de producción reales: se usa el **mismo rol de pruebas** apuntando a la BD de producción) debe fallar con `permission denied`, y `aws s3 ls s3://<bucket-producción>` con las claves de pruebas debe devolver `AccessDenied`. El desarrollador anota en `stack.md` la versión exacta de cada librería (`npm ls <pkg> --depth=0`), la versión de PostgreSQL (`SHOW server_version`) y la de Garage, y sustituye los marcadores `SP-01` y «se anota en SP-04».
+
 ## Demo del piloto (CA-PLAT-06)
 
 Recorrido: (1) `/` → «Acceder» con enlace mágico (Mailpit en pruebas); (2) residente R1 ve «Urgencias básico» → ficha → Estudio (12 preguntas, 3 por tema) → falla una, sale y vuelve; (3) simulacro; (4) 2 casos; (5) tutor: Seguimiento y Banco de preguntas; (6) admin: Perfiles; Logros y Ranking con datos ficticios. **Fuera del piloto**: campana de notificaciones, Biblioteca con ficheros, histórico de trimestres, SSO, exportación de datos propios.
@@ -179,9 +313,14 @@ Abiertas, con propuesta por defecto: Q-A versiones exactas sin acceso al registr
 | CA-PLAT-07 | revisión de [`lines.md`](lines.md) | Documental |
 | CA-PLAT-08 | revisión de `[PENDIENTE]` | Documental |
 | CA-PLAT-09 | `hospitals` PP-HOS-05..08 (concurrencia y disparador de BD) y PP-REG-10 | Vitest + BD |
+| CA-PLAT-01 (0a-1) | `scripts/check-specs.test.ts` y `npm run check:specs` (PP-PLAT-11) | Vitest + script |
+| CA-PLAT-02 (0a-1) | `scripts/check-versions.test.ts`, `npm ls --all`, `npm run check:versions` (PP-PLAT-12) | Vitest + script |
+| CA-PLAT-10 | `scripts/spike/sp-01..06.sh` y `grep` sobre `stack.md` (PP-PLAT-13, PP-PLAT-14) | Script |
+| CA-PLAT-11 | `ci.yml`, `test:stack`, `e2e/smoke.spec.ts` (PP-PLAT-15..17) | Script + Playwright |
 
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — Aislamiento de las pruebas frente a producción y criterios de entrada/salida de 0a (#2, revisión del arquitecto)
+- 2026-12-26 — Sección «Esqueleto del monorepo (0a-1)»: estructura, scripts, `check-specs`, `check-versions`, `/api/health`, tokens, compose, CI y spike (#4)
 - 2026-12-26 — Q9–Q17, Garage (S3), PostgreSQL/Garage fuera del compose en la red `gvinfra`, sesión con hospital activo, redacción de invariantes (#2)

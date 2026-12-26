@@ -46,6 +46,15 @@ Definir el diseño técnico global de AERIS (21 módulos, multi-hospital) antes 
 - RF-PLAT-10 — [`lines.md`](lines.md).
 - RF-PLAT-11 — [`design.md`](design.md) §Propuesta para `CLAUDE.md`.
 
+### Esqueleto 0a-1 (issue #4)
+
+- RF-PLAT-12 — Esqueleto del monorepo (`apps/server`, `apps/web`, `packages/shared`, `packages/db`) que compila, pasa lint, typecheck y tests; detalle en [`design.md`](design.md) §Esqueleto del monorepo (0a-1).
+- RF-PLAT-13 — Design tokens (colores y tipografías de `requisites.md` §1.5) definidos en un único fichero, `apps/web/src/styles/tokens.css`; ningún componente usa colores literales.
+- RF-PLAT-14 — Scripts de verificación `scripts/check-specs.ts` y `scripts/check-versions.ts` (`npm run check:specs`, `npm run check:versions`).
+- RF-PLAT-15 — CI en GitHub Actions: lint, typecheck, tests, build y `test:stack` en cada PR.
+- RF-PLAT-16 — `GET /api/health` y entorno `test:stack` (`web`, `mailpit`, `tests`) unido a `gvinfra`, sin `postgres` ni `garage` en el compose del repo.
+- RF-PLAT-17 — Spike SP-01..06 reproducible con scripts en `scripts/spike/`, con la columna «Exacta» de [`stack.md`](stack.md) rellena al terminar.
+
 ## Requisitos no funcionales
 
 - RNF-PLAT-01 — Un único proceso de aplicación (API + SPA estática) más PostgreSQL y Garage del servidor; consumo en reposo objetivo ≤ 300 MB entre app y PostgreSQL sin carga (se mide en SP-05).
@@ -56,6 +65,10 @@ Definir el diseño técnico global de AERIS (21 módulos, multi-hospital) antes 
 ## Criterios de aceptación
 
 - CA-PLAT-01..09 — los del issue #2 (ver tabla de cobertura en [`test-plan.md`](test-plan.md)). CA-PLAT-09: ninguna operación (suspender, cambiar rol, baja) deja un hospital sin administrador.
+- CA-PLAT-01 (0a-1, #4) — Dado el repositorio, cuando se ejecuta `scripts/check-specs.ts`, entonces cada carpeta del índice tiene sus tres ficheros.
+- CA-PLAT-02 (0a-1, #4) — Dado el esqueleto, cuando se ejecutan `npm ls --all` y `npm run check:versions`, entonces no hay `^` ni `~` y hay una sola versión por librería.
+- CA-PLAT-10 (nuevo, #4) — Dado el spike, cuando termina, entonces `grep -cE "^\| [^|]+\| [^|]+\| SP-01 \|" specs/plataforma/stack.md` y `grep -c "se anota en SP-04" specs/plataforma/stack.md` devuelven `0`, y las credenciales de pruebas no acceden a la BD ni al bucket de producción.
+- CA-PLAT-11 (nuevo, #4) — Dado el commit, cuando corre la CI, entonces lint, typecheck, tests y build pasan, y `test:stack` arranca el servidor y la web contra `postgres` y `garage` de `gvinfra`.
 
 ## [PENDIENTE]
 
@@ -68,6 +81,7 @@ Q9–Q17 **ya no son pendientes** (decididas). Quedan, con propuesta por defecto
 
 ## Historial de cambios
 
+- 2026-12-26 — RF-PLAT-12..17 y CA-PLAT-10/11 del esqueleto 0a-1; el esquema de BD, la migración y el seed pasan a 0a-2 (Q21) (#4)
 - 2026-12-26 — Q9–Q17, Garage, `gvinfra` y CA-PLAT-09 (#2)
 - 2026-12-25 — Aplicada la revisión del arquitecto (#2)
 

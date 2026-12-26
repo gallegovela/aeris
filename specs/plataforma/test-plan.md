@@ -6,9 +6,11 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 >
 > **No ejecutables en esta PR** (se marcan ⏭️ «no ejecutable en esta PR»; no cuentan como superado ni como fallo): SP-01..06 de [stack.md](stack.md) y PP-PLAT-07. Se ejecutan en L0a.
 
+> **Issue #4 (0a-1)**: la PR del esqueleto añade los casos PP-PLAT-11..18, que **sí** son ejecutables con el stack (`npm run test:stack:up` lo hace el workflow). Los casos documentales PP-PLAT-01..06, 08..10 se pueden ejecutar igualmente en la rama de la PR. PP-PLAT-07 (restauración de copia) sigue sin ejecutarse: lo cubre la línea de ficheros/BD (0a-2 y siguientes), se marca ⏭️.
+
 ## Preparación
 
-Ninguna. Ejecutar desde la raíz del repositorio, en la rama `issue-2`.
+Ejecutar desde la raíz del repositorio, en la rama de la PR. Para PP-PLAT-11..18: `npm run test:stack:up` (lo hace el workflow) y comandos con `npm run test:stack:run -- <cmd>`. Los casos documentales no necesitan el stack.
 
 ## Comprobaciones generales
 
@@ -101,8 +103,87 @@ Ninguna. Ejecutar desde la raíz del repositorio, en la rama `issue-2`.
 - **Pasos**: `grep -c "flowchart" specs/plataforma/lines.md` y `grep -rn "PENDIENTE" specs --include=README.md`
 - **Resultado esperado**: el primero ≥ 1; el segundo lista los [PENDIENTE] con propuesta por defecto en cada módulo afectado.
 
+### PP-PLAT-11 — `check-specs` (CA-PLAT-01, #4)
+
+- **Cubre**: CA-PLAT-01
+- **Tipo**: automático
+- **Pasos**:
+  1. `npm run test:stack:run -- npm run check:specs`
+  2. `npm run test:stack:run -- npx vitest run scripts/check-specs.test.ts`
+- **Resultado esperado**: (1) sale 0 e imprime `OK: 16 módulos`; (2) sale 0 y el test incluye un caso con un módulo al que le falta un fichero (imprime `FALTA`, devuelve lista no vacía).
+
+### PP-PLAT-12 — Versiones exactas y una sola versión (CA-PLAT-02, #4)
+
+- **Cubre**: CA-PLAT-02
+- **Tipo**: automático
+- **Pasos**:
+  1. `npm run test:stack:run -- npm ls --all`
+  2. `npm run test:stack:run -- npm run check:versions`
+  3. `grep -nE '"[^"]+": *"[\^~]' package.json apps/server/package.json apps/web/package.json packages/shared/package.json packages/db/package.json`
+  4. `npm run test:stack:run -- npx vitest run scripts/check-versions.test.ts`
+- **Resultado esperado**: (1) sale 0 sin `invalid` ni `UNMET`; (2) sale 0 e imprime `OK`; (3) no imprime nada; (4) sale 0 e incluye casos de `^`, de `zod` duplicado y uno correcto.
+
+### PP-PLAT-13 — Columna «Exacta» rellena (CA-PLAT-10, #4)
+
+- **Cubre**: CA-PLAT-10
+- **Tipo**: automático
+- **Pasos**:
+  1. `grep -cE "^\| [^|]+\| [^|]+\| SP-01 \|" specs/plataforma/stack.md`
+  2. `grep -c "se anota en SP-04" specs/plataforma/stack.md`
+  3. `test -f scripts/spike/sp-01.sh && test -f scripts/spike/sp-02.sh && test -f scripts/spike/sp-03.sh && test -f scripts/spike/sp-04.sh && test -f scripts/spike/sp-05.sh && test -f scripts/spike/sp-06.sh && echo OK`
+- **Resultado esperado**: (1) `0`; (2) `0`; (3) `OK`.
+
+### PP-PLAT-14 — Spike SP-01..06 y aislamiento de pruebas (CA-PLAT-10, #4)
+
+- **Cubre**: CA-PLAT-10
+- **Tipo**: automático
+- **Pasos**:
+  1. `npm run test:stack:run -- bash scripts/spike/sp-01.sh`, y lo mismo con `sp-02.sh`, `sp-03.sh`, `sp-04.sh`, `sp-06.sh`
+  2. `npm run test:stack:run -- bash scripts/spike/sp-05.sh`
+  3. `DATABASE_URL=postgres://u:p@postgres:5432/aeris S3_BUCKET=aeris-test bash scripts/test-stack.sh up; echo "salida=$?"`
+  4. `DATABASE_URL=postgres://u:p@postgres:5432/aeris_test S3_BUCKET=aeris bash scripts/test-stack.sh up; echo "salida=$?"`
+- **Resultado esperado**: (1) cada uno sale 0; el de `sp-04.sh` imprime `permission denied` (psql con el rol de pruebas contra la BD de producción) y `AccessDenied` (bucket de producción con las claves de pruebas) y termina con `ISOLATION OK`; (2) sale 0 e imprime RSS de la app ≤ 150 MB (si no se puede medir en el runner, ⏭️ con el motivo); (3) y (4) imprimen el mensaje de guarda y `salida=1` **sin** haber llamado a Docker.
+
+### PP-PLAT-15 — Lint, typecheck, tests y build (CA-PLAT-11, #4)
+
+- **Cubre**: CA-PLAT-11
+- **Tipo**: automático
+- **Pasos**: `npm run test:stack:run -- npm run lint`; `npm run test:stack:run -- npm run typecheck`; `npm run test:stack:run -- npm test`; `npm run test:stack:run -- npm run build`
+- **Resultado esperado**: los cuatro salen 0. `npm test` incluye `packages/db/src/client.test.ts` (consulta real a PostgreSQL de `gvinfra`, no saltada) y `apps/server/src/health.test.ts`; el resumen de Vitest no muestra tests omitidos (`skipped`) en `client.test.ts`.
+
+### PP-PLAT-16 — Design tokens en un único sitio (RF-PLAT-13, #4)
+
+- **Cubre**: CA-PLAT-11 (sistema visual del esqueleto)
+- **Tipo**: automático
+- **Pasos**:
+  1. `grep -rnE '#[0-9a-fA-F]{6}\b' apps/web/src --include=*.css --include=*.ts --include=*.tsx | grep -v 'styles/tokens.css'`
+  2. `grep -cE -- '--color-(ink|nav|primary|accent|danger|surface|line|text|muted|success-soft)|--font-(serif|sans)' apps/web/src/styles/tokens.css`
+- **Resultado esperado**: (1) no imprime nada; (2) `12`.
+
+### PP-PLAT-17 — Arranque con `postgres` y `garage` de `gvinfra` (CA-PLAT-11, #4)
+
+- **Cubre**: CA-PLAT-11
+- **Tipo**: automático / curl
+- **Pasos**:
+  1. `npm run test:stack:run -- curl -fsS http://web:3000/api/health`
+  2. `npm run test:stack:run -- curl -fsS http://web:3000/`
+  3. `npm run test:stack:run -- npx playwright test`
+  4. `docker compose -f docker-compose.test.yml config --services`
+  5. `docker compose -f docker-compose.yml config --services`
+  6. `grep -nE "^\s+(postgres|garage|minio):" docker-compose.yml docker-compose.test.yml`
+  7. `grep -n "external: true" docker-compose.yml docker-compose.test.yml`
+- **Resultado esperado**: (1) `{"status":"ok","db":"up","storage":"up"}`; (2) HTML con `AERIS` y la cabecera `X-Robots-Tag: noindex, nofollow` (comprobar con `curl -sI`); (3) sale 0 (smoke: `/` y `/api/health`); (4) `web`, `mailpit`, `tests`; (5) `app` (y `caddy` solo si se decidió) sin `postgres`, `garage` ni `minio`; (6) no imprime nada; (7) una línea por fichero (red `gvinfra`).
+
+### PP-PLAT-18 — Workflow de CI (CA-PLAT-11, #4)
+
+- **Cubre**: CA-PLAT-11
+- **Tipo**: automático (estático)
+- **Pasos**: `for s in "npm ci" "check:specs" "check:versions" "npm run lint" "npm run typecheck" "npm test" "npm run build" "test:stack:up" "test:stack:down"; do grep -q -- "$s" .github/workflows/ci.yml || echo FALTA "$s"; done` y `grep -nE "uses: [^@]+@(v?[0-9]+)?$|@main|@master" .github/workflows/ci.yml`
+- **Resultado esperado**: no imprime ninguna línea `FALTA`; la segunda orden no imprime nada (acciones fijadas a versión exacta, no a rama). Que la CI esté en verde en la propia PR lo comprueba el arquitecto en la etapa `merge`.
+
 ## Comprobaciones manuales
 
+- Que la CI del PR (`ci.yml`) está en verde y el runner llega a `gvinfra`.
 - Revisión de contenido de `stack.md` por el arquitecto (elección de librerías).
 - Validación del RGPD (hipótesis de Q6) con el DPD del Servicio.
 
@@ -112,6 +193,7 @@ Ninguna.
 
 ## Historial de cambios
 
+- 2026-12-26 — PP-PLAT-11..18 para CA-PLAT-01, 02, 10 y 11 del esqueleto 0a-1 (#4)
 - 2026-12-25 — Creado (#2)
 - 2026-12-25 — Casos documentales sin stack; PP-PLAT-02..04 reforzados; SP-01..06 y PP-PLAT-07 marcados no ejecutables (#2)
 - 2026-12-26 — PP-PLAT-03/04/07 reforzados; PP-PLAT-09 (CA-PLAT-09) y PP-PLAT-10 (`gvinfra`) nuevos (#2)
