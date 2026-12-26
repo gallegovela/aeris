@@ -41,6 +41,11 @@ flowchart TD
   L4a & L4b --> L4c[4c ranking]
 ```
 
+## Criterios de entrada y salida de 0a
+
+- **Entrada**: el runner de CI tiene acceso a `gvinfra`. Si no lo tiene, 0a se bloquea y se pregunta al responsable.
+- **Salida**: SP-01..06 superados (incluido que el rol y las claves de pruebas no acceden a producción) y `grep -cE "^\| [^|]+\| [^|]+\| SP-01 \|" specs/plataforma/stack.md` = `0`, y `grep -c "se anota en SP-04" specs/plataforma/stack.md` = `0`.
+
 ## Reglas para el paralelismo
 
 - Ningún hijo depende de otro del mismo módulo: M07+M08 van en un solo hijo (`practice`). **Excepción justificada**: 0a une esqueleto, spike y esquema de BD en un hijo porque el esquema no se puede desarrollar desde `main` sin el esqueleto; si resulta demasiado grande, el arquitecto decide la división.
@@ -52,3 +57,4 @@ flowchart TD
 
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — L0 incorpora Q9–Q17, Garage y `gvinfra`; tests de línea base (aislamiento, usuario con dos hospitales, último administrador incl. concurrente, RBAC, plataforma sin práctica privada) como definición de hecho (#2)
+- 2026-12-26 — Criterios de entrada (runner con acceso a `gvinfra`) y salida (columna «Exacta» rellena) de 0a (#2, revisión del arquitecto)

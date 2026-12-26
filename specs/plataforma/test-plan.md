@@ -32,9 +32,10 @@ Ninguna. Ejecutar desde la raíz del repositorio, en la rama `issue-2`.
 - **Tipo**: documental
 - **Pasos**:
   1. `grep -c "3.x/4.x" specs/plataforma/stack.md`
-  2. `grep -nE "^\| [^|]+\| *\|" specs/plataforma/stack.md` (filas de la tabla con la columna de versión vacía)
-  3. `grep -n "^| Vitest" specs/plataforma/stack.md`
-- **Resultado esperado**: (1) imprime `0` (Vitest ya no es ambiguo); (2) no imprime ninguna fila; (3) una sola fila de Vitest con una única versión. Tras L0a la comprobación real es `npm ls --all` (SP-01).
+  2. `grep -n "^| Librería | Línea | Exacta" specs/plataforma/stack.md`
+  3. `grep -cE "^\| [^|]+\| [^|]+\| SP-01 \|" specs/plataforma/stack.md` (filas cuya columna «Exacta» sigue con el marcador «SP-01», es decir, pendiente de fijar)
+  4. `grep -n "^| Vitest" specs/plataforma/stack.md`
+- **Resultado esperado**: (1) imprime `0` (Vitest ya no es ambiguo); (2) imprime una línea: la columna «Exacta» existe; (3) imprime un número ≥ 1 en esta PR (versiones pendientes de SP-01, aceptado y documentado) y **debe ser `0` como criterio de salida de L0a**; (4) una sola fila de Vitest con una única versión. Tras L0a la comprobación real es `npm ls --all` (SP-01).
 
 ### PP-PLAT-03 — Hospital en el modelo (CA-PLAT-03)
 
@@ -61,8 +62,8 @@ Ninguna. Ejecutar desde la raíz del repositorio, en la rama `issue-2`.
 
 - **Cubre**: CA-PLAT-05
 - **Tipo**: documental
-- **Pasos**: `grep -n "cambio de hora\|año natural\|due == start\|no_pace" specs/plataforma/design.md`
-- **Resultado esperado**: aparecen los cuatro conceptos con comportamiento definido. Los tests reales son PP-REG-01..04.
+- **Pasos**: `grep -ni "cambio de hora\|año natural\|madridYear\|due == start\|no_pace" specs/plataforma/design.md`
+- **Resultado esperado**: aparecen líneas para los cuatro conceptos, con comportamiento definido: `Cambio de hora`, `Año natural` o `madridYear`, `due == start` y `no_pace`. Si falta alguno, el caso falla. Los tests reales son PP-REG-01..04.
 
 ### PP-PLAT-06 — Demo del piloto y exclusiones (CA-PLAT-06)
 
@@ -90,8 +91,8 @@ Ninguna. Ejecutar desde la raíz del repositorio, en la rama `issue-2`.
 
 - **Cubre**: RNF-PLAT-04
 - **Tipo**: documental (en L0a pasa a `docker compose config`, SP-04)
-- **Pasos**: `grep -n "gvinfra" specs/plataforma/design.md specs/plataforma/stack.md` y `grep -rn "Pruebas en contenedores" -A2 specs/plataforma/design.md`
-- **Resultado esperado**: aparece la red `gvinfra` y la decisión de que `postgres` y `garage` no están en el compose del repo, ni en el de pruebas.
+- **Pasos**: `grep -n "gvinfra" specs/plataforma/design.md specs/plataforma/stack.md`, `grep -rn "Pruebas en contenedores" -A2 specs/plataforma/design.md` y `grep -n "Aislamiento de las pruebas\|Criterios de entrada" specs/plataforma/design.md`
+- **Resultado esperado**: aparece la red `gvinfra` y la decisión de que `postgres` y `garage` no están en el compose del repo, ni en el de pruebas; existe el apartado de aislamiento (rol de BD y claves S3 de pruebas distintos de producción) y el criterio de entrada de 0a (runner con acceso a `gvinfra`). En L0a, SP-04 comprueba que el rol de pruebas no se conecta a la BD de producción.
 
 ### PP-PLAT-08 — Líneas paralelas y [PENDIENTE] (CA-PLAT-07, CA-PLAT-08)
 
@@ -112,5 +113,6 @@ Ninguna.
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
-- 2026-12-26 — PP-PLAT-03/04/07 reforzados; PP-PLAT-09 (CA-PLAT-09) y PP-PLAT-10 (`gvinfra`) nuevos (#2)
 - 2026-12-25 — Casos documentales sin stack; PP-PLAT-02..04 reforzados; SP-01..06 y PP-PLAT-07 marcados no ejecutables (#2)
+- 2026-12-26 — PP-PLAT-03/04/07 reforzados; PP-PLAT-09 (CA-PLAT-09) y PP-PLAT-10 (`gvinfra`) nuevos (#2)
+- 2026-12-26 — Revisión del arquitecto: PP-PLAT-05 insensible a mayúsculas, PP-PLAT-02 comprueba la columna «Exacta», PP-PLAT-10 con aislamiento de pruebas (#2)

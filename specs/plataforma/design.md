@@ -122,6 +122,19 @@ El pipeline levanta el entorno con `npm run test:stack:up` (`docker-compose.test
 
 El test de integración usa PostgreSQL real, migra con `drizzle-kit migrate` y carga el seed de prueba (`npm run db:seed`): hospital Valme con dos administradores ficticios (`admin1@valme.example`, `admin2@valme.example`), un tutor, residentes R1–R5 ficticios, módulo Urgencias básico con 12 preguntas y 2 casos; un **segundo hospital `prueba`** con un administrador ficticio; la cuenta de plataforma `plataforma@aeris.example` (rol `platform_admin`, **sin membresía**); y `multi@aeris.example`, residente en ambos hospitales (alias distintos).
 
+### Aislamiento de las pruebas frente a producción (revisión #2, 2026-12-26)
+
+`aeris_test` y el bucket `aeris-test` viven en el mismo PostgreSQL y Garage que producción. Por eso:
+
+- Las pruebas usan un **rol de BD propio** (`aeris_test`, solo con permisos sobre la BD `aeris_test`, sin `CONNECT` a la BD de producción) y **claves S3 propias** limitadas al bucket `aeris-test`. Nunca reciben `DATABASE_URL`, claves S3 ni clave de cifrado de producción; el compose de pruebas lee solo `.env.test`.
+- Un test de arranque (`test:stack:up`) falla si `DATABASE_URL` apunta a una BD distinta de `aeris_test` o si el bucket configurado no es `aeris-test`.
+- Comprobación (SP-04 en L0a): con las credenciales de pruebas, `psql` contra la BD de producción debe fallar con permiso denegado y `aws s3 ls` sobre el bucket de producción debe devolver acceso denegado.
+
+### Criterios de entrada y salida de 0a
+
+- **Entrada**: el runner de CI tiene acceso a la red `gvinfra` (y, por tanto, a PostgreSQL y Garage). Si no lo tiene, 0a se **bloquea** y se pregunta al responsable; no se vuelve a añadir `postgres` ni `minio` al compose para esquivarlo. Quedan además confirmados Q-E (nombres de host) y Q-F (proxy).
+- **Salida**: SP-01..06 superados y `grep -cE "^\| [^|]+\| [^|]+\| SP-01 \|" specs/plataforma/stack.md` devuelve `0` (columna «Exacta» rellena con versiones reales), y lo mismo para `grep -c "se anota en SP-04" specs/plataforma/stack.md`.
+
 ## Demo del piloto (CA-PLAT-06)
 
 Recorrido: (1) `/` → «Acceder» con enlace mágico (Mailpit en pruebas); (2) residente R1 ve «Urgencias básico» → ficha → Estudio (12 preguntas, 3 por tema) → falla una, sale y vuelve; (3) simulacro; (4) 2 casos; (5) tutor: Seguimiento y Banco de preguntas; (6) admin: Perfiles; Logros y Ranking con datos ficticios. **Fuera del piloto**: campana de notificaciones, Biblioteca con ficheros, histórico de trimestres, SSO, exportación de datos propios.
@@ -170,4 +183,5 @@ Abiertas, con propuesta por defecto: Q-A versiones exactas sin acceso al registr
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2026-12-26 — Aislamiento de las pruebas frente a producción y criterios de entrada/salida de 0a (#2, revisión del arquitecto)
 - 2026-12-26 — Q9–Q17, Garage (S3), PostgreSQL/Garage fuera del compose en la red `gvinfra`, sesión con hospital activo, redacción de invariantes (#2)

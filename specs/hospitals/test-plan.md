@@ -56,6 +56,11 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/platform-no-business.int.test.ts apps/server/test/platform-roles.int.test.ts`
 - **Resultado esperado**: salida 0; la cuenta de plataforma sin membresía recibe 403/404 en módulos, seguimiento y práctica; retirar el último `platform_admin` → 409 `LastPlatformAdmin`.
 
+### PP-HOS-09 — Variables de un solo uso
+- **Cubre**: RF-HOS-07 (arranque de plataforma), Valme sembrado · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/seed-once.int.test.ts`
+- **Resultado esperado**: salida 0; tras ejecutar `db:seed` con `PLATFORM_BOOTSTRAP_EMAIL` y `SEED_HOSPITAL_ADMINS`, una segunda ejecución con otros valores no crea cuentas, membresías ni roles de plataforma nuevos (las variables no se vuelven a leer).
+
 ## Comprobaciones manuales
 
 Pantalla `/plataforma/hospitales` (fuera del piloto).
@@ -68,3 +73,4 @@ La hace el workflow.
 
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — PP-HOS-05..08 (mínimo un administrador, plataforma) (#2)
+- 2026-12-26 — PP-HOS-09 variables de un solo uso (#2, revisión del arquitecto)
