@@ -1,0 +1,44 @@
+# Especificaciones de AERIS
+
+Índice de módulos. Cada carpeta tiene `README.md` (requisitos), `design.md` (diseño técnico) y `test-plan.md` (plan de pruebas). Convenciones en `.claude/skills/spec-writing/SKILL.md`.
+
+Estados: `borrador` → `requisitos listos` → `diseñado` → `en desarrollo` → `hecho`.
+
+## Módulos
+
+| Carpeta | Prefijo | Módulos de `requisites.md` | Capa | Estado |
+| --- | --- | --- | --- | --- |
+| [plataforma](plataforma/README.md) | PLAT | Transversal: stack, despliegue, modelo de datos, RGPD, líneas paralelas | 1 Base | borrador |
+| [hospitals](hospitals/README.md) | HOS | Hospitales multi-hospital y rol de plataforma (nuevo, Q2) | 1 Base | borrador |
+| [rules-engine](rules-engine/README.md) | REG | M20 Permisos, fechas, avance, ritmo | 1 Base | borrador |
+| [files](files/README.md) | FIL | M21 Ficheros e imágenes | 1 Base | borrador |
+| [layout](layout/README.md) | NAV | M03 Navegación y layout + M19 Vista de residente | 1 Base | borrador |
+| [auth](auth/README.md) | AUT | M02 Autenticación y solicitud de perfil | 2 Identidad | borrador |
+| [profiles](profiles/README.md) | PER | M17 Administración de perfiles + M18 Mi perfil | 2 Identidad | borrador |
+| [landing](landing/README.md) | POR | M01 Portada pública | 2 Identidad | borrador |
+| [modules](modules/README.md) | MOD | M04 Catálogo + M05 Configuración + M06 Ficha | 3 Contenido | borrador |
+| [question-bank](question-bank/README.md) | BNK | M10 Banco de preguntas (CSV, versiones) | 3 Contenido | borrador |
+| [library](library/README.md) | BIB | M11 Biblioteca (solo enlaces en el piloto) | 3 Contenido | borrador |
+| [practice](practice/README.md) | PRA | M07 Estudio guiado + M08 Simulacros (motor común) | 4 Residente | borrador |
+| [clinical-cases](clinical-cases/README.md) | CAS | M09 Casos clínicos | 4 Residente | borrador |
+| [tracking](tracking/README.md) | SEG | M12 Mi progreso + M13 Seguimiento docente | 5 Seguimiento | borrador |
+| [achievements](achievements/README.md) | LOG | M14 Logros + M15 Validación | 5 Seguimiento | borrador |
+| [ranking](ranking/README.md) | RNK | M16 Ranking anual y baremo | 5 Seguimiento | borrador |
+
+Agrupaciones justificadas (CA-PLAT-01): M05+M10 comparten edición de contenido pero se separan en dos carpetas por tamaño; M07+M08 comparten el motor de preguntas; M12+M13 comparten el cálculo de avance; M14+M15 comparten la entidad `achievement`; M03+M19 comparten el layout y el modo de prueba.
+
+La carpeta de un módulo se resuelve por la etiqueta del issue: `module:plataforma` → `specs/plataforma/` (no `platform`).
+
+**Los `PP-*` de los módulos se ejecutan en la PR de su hijo, no en #2.** El analista del hijo comprueba de nuevo que cada caso tiene comando y resultado comprobable.
+
+## Documentos transversales (en `plataforma/`)
+
+- [`stack.md`](plataforma/stack.md): librerías, versiones y spike de compatibilidad.
+- [`data-model.md`](plataforma/data-model.md): modelo de datos completo.
+- [`lines.md`](plataforma/lines.md): líneas de implementación paralelas.
+- [`design.md`](plataforma/design.md): arquitectura, despliegue, seguridad, RGPD, fechas, propuesta para `CLAUDE.md`.
+
+## Historial de cambios
+
+- 2026-12-26 — Q9–Q17 aplicadas a todos los módulos (cuenta global y `membership`, RBAC, mínimo un administrador, retiradas, Garage); PostgreSQL y Garage fuera del compose en la red `gvinfra` (#2). Los hijos de L0 deben leer `plataforma/data-model.md` antes de empezar.
+- 2026-12-25 — Creado el índice con los 16 módulos (#2)
