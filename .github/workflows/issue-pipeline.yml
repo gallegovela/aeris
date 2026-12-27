@@ -72,9 +72,10 @@ name: Issue pipeline
 # `npm run test:stack:run -- <command>`. See specs/platform/design.md.
 #
 # Those three stages start by copying the server's .env into the checkout,
-# from the directory in vars.SOURCE_APP_PATH (a variable of the GitHub
-# environment ionosL1; each server defines its own). The path must be
-# visible from inside the runner. See .github/scripts/load-env.sh.
+# from the directory in vars.SOURCE_APP_PATH. Each server is a GitHub
+# environment with its own value: ionosL1 (develop, testPR) and ionosS1
+# (module-test). The path must be visible from inside the runner. See
+# .github/scripts/load-env.sh.
 #
 # Re-triggers on a human comment too (not just a fresh label), so
 # answering a question in the thread re-runs the *current* label's stage.
@@ -1194,7 +1195,7 @@ jobs:
         (github.event_name == 'workflow_dispatch' && inputs.stage == 'module-test')
       )
     runs-on: ionos-s1-test
-    environment: ionosL1   # defines SOURCE_APP_PATH for this server
+    environment: ionosS1   # defines SOURCE_APP_PATH for this server
     env:
       COMPOSE_PROJECT_NAME: aeris-moduletest-${{ github.event.issue.number || inputs.issue }}
     steps:
