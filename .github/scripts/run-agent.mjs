@@ -37,7 +37,8 @@
 // denial, and saves the agent's whole stream-json transcript to
 // $RUNNER_TEMP/agent-transcripts/, which the workflow uploads as an
 // artifact. The repository is public, so every value of an environment
-// variable whose name looks like a secret is redacted first.
+// variable (or of the checkout's .env) that looks like a secret is
+// redacted first, there and in the answer.
 
 import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -144,8 +145,17 @@ console.error(`[run-agent] Claude Code ${(version.stdout || version.stderr || "v
 // Transcript: one file per agent run, named after the answer file and the
 // agent (e.g. 1732485672000-plan-analyst-programmer.jsonl).
 const SECRET_NAME = /TOKEN|SECRET|KEY|PASSWORD|PASS|CREDENTIAL|AUTH/i;
-const secrets = Object.entries(process.env)
-  .filter(([name, value]) => SECRET_NAME.test(name) && value && value.length >= 8)
+// The checkout's .env (load-env.sh) holds secrets of the server too: also
+// redact URLs with credentials, such as a database connection string.
+const dotenv = fs.existsSync(".env")
+  ? fs.readFileSync(".env", "utf8").split(/\r?\n/).flatMap((line) => {
+      const m = line.match(/^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=\s*(.*?)\s*$/);
+      return m ? [[m[1], m[2].replace(/^(["'])(.*)\1$/, "$2")]] : [];
+    })
+  : [];
+const URL_WITH_CREDENTIALS = /:\/\/[^/\s]*:[^/\s]+@/;
+const secrets = [...Object.entries(process.env), ...dotenv]
+  .filter(([name, value]) => (SECRET_NAME.test(name) || URL_WITH_CREDENTIALS.test(value)) && value && value.length >= 8)
   .map(([, value]) => value)
   .sort((a, b) => b.length - a.length);
 const redact = (line) => secrets.reduce((acc, s) => acc.split(s).join("***"), line);
@@ -205,7 +215,7 @@ readline.createInterface({ input: child.stdout }).on("line", (line) => {
     console.error(`[run-agent] Subscription usage: ${shown}`);
     checkUsage(event.rate_limit_info);
   } else if (event.type === "result") {
-    answer = typeof event.result === "string" ? event.result : "";
+    answer = typeof event.result === "string" ? redact(event.result) : ""; // posted on GitHub
     answerIsError = Boolean(event.is_error);
     denials = Array.isArray(event.permission_denials) ? event.permission_denials : [];
     for (const d of denials) console.error(`[run-agent] Permission denied: ${describeDenial(d)}`);

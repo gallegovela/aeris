@@ -71,6 +71,11 @@ name: Issue pipeline
 # and every check runs inside its `tests` container through
 # `npm run test:stack:run -- <command>`. See specs/platform/design.md.
 #
+# Those three stages start by copying the server's .env into the checkout,
+# from the directory in vars.SOURCE_APP_PATH (a variable of the GitHub
+# environment ionosL1; each server defines its own). The path must be
+# visible from inside the runner. See .github/scripts/load-env.sh.
+#
 # Re-triggers on a human comment too (not just a fresh label), so
 # answering a question in the thread re-runs the *current* label's stage.
 # Comments and labels written by this workflow use GITHUB_TOKEN, which
@@ -536,6 +541,7 @@ jobs:
         (github.event_name == 'workflow_dispatch' && inputs.stage == 'develop')
       )
     runs-on: ionos-l1-claude
+    environment: ionosL1   # defines SOURCE_APP_PATH for this server
     env:
       COMPOSE_PROJECT_NAME: formia-dev-${{ github.event.issue.number || inputs.issue }}
     steps:
@@ -561,6 +567,15 @@ jobs:
             -H "Accept: application/vnd.github.raw" > "$RUNNER_TEMP/issue-thread.mjs"
           gh api "repos/$GITHUB_REPOSITORY/contents/.github/scripts/agent-stop.sh?ref=$GITHUB_SHA" \
             -H "Accept: application/vnd.github.raw" > "$RUNNER_TEMP/agent-stop.sh"
+          gh api "repos/$GITHUB_REPOSITORY/contents/.github/scripts/load-env.sh?ref=$GITHUB_SHA" \
+            -H "Accept: application/vnd.github.raw" > "$RUNNER_TEMP/load-env.sh"
+
+      # The server's own .env (see .github/scripts/load-env.sh). Without it
+      # the stage stops and the issue goes to `human-review`.
+      - name: Load the server's .env
+        env:
+          SOURCE_APP_PATH: ${{ vars.SOURCE_APP_PATH }}
+        run: sh "$RUNNER_TEMP/load-env.sh" /tmp/develop.md
 
       - name: Configure git remote and identity
         env:
@@ -615,6 +630,7 @@ jobs:
         if: always()
         run: |
           if [ -f scripts/test-stack.sh ]; then sh scripts/test-stack.sh down || true; fi
+          rm -f .env
 
       - name: Push any remaining commits
         if: always()
@@ -704,6 +720,7 @@ jobs:
         (github.event_name == 'workflow_dispatch' && inputs.stage == 'test-pr')
       )
     runs-on: ionos-l1-test
+    environment: ionosL1   # defines SOURCE_APP_PATH for this server
     env:
       # Isolates the test stack from any other compose project on the
       # host (the deployed demo included), so `down -v` cannot touch it.
@@ -731,6 +748,8 @@ jobs:
             -H "Accept: application/vnd.github.raw" > "$RUNNER_TEMP/issue-thread.mjs"
           gh api "repos/$GITHUB_REPOSITORY/contents/.github/scripts/agent-stop.sh?ref=$GITHUB_SHA" \
             -H "Accept: application/vnd.github.raw" > "$RUNNER_TEMP/agent-stop.sh"
+          gh api "repos/$GITHUB_REPOSITORY/contents/.github/scripts/load-env.sh?ref=$GITHUB_SHA" \
+            -H "Accept: application/vnd.github.raw" > "$RUNNER_TEMP/load-env.sh"
 
       - name: Find the pull request
         id: pr
@@ -744,6 +763,13 @@ jobs:
             gh issue comment "$ISSUE_NUMBER" --body "⚠️ Etapa testPR: no hay ninguna pull request abierta desde \`$BRANCH\`. No se ejecuta el plan de pruebas."
             exit 1
           fi
+
+      # The server's own .env (see .github/scripts/load-env.sh). Without it
+      # the stage stops and the issue goes to `human-review`.
+      - name: Load the server's .env
+        env:
+          SOURCE_APP_PATH: ${{ vars.SOURCE_APP_PATH }}
+        run: sh "$RUNNER_TEMP/load-env.sh" /tmp/testpr.md
 
       # Tests what the merge would produce: the PR branch plus the latest
       # default branch (local only, never pushed). It also brings the test
@@ -827,6 +853,7 @@ jobs:
         if: always()
         run: |
           if [ -f scripts/test-stack.sh ]; then sh scripts/test-stack.sh down || true; fi
+          rm -f .env
 
       # Only SUPERADO moves the issue to `merge`. Anything else (FALLIDO,
       # BLOQUEADO, a crash with no result line, an agent that stopped the
@@ -1167,6 +1194,7 @@ jobs:
         (github.event_name == 'workflow_dispatch' && inputs.stage == 'module-test')
       )
     runs-on: ionos-s1-test
+    environment: ionosL1   # defines SOURCE_APP_PATH for this server
     env:
       COMPOSE_PROJECT_NAME: aeris-moduletest-${{ github.event.issue.number || inputs.issue }}
     steps:
@@ -1191,6 +1219,15 @@ jobs:
             -H "Accept: application/vnd.github.raw" > "$RUNNER_TEMP/issue-thread.mjs"
           gh api "repos/$GITHUB_REPOSITORY/contents/.github/scripts/agent-stop.sh?ref=$GITHUB_SHA" \
             -H "Accept: application/vnd.github.raw" > "$RUNNER_TEMP/agent-stop.sh"
+          gh api "repos/$GITHUB_REPOSITORY/contents/.github/scripts/load-env.sh?ref=$GITHUB_SHA" \
+            -H "Accept: application/vnd.github.raw" > "$RUNNER_TEMP/load-env.sh"
+
+      # The server's own .env (see .github/scripts/load-env.sh). Without it
+      # the stage stops and the issue goes to `human-review`.
+      - name: Load the server's .env
+        env:
+          SOURCE_APP_PATH: ${{ vars.SOURCE_APP_PATH }}
+        run: sh "$RUNNER_TEMP/load-env.sh" /tmp/moduletest.md
 
       - name: Configure git remote and identity
         env:
@@ -1310,6 +1347,7 @@ jobs:
         if: always()
         run: |
           if [ -f scripts/test-stack.sh ]; then sh scripts/test-stack.sh down || true; fi
+          rm -f .env
 
       # The integration PR carries the global test plan into main. The
       # architect merges it last, after the module's PRs.

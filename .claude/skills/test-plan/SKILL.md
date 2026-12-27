@@ -25,7 +25,7 @@ Otras restricciones del entorno:
 
 - Dentro de `tests`, los servicios se llaman por su nombre: `web:3000`, `postgres:5432`, `garage:3900`, `mailpit:1025` (SMTP) y `mailpit:8025` (API de Mailpit para comprobar emails). Nunca `localhost`.
 - Antes de las pruebas, el workflow fusiona la última rama principal en la rama de la PR (sin subirla) y levanta el entorno; al final lo borra. Cada PR tiene su propio entorno (`COMPOSE_PROJECT_NAME=formia-testpr-<n>`), aislado de las demás y de la demo desplegada.
-- Las variables salen de `.env.example`: no hay secretos reales. Un caso que necesite una API externa real (Anthropic, SMTP real) no se puede ejecutar; usa mocks en los tests o pásalo a comprobaciones manuales.
+- Las variables salen del `.env` propio del servidor, que el pipeline copia a la raíz del checkout desde `SOURCE_APP_PATH`. Puede contener secretos: no lo leas ni muestres sus valores. Un caso que necesite una API externa real (Anthropic, SMTP real) no se puede ejecutar; usa mocks en los tests o pásalo a comprobaciones manuales.
 
 ## Al ejecutarlo (etapa `testPR`)
 
