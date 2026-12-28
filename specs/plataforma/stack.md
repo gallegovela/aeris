@@ -21,37 +21,37 @@ Alternativa descartada: Next.js + Prisma (propuesto en las skills genéricas). M
 
 | Librería | Línea | Exacta | Uso | Módulos |
 | --- | --- | --- | --- | --- |
-| Node.js LTS | 22 | fijar en `.nvmrc` y `engines` | Runtime | todos |
-| TypeScript | 5.x | SP-01 | Todo el código | todos |
-| Hono + `@hono/node-server` | 4.x | SP-01 | API ligera | todos (API) |
-| `@hono/zod-openapi` | 1.x | SP-01 | Rutas tipadas + OpenAPI desde Zod | todos (API) |
-| Zod | 4.x | SP-01 | Validación compartida (versión única en workspaces) | todos |
+| Node.js LTS | 22 | 22.23.5 (`.nvmrc`; `engines` 22.x) | Runtime | todos |
+| TypeScript | 5.x | 5.9.3 | Todo el código | todos |
+| Hono + `@hono/node-server` | 4.x | `hono` 4.13.28, `@hono/node-server` 2.2.0 | API ligera | todos (API) |
+| `@hono/zod-openapi` | 1.x | 1.7.1 | Rutas tipadas + OpenAPI desde Zod | todos (API) |
+| Zod | 4.x | 4.6.7 | Validación compartida (versión única en workspaces) | todos |
 | PostgreSQL | 17 | versión instalada en el servidor (se anota en SP-04) | BD del servidor, red `gvinfra`, **no en el compose del repo** | todos |
 | Garage (servidor S3) | la instalada en el servidor (se anota en SP-04) | no es dependencia npm | Almacén de ficheros, red `gvinfra`, **no en el compose del repo** | files |
-| `@aws-sdk/client-s3` | 3.x | SP-01 | Cliente S3 hacia Garage (path-style, región fija) | files |
-| Drizzle ORM + drizzle-kit | 0.4x | SP-01 | ORM tipado y migraciones SQL versionadas | `packages/db` |
-| `pg` (node-postgres) | 8.x | SP-01 | Driver | `packages/db` |
-| Nodemailer | 7.x | SP-01 | SMTP (Mailpit en pruebas) | auth, notificaciones futuras |
-| `sharp` | 0.34.x | SP-01 | Redimensionar, quitar metadatos, detectar formato real | files |
-| `file-type` | 21.x | SP-01 | Tipo real por firma (rechazar DICOM) | files |
-| `csv-parse` / `csv-stringify` | 6.x | SP-01 | Importar/exportar CSV UTF-8 | question-bank |
-| `@date-fns/tz` + `date-fns` | 4.x | SP-01 | Fechas en Europe/Madrid | rules-engine |
-| `pino` | 9.x | SP-01 | Logs JSON sin datos personales | todos (API) |
-| React + React DOM | 19.x | SP-01 | UI | web |
-| Vite + `@vitejs/plugin-react` | 7.x | SP-01 | Build y dev | web |
-| TanStack Router | 1.x | SP-01 | Rutas con carga por ruta (code splitting) | web |
-| TanStack Query | 5.x | SP-01 | Caché, optimistic updates en estudio | web |
-| Tailwind CSS | 4.x | SP-01 | Estilos con design tokens (`@theme`) | web |
-| shadcn/ui (Radix UI, `class-variance-authority`, `lucide-react`) | CLI vigente | SP-01 | Componentes accesibles (diálogos, pestañas, toasts) | web |
-| `react-hook-form` + `@hookform/resolvers` | 7.x / 5.x | SP-01 | Formularios con Zod | web |
+| `@aws-sdk/client-s3` | 3.x | 3.1197.0 | Cliente S3 hacia Garage (path-style, región fija) | files |
+| Drizzle ORM + drizzle-kit | 0.4x | `drizzle-orm` 0.45.4, `drizzle-kit` 0.31.11 | ORM tipado y migraciones SQL versionadas | `packages/db` |
+| `pg` (node-postgres) | 8.x | 8.23.1 | Driver | `packages/db` |
+| Nodemailer | 7.x | 7.0.13 | SMTP (Mailpit en pruebas) | auth, notificaciones futuras |
+| `sharp` | 0.34.x | 0.34.5 | Redimensionar, quitar metadatos, detectar formato real | files |
+| `file-type` | 21.x | 21.3.4 | Tipo real por firma (rechazar DICOM) | files |
+| `csv-parse` / `csv-stringify` | 6.x | 6.2.1 / 6.9.0 | Importar/exportar CSV UTF-8 | question-bank |
+| `@date-fns/tz` + `date-fns` | 4.x | 1.5.0 / 4.4.0 | Fechas en Europe/Madrid | rules-engine |
+| `pino` | 9.x | 9.14.0 | Logs JSON sin datos personales | todos (API) |
+| React + React DOM | 19.x | 19.3.1 | UI | web |
+| Vite + `@vitejs/plugin-react` | 7.x | `vite` 7.3.8, `@vitejs/plugin-react` 5.2.0 | Build y dev | web |
+| TanStack Router | 1.x | 1.172.1 | Rutas con carga por ruta (code splitting) | web |
+| TanStack Query | 5.x | 5.109.0 | Caché, optimistic updates en estudio | web |
+| Tailwind CSS | 4.x | 4.3.5 | Estilos con design tokens (`@theme`) | web |
+| shadcn/ui (Radix UI, `class-variance-authority`, `lucide-react`) | CLI vigente | `@radix-ui/react-slot` 1.5.6, `class-variance-authority` 0.7.1, `lucide-react` 1.96.0 | Componentes accesibles (diálogos, pestañas, toasts) | web |
+| `react-hook-form` + `@hookform/resolvers` | 7.x / 5.x | 7.94.0 / 5.2.2 | Formularios con Zod | web |
 | `vite-plugin-pwa` | — | **después del piloto** (no se instala en L0) | PWA instalable; el modo sin conexión está fuera del piloto y ningún requisito lo pide aún | web |
-| Fuentes Lora e Inter (`@fontsource-variable/*`) | 5.x | SP-01 | Tipografías autoalojadas | web |
-| Vitest | la única versión que declare compatible Vite 7 (se fija en SP-01) | SP-01 | Unitarios e integración con BD real | todos |
-| Playwright | 1.5x | SP-01 | e2e (incluye viewport móvil) | todos |
-| ESLint + typescript-eslint, Prettier | vigentes | SP-01 | `npm run lint` | todos |
-| `tsx` | 4.x | SP-01 | Ejecutar `scripts/*.ts` y `dev` del servidor sin compilar (#4; pendiente de aprobación, Q-H) | scripts, server |
-| `@tailwindcss/vite` | misma línea que Tailwind | SP-01 | Plugin de Tailwind 4 para Vite (#4) | web |
-| `@types/node`, `@types/react`, `@types/react-dom`, `@types/pg` | las de las líneas anteriores | SP-01 | Tipos (#4) | todos |
+| Fuentes Lora e Inter (`@fontsource-variable/*`) | 5.x | Lora 5.3.1, Inter 5.3.2 | Tipografías autoalojadas | web |
+| Vitest | la única versión que declare compatible Vite 7 (se fija en SP-01) | 5.1.2 | Unitarios e integración con BD real | todos |
+| Playwright | 1.5x | `@playwright/test` 1.59.1 | e2e (incluye viewport móvil) | todos |
+| ESLint + typescript-eslint, Prettier | vigentes | `eslint` 10.17.0, `typescript-eslint` 8.77.0, `prettier` 3.10.3 | `npm run lint` | todos |
+| `tsx` | 4.x | 4.23.16 | Ejecutar `scripts/*.ts` y `dev` del servidor sin compilar (#4; aprobado, Q-H) | scripts, server |
+| `@tailwindcss/vite` | misma línea que Tailwind | 4.3.5 | Plugin de Tailwind 4 para Vite (#4) | web |
+| `@types/node`, `@types/react`, `@types/react-dom`, `@types/pg` | las de las líneas anteriores | 22.20.8, 19.3.4, 19.3.0, 8.23.1 | Tipos (#4) | todos |
 
 Sin dependencias adicionales para: enlace mágico y sesiones (código propio, ~150 líneas, ver `auth`), cifrado de justificantes (módulo `node:crypto`, AES-256-GCM), copias (`pg_dump` + `rclone`, herramientas del servidor, no npm), cron (el `cron` del host, decidido por ser lo más simple; `ofelia` descartado por añadir un contenedor).
 
@@ -77,8 +77,26 @@ Se ejecuta en el primer issue hijo de la línea Base (L0). Resultado: tabla «Ex
 
 Los scripts del spike viven en `scripts/spike/sp-0N.sh` (ver [`design.md`](design.md) §Esqueleto del monorepo). Al terminar, el desarrollador sustituye cada «SP-01» por la versión exacta y «se anota en SP-04» por la versión real de PostgreSQL y de Garage; si el spike obliga a cambiar una librería, se documenta aquí con alternativa y motivo.
 
+## Resultado del spike
+
+| Prueba | Estado | Medida |
+| --- | --- | --- |
+| R-SP-01 | OK | `npm ci` y `npm ls --all` salen 0 |
+| R-SP-02 | OK | `npm run typecheck` y `npm run build` salen 0 |
+| R-SP-03 | PENDIENTE | `unit`: 27/27. Integración y e2e sin ejecutar: faltan credenciales de pruebas |
+| R-SP-04 | PENDIENTE | Faltan credenciales de pruebas. `shared-postgres:5432` y `garage:3900` conectan desde `gvinfra` |
+| R-SP-05 | PENDIENTE | Se mide con la aplicación sana tras `test:stack:up` |
+| R-SP-06 | PENDIENTE | Faltan credenciales de pruebas |
+
+Notas de SP-01:
+
+- `@hookform/resolvers` queda en 5.2.2: desde versiones posteriores de la línea 5.x declara `ajv@^8` como dependencia opcional y `npm ls --all` marca `invalid` el `ajv` 6 de ESLint.
+- `@vitejs/plugin-react` 5.x: la 6.x exige Vite 8. `vite` se declara también en la raíz para que Vitest no instale Vite 8.
+- **[PENDIENTE]** `npm audit` avisa en `nodemailer` 7.x, `sharp` 0.34.x y `csv-parse` 6.x (y en `esbuild`, transitiva de `drizzle-kit`). Las correcciones publicadas salen de las líneas previstas (`nodemailer` 11, `sharp` 0.35, `csv-parse` 7). Propuesta: subir de línea antes de usarlas (`auth`, `files`, `question-bank`); en 0a-1 ninguna interviene en la aplicación.
+
 ## Historial de cambios
 
+- 2026-12-28 — Versiones exactas y resultado parcial del spike (#4)
 - 2026-12-28 — Revisión del arquitecto: SP-04 con `config --services`; SP-05 solo sobre la app (#4)
 - 2026-12-28 — SP-04 usa el `.env` y se comprueba dentro de `tests` (#4)
 
