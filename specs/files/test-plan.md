@@ -38,7 +38,7 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 ### PP-FIL-05 — Objeto cifrado y prefijo en Garage
 - **Cubre**: CA-FIL-06 · **Tipo**: Vitest + S3
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/files.storage.int.test.ts -t "cifrado"`
-- **Resultado esperado**: salida 0; el objeto crudo del bucket `aeris-test` no contiene el texto del PDF y su clave empieza por el `hospital_id`.
+- **Resultado esperado**: salida 0; el objeto crudo del bucket configurado (`S3_BUCKET`) no contiene el texto del PDF y su clave empieza por el `hospital_id`; el test borra los objetos que crea.
 
 ### PP-FIL-06 — Aislamiento entre hospitales
 - **Cubre**: CA-FIL-07 · **Tipo**: Vitest + BD
@@ -62,3 +62,4 @@ La hace el workflow.
 
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — PP-FIL-05..07 (Garage, aislamiento) (#2)
+- 2026-12-28 — PP-FIL-05 usa el bucket del `.env` del entorno (#4)

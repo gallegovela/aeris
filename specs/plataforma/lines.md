@@ -44,7 +44,7 @@ flowchart TD
 ## Criterios de entrada y salida de 0a
 
 - **Entrada**: el runner de CI tiene acceso a `gvinfra`. Si no lo tiene, 0a se bloquea y se pregunta al responsable.
-- **Salida**: SP-01..06 superados (incluido que el rol y las claves de pruebas no acceden a producción) y `grep -cE "^\| [^|]+\| [^|]+\| SP-01 \|" specs/plataforma/stack.md` = `0`, y `grep -c "se anota en SP-04" specs/plataforma/stack.md` = `0`.
+- **Salida**: SP-01..06 superados (incluido que el usuario y las claves del `.env` de pruebas no acceden a producción) y `grep -cE "^\| [^|]+\| [^|]+\| SP-01 \|" specs/plataforma/stack.md` = `0`, y `grep -c "se anota en SP-04" specs/plataforma/stack.md` = `0`.
 
 ## Reglas para el paralelismo
 
@@ -52,7 +52,7 @@ flowchart TD
 - Líneas L2 y 3b pueden avanzar en paralelo tras 2b; 4b es independiente de 3x.
 - Ninguna línea modifica `packages/shared` de otra: si necesita un tipo ajeno, lo importa; si falta, lo pide en el issue.
 - Pruebas globales de módulo (`module-test`) al cerrar cada línea.
-- **Condición antes de abrir líneas en paralelo**: 0a-2 aísla las ejecuciones simultáneas del stack de pruebas (alias `web`, BD `aeris_test` y bucket `aeris-test` compartidos en `gvinfra`; ver [`design.md`](design.md) §Riesgo: ejecuciones simultáneas).
+- **Condición antes de abrir líneas en paralelo**: 0a-2 aísla las ejecuciones simultáneas del stack de pruebas (alias `web` en `gvinfra`, y BD y bucket del entorno compartidos; ver [`design.md`](design.md) §Riesgo: ejecuciones simultáneas). 0a-2 aplica además las reglas de §Datos del entorno compartidos al seed y a los tests.
 
 ## División de 0a (Q21, #4)
 
@@ -60,6 +60,7 @@ flowchart TD
 
 ## Historial de cambios
 
+- 2026-12-28 — Sin nombres fijos de BD ni bucket: cada entorno usa los de su `.env` (#4)
 - 2026-12-28 — Aislar ejecuciones simultáneas es condición del paralelismo (#4)
 - 2026-12-26 — 0a dividido en 0a-1 y 0a-2 (#4)
 - 2026-12-25 — Creado (#2)

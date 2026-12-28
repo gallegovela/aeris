@@ -10,7 +10,7 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 
 ## Preparación
 
-Ejecutar desde la raíz del repositorio, en la rama de la PR. `.env` copiado desde `SOURCE_APP_PATH` (lo hace el workflow; plantilla `.env.template`, con la BD `aeris_test` y el bucket `aeris-test`). `npm run test:stack:up` (lo hace el workflow). **Todo se ejecuta con `npm run test:stack:run -- <cmd>`** (o `git`, para el historial): en `testPR` no hay Docker ni shell directos.
+Ejecutar desde la raíz del repositorio, en la rama de la PR. `.env` copiado desde `SOURCE_APP_PATH` (lo hace el workflow; plantilla `.env.template`, con la BD y el bucket del entorno, nunca los de producción). Los casos no borran datos ajenos ni dan por hecho que la BD o el bucket están vacíos. `npm run test:stack:up` (lo hace el workflow). **Todo se ejecuta con `npm run test:stack:run -- <cmd>`** (o `git`, para el historial): en `testPR` no hay Docker ni shell directos.
 
 ## Comprobaciones generales
 
@@ -79,7 +79,7 @@ Ejecutar desde la raíz del repositorio, en la rama de la PR. `.env` copiado des
 - **Cubre**: RF-PLAT-03
 - **Tipo**: ejecución
 - **Estado en esta PR**: ⏭️ no ejecutable en esta PR (necesita código; se ejecuta en L0a).
-- **Pasos (en L0a)**: `npm run test:stack:run -- npm run test:backup` (carga el seed en `aeris_test`; hace `pg_dump` y `rclone sync` del bucket `aeris-test`; restaura en una BD vacía y un bucket vacío; compara recuentos de `membership` y `question_confirmation` y las sumas de comprobación de los objetos).
+- **Pasos (en L0a)**: `npm run test:stack:run -- npm run test:backup` (carga el seed en la BD del entorno; hace `pg_dump` y `rclone sync` del bucket del entorno; restaura en una BD vacía y un bucket vacío, **distintos de los configurados y de los de producción**, cuyo aprovisionamiento diseña 0a-2; compara recuentos de `membership` y `question_confirmation` y las sumas de comprobación de los objetos).
 - **Resultado esperado**: salida 0, recuentos iguales y mismos objetos.
 
 ### PP-PLAT-09 — Administradores mínimos (CA-PLAT-09)
@@ -143,7 +143,8 @@ Ejecutar desde la raíz del repositorio, en la rama de la PR. `.env` copiado des
   1. `npm run test:stack:run -- sh scripts/spike/sp-04.sh`
   2. `npm run test:stack:run -- sh scripts/spike/sp-06.sh`
   3. `npm run test:stack:run -- env -u PROD_DB_PROBE_URL sh scripts/spike/sp-04.sh`
-- **Resultado esperado**: (1) sale 0, imprime `permission denied`, `AccessDenied` e `ISOLATION OK`; (2) sale 0; (3) sale distinto de 0 y el mensaje nombra `PROD_DB_PROBE_URL`. SP-01..03 quedan cubiertos por PP-PLAT-12 y 15; SP-05 (usa `docker stats`) por la fila `R-SP-05` de PP-PLAT-13.
+  4. `npm run test:stack:run -- env PROD_DB_PROBE_URL=postgres://usuario_distinto:ficticia@shared-postgres:5432/ficticia sh scripts/spike/sp-04.sh`
+- **Resultado esperado**: (1) sale 0, imprime `permission denied`, `AccessDenied` e `ISOLATION OK`; (2) sale 0 e imprime `OK: objeto recuperado idéntico`, con el bucket configurado en `.env`; (3) sale distinto de 0 y el mensaje nombra `PROD_DB_PROBE_URL`; (4) sale distinto de 0 con `PROD_DB_PROBE_URL debe usar el mismo usuario que DATABASE_URL`. SP-01..03 quedan cubiertos por PP-PLAT-12 y 15; SP-05 (usa `docker stats`) por la fila `R-SP-05` de PP-PLAT-13.
 
 ### PP-PLAT-15 — Lint, typecheck, tests y build (CA-PLAT-11, #4)
 
@@ -190,7 +191,8 @@ Ejecutar desde la raíz del repositorio, en la rama de la PR. `.env` copiado des
   1. `npm run test:stack:run -- npx vitest run scripts/test-stack.test.ts`
   2. `npm run test:stack:run -- grep -n "env_file" -A1 docker-compose.test.yml`
   3. `npm run test:stack:run -- grep -rn "env\.test" docker-compose.test.yml scripts package.json`
-- **Resultado esperado**: (1) sale 0, sin omitidos, con los casos: sin `.env`, BD `aeris`, bucket `aeris`, variables de shell correctas con fichero incorrecto, `DATABASE_URL` y `S3_BUCKET` duplicadas (también con `export`, espacios o `CLAVE: valor`) (todos salen 1 sin llamar a Docker) y `.env` válido; (2) `web` y `tests` usan `.env`; (3) no imprime nada.
+  4. `npm run test:stack:run -- grep -rnE "aeris[_-]test" scripts apps/server/src packages/db/src .env.template docker-compose.test.yml`
+- **Resultado esperado**: (1) sale 0, sin omitidos, con los casos: sin `.env`; `DATABASE_URL` ausente o vacía; `S3_BUCKET` ausente o `""`; ambas solo en el shell (todos salen 1 sin llamar a Docker); y `.env` con nombres de BD y bucket arbitrarios, que llama a Docker; (2) `web` y `tests` usan `.env`; (3) y (4) no imprimen nada (salida 1 de `grep`).
 
 ### PP-PLAT-20 — Plantillas y ningún `.env` real (CA-PLAT-13, #4)
 
@@ -201,7 +203,7 @@ Ejecutar desde la raíz del repositorio, en la rama de la PR. `.env` copiado des
   2. `npm run test:stack:run -- sh -c 'ls -A | grep "^\.env"'`
   3. `git log --oneline origin/main..HEAD -- .env`
   4. `npm run test:stack:run -- grep -n "shared-postgres" .env.template`
-- **Resultado esperado**: (1) sale 0; (2) solo `.env.example` y `.env.template` (ningún `.env` en la imagen); (3) no imprime nada; (4) la línea `DATABASE_URL` apunta a `shared-postgres:5432/aeris_test`. Que las plantillas no lleven secretos reales: los valores sensibles son marcadores `<…>` (se revisa con `Read`).
+- **Resultado esperado**: (1) sale 0; (2) solo `.env.example` y `.env.template` (ningún `.env` en la imagen); (3) no imprime nada; (4) la línea `DATABASE_URL` es `postgres://<usuario>:<contraseña>@shared-postgres:5432/<base de datos del entorno>` (sin nombre fijo). Que las plantillas no lleven secretos reales: los valores sensibles son marcadores `<…>` (se revisa con `Read`).
 
 ### PP-PLAT-21 — Fichero de despliegue (CA-PLAT-14, #4)
 
@@ -224,6 +226,7 @@ Ninguna.
 
 ## Historial de cambios
 
+- 2026-12-28 — BD y bucket del `.env` del entorno: PP-PLAT-14 (usuario de la sonda), 19 (sin guarda de nombres) y 20 (plantilla) (#4)
 - 2026-12-28 — Revisión del arquitecto: Playwright en la raíz (PP-PLAT-17), `playwright test` y `rm -f .env` (PP-PLAT-18), claves duplicadas (PP-PLAT-19), CI tras fusionar (#4)
 - 2026-12-28 — Todos los casos de #4 se ejecutan con `test:stack:run`; `.env` en lugar de `.env.test`; PP-PLAT-19..21 (CA-PLAT-12..14) (#4)
 - 2026-12-26 — Revisión del arquitecto en #4: `docker` falso en PP-PLAT-14, `test:integration` en PP-PLAT-15, `curl` dentro de `tests` en PP-PLAT-17, patrón de acciones en PP-PLAT-18, alcance en PP-PLAT-12 (#4)

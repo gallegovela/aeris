@@ -71,9 +71,9 @@ Se ejecuta en el primer issue hijo de la línea Base (L0). Resultado: tabla «Ex
 | SP-01 | Esqueleto del monorepo con todas las librerías de la tabla | `npm ci && npm ls --all` | Sale 0, sin `invalid`/`UNMET`/duplicados de zod/react |
 | SP-02 | Build y typecheck | `npm run typecheck && npm run build` | Sale 0 en todos los workspaces |
 | SP-03 | Tests | `npm test` (Vitest, proyecto `unit`), `npm run test:integration` (Vitest con una consulta real a PostgreSQL, dentro de `tests`) y `npx playwright test` (un e2e que abre `/` y `/api/health`) | Sale 0 |
-| SP-04 | Arranque con PostgreSQL y Garage externos | `npm run test:stack:up` (el compose solo define `web`, `mailpit`, `tests`, unidos a `gvinfra`) y `curl -fsS http://web:3000/api/health` (dentro de `tests`) | `{"status":"ok","db":"up","storage":"up"}`; `docker compose -f docker-compose.test.yml config --services` (en el host; nunca `config` sin `--services`, que imprime el `.env`) lista solo `web`, `mailpit` y `tests`; ningún script del spike imprime URLs ni claves; con las credenciales de pruebas (del `.env`), la conexión a la BD de producción falla con permiso denegado y el bucket de producción devuelve acceso denegado (rol de BD y claves S3 de pruebas distintos de los de producción) |
+| SP-04 | Arranque con PostgreSQL y Garage externos | `npm run test:stack:up` (el compose solo define `web`, `mailpit`, `tests`, unidos a `gvinfra`) y `curl -fsS http://web:3000/api/health` (dentro de `tests`) | `{"status":"ok","db":"up","storage":"up"}`; `docker compose -f docker-compose.test.yml config --services` (en el host; nunca `config` sin `--services`, que imprime el `.env`) lista solo `web`, `mailpit` y `tests`; ningún script del spike imprime URLs ni claves; con las credenciales del `.env` del entorno, la conexión a la BD de producción (con el mismo usuario que `DATABASE_URL`) falla con permiso denegado y el bucket de producción devuelve acceso denegado (usuario de BD y claves S3 distintos de los de producción) |
 | SP-05 | Consumo en reposo | `VmRSS` de `/proc/1/status` en el servicio `web` tras 60 s del arranque; `docker stats --no-stream shared-postgres` solo informativo | app ≤ 150 MB RSS. El consumo de PostgreSQL se anota y no se evalúa ni se cambia su configuración (instancia compartida) |
-| SP-06 | Sharp, tipo real, S3 y correo | Subir un PNG con EXIF y un fichero DICOM falso (`DICM` en offset 128); guardar y leer un objeto en el bucket `aeris-test` de Garage vía `FileStorage`; enviar un correo a Mailpit | EXIF eliminado; DICOM rechazado; objeto recuperado idéntico; correo en `mailpit:8025` |
+| SP-06 | Sharp, tipo real, S3 y correo | Subir un PNG con EXIF y un fichero DICOM falso (`DICM` en offset 128); guardar, leer y borrar un objeto bajo `spike/` en el bucket del entorno (`S3_BUCKET`) de Garage (con el SDK; `FileStorage` es de `files`); enviar un correo a Mailpit | EXIF eliminado; DICOM rechazado; objeto recuperado idéntico; correo en `mailpit:8025` |
 
 Los scripts del spike viven en `scripts/spike/sp-0N.sh` (ver [`design.md`](design.md) §Esqueleto del monorepo). Al terminar, el desarrollador sustituye cada «SP-01» por la versión exacta y «se anota en SP-04» por la versión real de PostgreSQL y de Garage; si el spike obliga a cambiar una librería, se documenta aquí con alternativa y motivo.
 
@@ -96,6 +96,7 @@ Notas de SP-01:
 
 ## Historial de cambios
 
+- 2026-12-28 — SP-04 y SP-06 usan la BD y el bucket del `.env` del entorno (#4)
 - 2026-12-28 — Versiones exactas y resultado parcial del spike (#4)
 - 2026-12-28 — Revisión del arquitecto: SP-04 con `config --services`; SP-05 solo sobre la app (#4)
 - 2026-12-28 — SP-04 usa el `.env` y se comprueba dentro de `tests` (#4)

@@ -13,7 +13,7 @@ Depende de: [plataforma](../plataforma/README.md)
 - RF-FIL-05 — Aviso de anonimización visible en cada subida.
 - RF-FIL-06 — Almacenamiento en **Garage (S3)**, servicio del servidor fuera del compose del repo (red `gvinfra`). Un bucket por entorno; claves con prefijo `<hospital_id>/`. Sin URLs firmadas: acceso solo por el proxy autenticado.
 - RF-FIL-07 — El justificante se cifra en la aplicación (AES-256-GCM) antes de subirse; la copia del bucket ya está cifrada.
-- RF-FIL-08 — El almacén se oculta tras la interfaz `FileStorage`; los tests unitarios usan un doble en memoria y los de integración, Garage de pruebas (bucket `aeris-test`).
+- RF-FIL-08 — El almacén se oculta tras la interfaz `FileStorage`; los tests unitarios usan un doble en memoria y los de integración, Garage con el bucket configurado en `.env` (`S3_BUCKET`), borrando solo los objetos que crean (#4).
 
 ## Criterios de aceptación
 
@@ -30,3 +30,4 @@ Depende de: [plataforma](../plataforma/README.md)
 
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — Garage (S3) sustituye al disco local; interfaz `FileStorage`; CA-FIL-06..08 (#2)
+- 2026-12-28 — RF-FIL-08: las pruebas usan el bucket del `.env` del entorno (#4)
