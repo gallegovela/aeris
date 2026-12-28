@@ -1,0 +1,33 @@
+# Entorno de pruebas. PostgreSQL y Garage son servicios del servidor, en la red
+# externa `gvinfra`; el `.env` no puede ser el de producción.
+services:
+  web:
+    build:
+      context: .
+      target: runtime
+    env_file: .env
+    expose:
+      - "3000"
+    networks:
+      - gvinfra
+
+  mailpit:
+    image: axllent/mailpit:v1.27.0
+    expose:
+      - "1025"
+      - "8025"
+    networks:
+      - gvinfra
+
+  tests:
+    build:
+      context: .
+      target: test
+    command: sleep infinity
+    env_file: .env
+    networks:
+      - gvinfra
+
+networks:
+  gvinfra:
+    external: true

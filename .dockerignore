@@ -1,0 +1,13 @@
+.git
+.claude
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+playwright-report
+test-results
+
+# Ningún .env real entra en una imagen.
+**/.env
+**/.env.*
+!.env.template
+!.env.example

@@ -1,0 +1,5 @@
+# Override de producción (lo usa deploy.yml). No publica puertos: el proxy
+# accede por la red `gvinfra`.
+services:
+  app:
+    restart: unless-stopped
