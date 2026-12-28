@@ -168,7 +168,7 @@ Ejecutar desde la raíz del repositorio, en la rama de la PR. `.env` copiado des
 - **Pasos**:
   1. `npm run test:stack:run -- curl -fsS http://web:3000/api/health` (se ejecuta dentro de `tests`: `web` solo se resuelve en la red `gvinfra`)
   2. `npm run test:stack:run -- curl -fsSI http://web:3000/` y `npm run test:stack:run -- curl -fsS http://web:3000/`
-  3. `npm run test:stack:run -- npx playwright test`
+  3. `npm run test:stack:run -- npx playwright test` (usa `playwright.config.ts` y `e2e/smoke.spec.ts` de la raíz, con `baseURL` = `APP_URL`)
   4. `npm run test:stack:run -- grep -nE "^  [a-z-]+:" docker-compose.test.yml docker-compose.yml`
   5. `npm run test:stack:run -- grep -n "external: true" docker-compose.yml docker-compose.test.yml`
 - **Resultado esperado**: (1) `{"status":"ok","db":"up","storage":"up"}`; (2) HTML con `<title>AERIS</title>` y la cabecera `X-Robots-Tag: noindex, nofollow`; (3) sale 0 (smoke: `/` y `/api/health`); (4) en el de pruebas solo `web`, `mailpit`, `tests` y la red `gvinfra`; en el otro solo `app` (y `caddy` si se decidió) y `gvinfra`; en ninguno `postgres`, `garage` ni `minio`; (5) una línea por fichero.
@@ -178,7 +178,7 @@ Ejecutar desde la raíz del repositorio, en la rama de la PR. `.env` copiado des
 - **Cubre**: CA-PLAT-11
 - **Tipo**: automático (estático)
 - **Pasos**:
-  1. `npm run test:stack:run -- sh -c 'for s in "npm ci" "check:specs" "check:versions" "npm run lint" "npm run typecheck" "npm test" "test:integration" "npm run build" "test:stack:up" "test:stack:down" "ionos-l1-test" "environment: ionosL1" "load-env.sh" "config -q"; do grep -q -- "$s" scripts/ci/ci.yml || echo FALTA "$s"; done'`
+  1. `npm run test:stack:run -- sh -c 'for s in "npm ci" "check:specs" "check:versions" "npm run lint" "npm run typecheck" "npm test" "test:integration" "npm run build" "test:stack:up" "test:stack:down" "ionos-l1-test" "environment: ionosL1" "load-env.sh" "config -q" "playwright test" "rm -f .env"; do grep -q -- "$s" scripts/ci/ci.yml || echo FALTA "$s"; done'`
   2. `npm run test:stack:run -- sh -c 'grep -E "uses:" scripts/ci/ci.yml | grep -vE "uses: [^@]+@(v[0-9]+\.[0-9]+\.[0-9]+|[0-9a-f]{40})( |$)"'`
 - **Resultado esperado**: (1) no imprime ninguna línea `FALTA`; (2) no imprime nada.
 
@@ -190,7 +190,7 @@ Ejecutar desde la raíz del repositorio, en la rama de la PR. `.env` copiado des
   1. `npm run test:stack:run -- npx vitest run scripts/test-stack.test.ts`
   2. `npm run test:stack:run -- grep -n "env_file" -A1 docker-compose.test.yml`
   3. `npm run test:stack:run -- grep -rn "env\.test" docker-compose.test.yml scripts package.json`
-- **Resultado esperado**: (1) sale 0, sin omitidos, con los casos: sin `.env`, BD `aeris`, bucket `aeris`, variables de shell correctas con fichero incorrecto (todos salen 1 sin llamar a Docker) y `.env` válido; (2) `web` y `tests` usan `.env`; (3) no imprime nada.
+- **Resultado esperado**: (1) sale 0, sin omitidos, con los casos: sin `.env`, BD `aeris`, bucket `aeris`, variables de shell correctas con fichero incorrecto, `DATABASE_URL` y `S3_BUCKET` duplicadas (también con `export`, espacios o `CLAVE: valor`) (todos salen 1 sin llamar a Docker) y `.env` válido; (2) `web` y `tests` usan `.env`; (3) no imprime nada.
 
 ### PP-PLAT-20 — Plantillas y ningún `.env` real (CA-PLAT-13, #4)
 
@@ -213,7 +213,8 @@ Ejecutar desde la raíz del repositorio, en la rama de la PR. `.env` copiado des
 ## Comprobaciones manuales
 
 - `docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q` sale 0 (lo ejecuta el programador y lo anota en la PR).
-- Copiar `scripts/ci/ci.yml` a `.github/workflows/ci.yml` y ver la CI en verde.
+- **Después de fusionar**: copiar `scripts/ci/ci.yml` a `.github/workflows/ci.yml` en `main` y ver la CI en verde (confirma las versiones de las acciones).
+- `docker compose -f docker-compose.test.yml config --services` lista solo `web`, `mailpit` y `tests` (lo ejecuta el programador y lo anota en la PR).
 - Revisión de contenido de `stack.md` por el arquitecto (elección de librerías).
 - Validación del RGPD (hipótesis de Q6) con el DPD del Servicio.
 
@@ -223,6 +224,7 @@ Ninguna.
 
 ## Historial de cambios
 
+- 2026-12-28 — Revisión del arquitecto: Playwright en la raíz (PP-PLAT-17), `playwright test` y `rm -f .env` (PP-PLAT-18), claves duplicadas (PP-PLAT-19), CI tras fusionar (#4)
 - 2026-12-28 — Todos los casos de #4 se ejecutan con `test:stack:run`; `.env` en lugar de `.env.test`; PP-PLAT-19..21 (CA-PLAT-12..14) (#4)
 - 2026-12-26 — Revisión del arquitecto en #4: `docker` falso en PP-PLAT-14, `test:integration` en PP-PLAT-15, `curl` dentro de `tests` en PP-PLAT-17, patrón de acciones en PP-PLAT-18, alcance en PP-PLAT-12 (#4)
 - 2026-12-26 — PP-PLAT-11..18 para CA-PLAT-01, 02, 10 y 11 del esqueleto 0a-1 (#4)

@@ -27,9 +27,9 @@ Servidor único Linux/Ubuntu en la UE. **Decisión del responsable (#2, 2026-12-
 
 | Servicio | Dónde | Memoria objetivo |
 | --- | --- | --- |
-| `app` | contenedor de este repo (Node 22 slim, `npm run start -w apps/server`), red `gvinfra` | ≤ 150 MB |
+| `app` | contenedor de este repo (Node 22 slim, `CMD ["node","apps/server/dist/index.js"]`), red `gvinfra` | ≤ 150 MB RSS (criterio de SP-05) |
 | `caddy` | contenedor de este repo (o el proxy existente de `gvinfra`, [PENDIENTE] Q-F), TLS y cabeceras (`X-Robots-Tag: noindex, nofollow`, HSTS) | ≤ 30 MB |
-| PostgreSQL 17 | servicio del servidor, accesible en `gvinfra` (`shared_buffers=64MB`, `max_connections=30`) | ≤ 150 MB |
+| PostgreSQL 17 | `shared-postgres`, instancia compartida del servidor, accesible en `gvinfra`; este repo no la configura | informativo (sin objetivo; se anota en SP-05) |
 | Garage | servicio del servidor, accesible en `gvinfra`; nodo único, replicación 1 | ligero |
 | copias | `cron` del host (03:00 Europe/Madrid) | puntual |
 
@@ -160,6 +160,8 @@ scripts/check-specs.ts
 scripts/check-versions.ts
 scripts/test-stack.sh     up | run | logs | down (sh POSIX, envoltorio de docker compose)
 scripts/test-stack.test.ts, scripts/env-templates.test.ts
+playwright.config.ts      en la raíz (§Playwright)
+e2e/smoke.spec.ts         en la raíz; cada módulo añade aquí su e2e/<x>.spec.ts
 scripts/spike/sp-01.sh … sp-06.sh, probe-isolation.ts, sp-06.ts   spike reproducible
 apps/server/              Hono (src/index.ts, src/app.ts, src/routes.ts, src/health.ts, src/config.ts)
 apps/web/                 Vite + React (index.html, src/main.tsx, src/styles/tokens.css, src/styles/index.css, src/routes/, src/components/ui/)
@@ -187,7 +189,7 @@ packages/db/              src/client.ts (pool `pg` + `drizzle`), src/index.ts; s
 | `test:stack:run` | `sh scripts/test-stack.sh run` | se invoca `npm run test:stack:run -- <cmd>` (npm consume el `--`); ejecuta `docker compose -f docker-compose.test.yml run --rm -T tests "$@"` |
 | `test:stack:logs` | `sh scripts/test-stack.sh logs` | `npm run test:stack:logs -- <svc>` |
 | `test:stack:down` | `sh scripts/test-stack.sh down` | |
-| `e2e` | `playwright test` | un test: abre `/` y `/api/health` |
+| `e2e` | `playwright test` | usa `playwright.config.ts` de la raíz (§Playwright) |
 
 `db:migrate` y `db:seed` **no existen** en 0a-1.
 
@@ -250,7 +252,26 @@ export function createApp(deps: { checkDb: () => Promise<boolean>; checkStorage:
   Ningún `.css` ni `.tsx` fuera de `tokens.css` contiene un literal `#rrggbb` (lo comprueba PP-PLAT-16 con `grep`). Las variables de shadcn (`--primary`, `--background`…) se mapean a estos tokens en `index.css`.
 - `index.html` lleva `<title>AERIS</title>` (así `curl` puede comprobarlo sin ejecutar JavaScript).
 - `src/routes/`: ruta raíz `/` con una página mínima («AERIS», texto provisional sin datos reales) y `src/components/ui/` con `button.tsx`. TanStack Router con carpeta de rutas por módulo (`routes/<modulo>/`) aún vacía. Sin PWA (después del piloto).
-- Sin test de componentes (evita `@testing-library`, no justificado en `stack.md`): la raíz se cubre con el e2e de Playwright (`e2e/smoke.spec.ts`: abre `/`, ve el texto «AERIS»; `GET /api/health` devuelve 200 y `status: "ok"`).
+- Sin test de componentes (evita `@testing-library`, no justificado en `stack.md`): la raíz se cubre con el e2e de Playwright (§Playwright).
+
+### Playwright
+
+`@playwright/test` es devDependency **de la raíz**. La configuración y los tests viven en la raíz, no en `apps/web`, y los módulos ejecutan `npx playwright test e2e/<x>.spec.ts` desde ella.
+
+```ts
+// playwright.config.ts
+import { defineConfig, devices } from "@playwright/test";
+export default defineConfig({
+  testDir: "./e2e",
+  use: { baseURL: process.env.APP_URL ?? "http://localhost:3000" },
+  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // sin webServer: la app ya está arrancada (servicio `web` o `npm run dev`)
+});
+```
+
+Dentro de `tests`, `APP_URL=http://web:3000` llega del `.env`. `e2e/smoke.spec.ts`: `page.goto("/")` y ve el texto «AERIS»; `request.get("/api/health")` devuelve 200 y `status: "ok"`. Solo URL relativas.
+
+**Vitest no recoge los `*.spec.ts`**: su patrón por defecto los incluiría, así que `vitest.config.ts` fija `include` explícito. Proyecto `unit`: `include: ["{apps,packages,scripts}/**/*.test.ts"]`, con `exclude` de `**/node_modules/**`, `**/dist/**` y `packages/db/src/client.test.ts`. Proyecto `integration`: `include: ["packages/db/src/client.test.ts"]`.
 
 ### `packages/shared` y `packages/db`
 
@@ -259,7 +280,7 @@ export function createApp(deps: { checkDb: () => Promise<boolean>; checkStorage:
 
 ### Prueba de BD (SP-03)
 
-Vitest con dos proyectos en la config raíz: `unit` (todos los `*.test.ts` salvo el de BD; sin BD) e `integration` (solo `packages/db/src/client.test.ts`). `npm test` ejecuta `unit`; `npm run test:integration` ejecuta `integration` y solo se lanza dentro de `tests` (`npm run test:stack:run -- npm run test:integration`).
+Vitest con dos proyectos en la config raíz (patrones en §Playwright): `unit` (todos los `*.test.ts` salvo el de BD; sin BD) e `integration` (solo `packages/db/src/client.test.ts`). `npm test` ejecuta `unit`; `npm run test:integration` ejecuta `integration` y solo se lanza dentro de `tests` (`npm run test:stack:run -- npm run test:integration`).
 
 `client.test.ts`: con `DATABASE_URL`, `createPool` y `select 1 as ok` devuelve `ok = 1`. **No usa `skipIf` ni depende de `CI`**: si falta `DATABASE_URL`, el test falla (`expect(process.env.DATABASE_URL).toBeDefined()`).
 
@@ -269,8 +290,21 @@ Vitest con dos proyectos en la config raíz: `unit` (todos los `*.test.ts` salvo
 - `docker-compose.prod.yml`: `services: { app: { restart: unless-stopped } }`, sin publicar puertos (el proxy accede por `gvinfra`). `deploy.yml` ejecuta `docker-compose -f docker-compose.yml -f docker-compose.prod.yml`; sin este fichero el despliegue falla al fusionar en `main`. No usar claves de compose que no admita `docker-compose` (`name:`, `!reset`).
 - `docker-compose.test.yml`: `web` (target `runtime`, puerto 3000 solo en la red, `env_file: .env`), `mailpit` (imagen oficial con versión exacta, 1025/8025) y `tests` (target `test`, `command: sleep infinity`, `env_file: .env`); los tres con `networks: [gvinfra]` (externa). **Sin** `postgres` ni `minio`.
 - `Dockerfile`, etapa `test`: parte de la etapa de build, con todo el árbol (incluidos `specs/`, `scripts/` y los compose), `curl` y `npx playwright install --with-deps chromium`. `.dockerignore` excluye `node_modules`, `.git`, `.env` y `.env.*` salvo las dos plantillas: **ningún `.env` real entra en una imagen**.
-- `scripts/test-stack.sh up`: (1) hace `cd` a la raíz (`dirname "$0"/..`); si falta `.env`, sale 1 con `Falta .env (plantilla .env.template)`; (2) **antes de llamar a Docker**, lee `DATABASE_URL` y `S3_BUCKET` **del fichero `.env`** (última aparición, sin comillas ni `\r`; no usa `source`) y sale 1 con `DATABASE_URL debe apuntar a aeris_test` o `S3_BUCKET debe ser aeris-test` si la BD de la URL (ignorando `?…`) no es `aeris_test` o el bucket no es `aeris-test`. Las variables del shell **no** cuentan: los contenedores reciben las del fichero (`env_file`), así que la guarda debe mirar el fichero; (3) `docker compose -f docker-compose.test.yml up -d --build`; (4) espera hasta 60 s a que `docker compose -f docker-compose.test.yml exec -T tests curl -fsS http://web:3000/api/health` devuelva `"status":"ok"`; si no, sale 1 con los logs de `web`. El nombre `web` solo se resuelve dentro de la red `gvinfra`, así que **todo `curl` a `http://web:3000` se ejecuta dentro de `tests`**, nunca desde el host (también en PP-PLAT-17).
-- **Pipeline** (fuera de `specs/` y de la PR del desarrollador; lo aplica el responsable): `issue-pipeline.yml` (≈ líneas 592 y 796) menciona `postgres` y `minio` en los prompts de `testPR` y `module-test`. Texto correcto: los servicios del compose de pruebas son `web`, `mailpit` y `tests`; `postgres` y `garage` viven en `gvinfra`, fuera del compose.
+- `scripts/test-stack.sh up`: (1) hace `cd` a la raíz (`dirname "$0"/..`); si falta `.env`, sale 1 con `Falta .env (plantilla .env.template)`; (2) **antes de llamar a Docker**, lee `DATABASE_URL` y `S3_BUCKET` **del fichero `.env`** (no usa `source`). Para cada una cuenta las líneas que casan con `^[[:space:]]*(export[[:space:]]+)?<CLAVE>[[:space:]]*([=:]|$)` (cubre `export`, espacios, la forma `CLAVE: valor` y la clave sin valor, que Compose tomaría del shell): con **más de una** sale 1 con `<CLAVE> está definida más de una vez`. Con una sola, toma el texto tras `=`, sin espacios en los extremos, comillas ni `\r` (sin `=`, el valor es vacío), y sale 1 con `DATABASE_URL debe apuntar a aeris_test` o `S3_BUCKET debe ser aeris-test` si la clave falta o la BD de la URL (ignorando `?…`) no es `aeris_test` o el bucket no es `aeris-test`. Las variables del shell **no** cuentan: los contenedores reciben las del fichero (`env_file`), así que la guarda debe mirar el fichero; (3) `docker compose -f docker-compose.test.yml up -d --build`; (4) espera hasta 60 s a que `docker compose -f docker-compose.test.yml exec -T tests curl -fsS http://web:3000/api/health` devuelva `"status":"ok"`; si no, sale 1 con los logs de `web`. El nombre `web` solo se resuelve dentro de la red `gvinfra`, así que **todo `curl` a `http://web:3000` se ejecuta dentro de `tests`**, nunca desde el host (también en PP-PLAT-17).
+- **Pipeline** (fuera de `specs/` y de la PR del desarrollador; lo aplica el responsable): tres prompts de `issue-pipeline.yml` mencionan `postgres` y `minio`: `develop` (≈ líneas 607-612), `testPR` (≈ 821-823) y `module-test` (≈ 1323). Texto correcto: los servicios del compose de pruebas son `web`, `mailpit` y `tests`; `shared-postgres` y `garage` viven en `gvinfra`, fuera del compose.
+
+### Requisitos previos del responsable
+
+1. Un `.env` en el `SOURCE_APP_PATH` de `ionosL1` y de `ionosS1`, según `.env.template`, solo con valores de pruebas.
+2. Rol y BD `aeris_test`, y bucket `aeris-test` con claves limitadas a él.
+3. BD y bucket de producción creados (pueden estar vacíos).
+4. PostgreSQL concede `CONNECT` a `PUBLIC` por defecto: ejecutar `REVOKE CONNECT ON DATABASE <producción> FROM PUBLIC;` y `GRANT CONNECT ON DATABASE <producción> TO <rol de la aplicación>;` (y a los roles que lo necesiten, nunca a `aeris_test`). Sin esto la sonda de aislamiento falla.
+5. Docker, compose, red `gvinfra`, `shared-postgres` y `garage` en `ionos-l1-claude`, `ionos-l1-test` e `ionos-s1-test`.
+6. **Antes de fusionar** (`deploy.yml` se ejecuta al fusionar en `main`): en el environment `ionosL1`, secretos o variables de **producción** con el nombre de cada clave de `.env.example`; y red `gvinfra` en el runner `ionos-l1-docker`. Si faltan, la app arranca con los valores ficticios de la plantilla y queda no disponible.
+
+### Riesgo: ejecuciones simultáneas
+
+Dos stacks de pruebas a la vez, u otro proyecto del servidor con un servicio `web`, comparten el alias `web` en `gvinfra`: las pruebas podrían responder contra otra rama y dar un resultado falso. También comparten la BD `aeris_test` y el bucket `aeris-test`. En 0a-1 se acepta el riesgo (no lanzar dos ejecuciones a la vez en el mismo servidor). Se resuelve en 0a-2 y es **condición antes de abrir líneas en paralelo** ([`lines.md`](lines.md)).
 
 ### Configuración de entorno (RF-PLAT-18, #4)
 
@@ -305,9 +339,11 @@ El `GITHUB_TOKEN` con el que empuja el programador no puede crear ni modificar f
 
 Disparador: `pull_request` y `push` a `main`. Un único job en `runs-on: ionos-l1-test` con `environment: ionosL1`. Pasos: `actions/checkout@v6.0.0`, `actions/setup-node@v4.4.0` con `node-version-file: .nvmrc` y caché npm, `sh .github/scripts/load-env.sh "$RUNNER_TEMP/env-error.md"` (con `SOURCE_APP_PATH: ${{ vars.SOURCE_APP_PATH }}`), `docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q`, `npm ci`, `npm run check:specs`, `npm run check:versions`, `npm run lint`, `npm run typecheck`, `npm test` (unit, en el host), `npm run build`, `npm run test:stack:up`, `npm run test:stack:run -- npm run test:integration`, `npm run test:stack:run -- npx playwright test`, y, con `if: always()`, `npm run test:stack:down` y `rm -f .env`. `COMPOSE_PROJECT_NAME: aeris-ci-${{ github.run_id }}`. Todas las acciones se fijan con `@vX.Y.Z` o SHA de 40 caracteres (no `@v4`, ni `@main`). Permisos del workflow: `contents: read`.
 
+**Cuándo se activa**: el responsable copia el fichero a `main` **después de fusionar** la PR (añadirlo a la rama tras `testPR` cambiaría el commit probado y obligaría a repetir las pruebas); la CI en verde se comprueba en `main`. Las versiones de las acciones no se han verificado contra GitHub: se confirman en esa primera ejecución y la PR lo indica.
+
 ### Spike reproducible (RF-PLAT-17)
 
-`scripts/spike/sp-0N.sh` implementa cada fila de [`stack.md`](stack.md) §Spike (mismos comandos y aceptación). `sp-04.sh` se ejecuta dentro de `tests` (sin Docker, `psql` ni CLI de AWS): comprueba `/api/health` y llama a `tsx scripts/spike/probe-isolation.ts`, que falla (sale ≠ 0, nombrando la variable, sin saltar la prueba) si faltan `PROD_DB_PROBE_URL` o `PROD_S3_BUCKET`. La sonda conecta con `pg` a `PROD_DB_PROBE_URL` (**mismo rol de pruebas**, BD de producción) y exige el error `42501`; con `@aws-sdk/client-s3` y las claves de pruebas lista `PROD_S3_BUCKET` y exige `AccessDenied`. Cualquier otro resultado (conexión correcta, BD o bucket inexistente, error de red) es fallo. Imprime `permission denied`, `AccessDenied` e `ISOLATION OK`. `sp-06.sh` ejecuta `scripts/spike/sp-06.ts` con las librerías directamente (`FileStorage` es de `files`, 0c). `sp-01`, `sp-02` y `sp-03` envuelven los comandos de `stack.md`; `sp-05.sh` usa `docker stats` y se ejecuta **en el host** (solo en `develop`). El desarrollador rellena en `stack.md` la sección «Resultado del spike»: una fila `| R-SP-0N | OK | <medida> |` por cada prueba. El desarrollador anota en `stack.md` la versión exacta de cada librería (`npm ls <pkg> --depth=0`), la versión de PostgreSQL (`SHOW server_version`) y la de Garage, y sustituye los marcadores `SP-01` y «se anota en SP-04».
+`scripts/spike/sp-0N.sh` implementa cada fila de [`stack.md`](stack.md) §Spike (mismos comandos y aceptación). `sp-04.sh` se ejecuta dentro de `tests` (sin Docker, `psql` ni CLI de AWS): comprueba `/api/health` y llama a `tsx scripts/spike/probe-isolation.ts`, que falla (sale ≠ 0, nombrando la variable, sin saltar la prueba) si faltan `PROD_DB_PROBE_URL` o `PROD_S3_BUCKET`. La sonda conecta con `pg` a `PROD_DB_PROBE_URL` (**mismo rol de pruebas**, BD de producción) y exige el error `42501`; con `@aws-sdk/client-s3` y las claves de pruebas lista `PROD_S3_BUCKET` y exige `AccessDenied`. Cualquier otro resultado (conexión correcta, BD o bucket inexistente, error de red) es fallo. Imprime `permission denied`, `AccessDenied` e `ISOLATION OK`. **Ningún script del spike imprime URLs ni claves**: sin `set -x`, sin volcar el entorno ni `docker compose config` completo, y ante un error la sonda imprime solo un texto fijo y el código del error, nunca el objeto ni el mensaje. `sp-06.sh` ejecuta `scripts/spike/sp-06.ts` con las librerías directamente (`FileStorage` es de `files`, 0c). `sp-01`, `sp-02` y `sp-03` envuelven los comandos de `stack.md`; `sp-05.sh` se ejecuta **en el host** (solo en `develop`), tras `test:stack:up` y 60 s en reposo: lee `VmRSS` de `/proc/1/status` del servicio `web` (`docker compose -f docker-compose.test.yml exec -T web grep VmRSS /proc/1/status`; PID 1 es `node`) y falla solo si supera 153600 kB (150 MB). Después muestra `docker stats --no-stream shared-postgres` como dato informativo; si no puede, imprime `PostgreSQL: no disponible` y no falla. No cambia la configuración de `shared-postgres`. El desarrollador rellena en `stack.md` la sección «Resultado del spike»: una fila `| R-SP-0N | OK | <medida> |` por cada prueba. El desarrollador anota en `stack.md` la versión exacta de cada librería (`npm ls <pkg> --depth=0`), la versión de PostgreSQL (`SHOW server_version`) y la de Garage, y sustituye los marcadores `SP-01` y «se anota en SP-04».
 
 ## Demo del piloto (CA-PLAT-06)
 
@@ -359,12 +395,13 @@ Abiertas, con propuesta por defecto: Q-A versiones exactas sin acceso al registr
 | CA-PLAT-02 (0a-1) | `scripts/check-versions.test.ts`, `npm ls --all`, `npm run check:versions` (PP-PLAT-12) | Vitest + script |
 | CA-PLAT-10 | `scripts/spike/sp-01..06.sh` y `grep` sobre `stack.md` (PP-PLAT-13, PP-PLAT-14) | Script |
 | CA-PLAT-11 | `ci.yml`, `test:stack`, `e2e/smoke.spec.ts` (PP-PLAT-15..18) | Script + Playwright |
-| CA-PLAT-12 | `scripts/test-stack.test.ts` (PP-PLAT-19): copia el script a un directorio temporal con un `docker` falso en el `PATH`; sin `.env`, BD `aeris`, bucket `aeris` (con variables del shell correctas) → sale 1 sin llamar a Docker; `.env` válido → llama a Docker | Vitest `unit` |
+| CA-PLAT-12 | `scripts/test-stack.test.ts` (PP-PLAT-19): copia el script a un directorio temporal con un `docker` falso en el `PATH`; sin `.env`, BD `aeris`, bucket `aeris` (con variables del shell correctas), clave duplicada (también con `export` o espacios) → sale 1 sin llamar a Docker; `.env` válido → llama a Docker | Vitest `unit` |
 | CA-PLAT-13 | `scripts/env-templates.test.ts` (PP-PLAT-20) | Vitest `unit` |
 | CA-PLAT-14 | paso `config -q` de CI y revisión estática (PP-PLAT-21) | Script |
 
 ## Historial de cambios
 
+- 2026-12-28 — Revisión del arquitecto: Playwright en la raíz, SP-05 solo sobre la app, guarda con claves duplicadas, requisitos previos, riesgo de ejecuciones simultáneas, activación de la CI (#4)
 - 2026-12-28 — Nuevo diseño de entorno: `.env` copiado desde `SOURCE_APP_PATH`, `.env.template` y `.env.example`, `shared-postgres`, `docker-compose.prod.yml`, CI entregado en `scripts/ci/`, sonda de aislamiento en Node, versiones de las acciones (#4)
 
 - 2026-12-26 — Revisión del arquitecto en #4: proyectos Vitest `unit`/`integration`, `curl` dentro de `tests`, runner `ionos-l1-test`, acciones con versión exacta, alcance de CA-PLAT-02, `sp-04.sh` sin saltos

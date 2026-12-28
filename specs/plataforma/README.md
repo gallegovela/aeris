@@ -60,7 +60,7 @@ Definir el diseño técnico global de AERIS (21 módulos, multi-hospital) antes 
 
 ## Requisitos no funcionales
 
-- RNF-PLAT-01 — Un único proceso de aplicación (API + SPA estática) más PostgreSQL y Garage del servidor; consumo en reposo objetivo ≤ 300 MB entre app y PostgreSQL sin carga (se mide en SP-05).
+- RNF-PLAT-01 — Un único proceso de aplicación (API + SPA estática) más PostgreSQL y Garage del servidor; consumo en reposo de la app ≤ 150 MB RSS sin carga (se mide en SP-05); el de PostgreSQL, instancia compartida, solo se anota como dato informativo.
 - RNF-PLAT-04 — PostgreSQL y Garage no forman parte del `docker-compose` del repo; se alcanzan por la red externa `gvinfra`, a la que se unen los contenedores del repo (producción y pruebas).
 - RNF-PLAT-02 — Un único lockfile (`package-lock.json`) y versiones exactas (sin `^` ni `~`).
 - RNF-PLAT-03 — Contratos de API generados desde esquemas Zod compartidos (`packages/shared`).
@@ -72,7 +72,7 @@ Definir el diseño técnico global de AERIS (21 módulos, multi-hospital) antes 
 - CA-PLAT-02 (0a-1, #4) — Dado el esqueleto, cuando se ejecutan `npm ls --all` y `npm run check:versions`, entonces no hay `^` ni `~` y hay una sola versión por librería.
 - CA-PLAT-10 (nuevo, #4) — Dado el spike, cuando termina, entonces `grep -cE "^\| [^|]+\| [^|]+\| SP-01 \|" specs/plataforma/stack.md` y `grep -c "se anota en SP-04" specs/plataforma/stack.md` devuelven `0`, y las credenciales de pruebas no acceden a la BD ni al bucket de producción.
 - CA-PLAT-11 (nuevo, #4) — Dado el commit, cuando corre la CI, entonces lint, typecheck, tests y build pasan, y `test:stack` arranca el servidor y la web contra `shared-postgres` y `garage` de `gvinfra`. El workflow se entrega en `scripts/ci/ci.yml` y el responsable lo activa.
-- CA-PLAT-12 (#4) — Dado el `.env` de la raíz, cuando se ejecuta `test:stack:up`, entonces los contenedores usan ese fichero; y si falta, o no apunta a la BD `aeris_test` y al bucket `aeris-test`, falla antes de llamar a Docker.
+- CA-PLAT-12 (#4) — Dado el `.env` de la raíz, cuando se ejecuta `test:stack:up`, entonces los contenedores usan ese fichero; y si falta, define `DATABASE_URL` o `S3_BUCKET` más de una vez, o no apunta a la BD `aeris_test` y al bucket `aeris-test`, falla antes de llamar a Docker.
 - CA-PLAT-13 (#4) — Dado el repositorio, cuando se revisan las plantillas, entonces `.env.template` y `.env.example` contienen todas las claves que exige la aplicación, sin secretos reales, y ningún `.env` real se versiona ni entra en una imagen.
 - CA-PLAT-14 (#4) — Dado `main`, cuando `deploy.yml` combina `docker-compose.yml` y `docker-compose.prod.yml`, entonces la configuración es válida.
 
@@ -87,6 +87,7 @@ Q9–Q17 **ya no son pendientes** (decididas). Quedan, con propuesta por defecto
 
 ## Historial de cambios
 
+- 2026-12-28 — RNF-PLAT-01 limita solo la app; CA-PLAT-12 cubre claves duplicadas (#4)
 - 2026-12-28 — RF-PLAT-18/19 y CA-PLAT-12..14: `.env` desde `SOURCE_APP_PATH`, plantillas, `shared-postgres` y despliegue (#4)
 
 - 2026-12-26 — RF-PLAT-12..17 y CA-PLAT-10/11 del esqueleto 0a-1; el esquema de BD, la migración y el seed pasan a 0a-2 (Q21) (#4)
