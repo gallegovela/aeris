@@ -1,0 +1,33 @@
+import { fileURLToPath } from "node:url";
+import { defineConfig } from "vitest/config";
+
+const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
+
+export default defineConfig({
+  resolve: {
+    alias: {
+      "@aeris/shared": path("./packages/shared/src/index.ts"),
+      "@aeris/db": path("./packages/db/src/index.ts"),
+    },
+  },
+  test: {
+    // `include` explícito para no recoger los `*.spec.ts` de Playwright.
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "unit",
+          include: ["{apps,packages,scripts}/**/*.test.ts"],
+          exclude: ["**/node_modules/**", "**/dist/**", "packages/db/src/client.test.ts"],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "integration",
+          include: ["packages/db/src/client.test.ts"],
+        },
+      },
+    ],
+  },
+});

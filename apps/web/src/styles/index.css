@@ -1,0 +1,24 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/lora";
+@import "tailwindcss";
+@import "./tokens.css";
+
+/* Variables de shadcn/ui, mapeadas a los tokens. */
+:root {
+  --background: var(--color-surface);
+  --foreground: var(--color-text);
+  --primary: var(--color-primary);
+  --primary-foreground: white;
+  --destructive: var(--color-danger);
+  --muted-foreground: var(--color-muted);
+  --border: var(--color-line);
+  --ring: var(--color-primary);
+}
+
+@layer base {
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+  }
+}
