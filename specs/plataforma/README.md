@@ -55,6 +55,9 @@ Definir el diseño técnico global de AERIS (21 módulos, multi-hospital) antes 
 - RF-PLAT-16 — `GET /api/health` y entorno `test:stack` (`web`, `mailpit`, `tests`) unido a `gvinfra`, sin `postgres` ni `garage` en el compose del repo.
 - RF-PLAT-17 — Spike SP-01..06 reproducible con scripts en `scripts/spike/`, con la columna «Exacta» de [`stack.md`](stack.md) rellena al terminar.
 
+- RF-PLAT-18 — Configuración por un único `.env` no versionado: el pipeline lo copia desde `SOURCE_APP_PATH` de cada environment; plantillas versionadas `.env.template` (desarrollo y pruebas) y `.env.example` (producción). PostgreSQL es `shared-postgres` (#4).
+- RF-PLAT-19 — La rama principal se puede desplegar con `deploy.yml`: existe `docker-compose.prod.yml` (#4).
+
 ## Requisitos no funcionales
 
 - RNF-PLAT-01 — Un único proceso de aplicación (API + SPA estática) más PostgreSQL y Garage del servidor; consumo en reposo objetivo ≤ 300 MB entre app y PostgreSQL sin carga (se mide en SP-05).
@@ -68,11 +71,14 @@ Definir el diseño técnico global de AERIS (21 módulos, multi-hospital) antes 
 - CA-PLAT-01 (0a-1, #4) — Dado el repositorio, cuando se ejecuta `scripts/check-specs.ts`, entonces cada carpeta del índice tiene sus tres ficheros.
 - CA-PLAT-02 (0a-1, #4) — Dado el esqueleto, cuando se ejecutan `npm ls --all` y `npm run check:versions`, entonces no hay `^` ni `~` y hay una sola versión por librería.
 - CA-PLAT-10 (nuevo, #4) — Dado el spike, cuando termina, entonces `grep -cE "^\| [^|]+\| [^|]+\| SP-01 \|" specs/plataforma/stack.md` y `grep -c "se anota en SP-04" specs/plataforma/stack.md` devuelven `0`, y las credenciales de pruebas no acceden a la BD ni al bucket de producción.
-- CA-PLAT-11 (nuevo, #4) — Dado el commit, cuando corre la CI, entonces lint, typecheck, tests y build pasan, y `test:stack` arranca el servidor y la web contra `postgres` y `garage` de `gvinfra`.
+- CA-PLAT-11 (nuevo, #4) — Dado el commit, cuando corre la CI, entonces lint, typecheck, tests y build pasan, y `test:stack` arranca el servidor y la web contra `shared-postgres` y `garage` de `gvinfra`. El workflow se entrega en `scripts/ci/ci.yml` y el responsable lo activa.
+- CA-PLAT-12 (#4) — Dado el `.env` de la raíz, cuando se ejecuta `test:stack:up`, entonces los contenedores usan ese fichero; y si falta, o no apunta a la BD `aeris_test` y al bucket `aeris-test`, falla antes de llamar a Docker.
+- CA-PLAT-13 (#4) — Dado el repositorio, cuando se revisan las plantillas, entonces `.env.template` y `.env.example` contienen todas las claves que exige la aplicación, sin secretos reales, y ningún `.env` real se versiona ni entra en una imagen.
+- CA-PLAT-14 (#4) — Dado `main`, cuando `deploy.yml` combina `docker-compose.yml` y `docker-compose.prod.yml`, entonces la configuración es válida.
 
 ## [PENDIENTE]
 
-Q9–Q17 **ya no son pendientes** (decididas). Quedan, con propuesta por defecto, Q-A, Q-C, Q-E (nombres de host en `gvinfra`), Q-F y Q-G de [`design.md`](design.md) §Preguntas abiertas, y la validación de plazos RGPD con el DPD.
+Q9–Q17 **ya no son pendientes** (decididas). Quedan, con propuesta por defecto, Q-A, Q-C, Q-F y Q-G de [`design.md`](design.md) §Preguntas abiertas, y la validación de plazos RGPD con el DPD.
 
 ## Estado de criterios
 
@@ -80,6 +86,8 @@ Q9–Q17 **ya no son pendientes** (decididas). Quedan, con propuesta por defecto
 - Decisiones de la revisión del arquitecto (#2): `cron` del host; `vite-plugin-pwa` después del piloto. La decisión «ficheros en disco sin MinIO» queda **sustituida** por Garage (2026-12-26).
 
 ## Historial de cambios
+
+- 2026-12-28 — RF-PLAT-18/19 y CA-PLAT-12..14: `.env` desde `SOURCE_APP_PATH`, plantillas, `shared-postgres` y despliegue (#4)
 
 - 2026-12-26 — RF-PLAT-12..17 y CA-PLAT-10/11 del esqueleto 0a-1; el esquema de BD, la migración y el seed pasan a 0a-2 (Q21) (#4)
 - 2026-12-26 — Q9–Q17, Garage, `gvinfra` y CA-PLAT-09 (#2)

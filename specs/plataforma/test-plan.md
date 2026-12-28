@@ -6,17 +6,17 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 >
 > **No ejecutables en esta PR** (se marcan ⏭️ «no ejecutable en esta PR»; no cuentan como superado ni como fallo): SP-01..06 de [stack.md](stack.md) y PP-PLAT-07. Se ejecutan en L0a.
 
-> **Issue #4 (0a-1)**: la PR del esqueleto añade los casos PP-PLAT-11..18, que **sí** son ejecutables con el stack (`npm run test:stack:up` lo hace el workflow). Los casos documentales PP-PLAT-01..06, 08..10 se pueden ejecutar igualmente en la rama de la PR. PP-PLAT-07 (restauración de copia) sigue sin ejecutarse: lo cubre la línea de ficheros/BD (0a-2 y siguientes), se marca ⏭️.
+> **Issue #4 (0a-1)**: a la PR del esqueleto se le aplican **PP-PLAT-G1 y PP-PLAT-11..21**. Los casos documentales PP-PLAT-01..06 y 08..10 eran de la PR de #2 y **no aplican**; PP-PLAT-07 tampoco (⏭️).
 
 ## Preparación
 
-Ejecutar desde la raíz del repositorio, en la rama de la PR. Para PP-PLAT-11..18: `npm run test:stack:up` (lo hace el workflow) y comandos con `npm run test:stack:run -- <cmd>`. Los casos documentales no necesitan el stack.
+Ejecutar desde la raíz del repositorio, en la rama de la PR. `.env` copiado desde `SOURCE_APP_PATH` (lo hace el workflow; plantilla `.env.template`, con la BD `aeris_test` y el bucket `aeris-test`). `npm run test:stack:up` (lo hace el workflow). **Todo se ejecuta con `npm run test:stack:run -- <cmd>`** (o `git`, para el historial): en `testPR` no hay Docker ni shell directos.
 
 ## Comprobaciones generales
 
 ### PP-PLAT-G1 — Estructura de `specs/`
 
-- **Pasos**: `ls specs specs/plataforma specs/_template`
+- **Pasos**: `npm run test:stack:run -- ls specs specs/plataforma specs/_template`
 - **Resultado esperado**: existen `specs/README.md`, `specs/plataforma/{README,design,test-plan,stack,data-model,lines}.md` y `specs/_template/{README,design,test-plan}.md`.
 
 ## Casos
@@ -119,7 +119,7 @@ Ejecutar desde la raíz del repositorio, en la rama de la PR. Para PP-PLAT-11..1
 - **Pasos**:
   1. `npm run test:stack:run -- npm ls --all`
   2. `npm run test:stack:run -- npm run check:versions`
-  3. `grep -nE '"[^"]+": *"[\^~]' package.json apps/server/package.json apps/web/package.json packages/shared/package.json packages/db/package.json`
+  3. `npm run test:stack:run -- grep -nE '"[^"]+": *"[\^~]' package.json apps/server/package.json apps/web/package.json packages/shared/package.json packages/db/package.json`
   4. `npm run test:stack:run -- npx vitest run scripts/check-versions.test.ts`
 - **Nota de alcance**: `check:versions` exige una sola versión solo a `SINGLETONS` y a las dependencias directas, no a toda la dependencia transitiva.
 - **Resultado esperado**: (1) sale 0 sin `invalid` ni `UNMET`; (2) sale 0 e imprime `OK`; (3) no imprime nada; (4) sale 0 e incluye casos de `^`, de `zod` duplicado y uno correcto.
@@ -129,22 +129,21 @@ Ejecutar desde la raíz del repositorio, en la rama de la PR. Para PP-PLAT-11..1
 - **Cubre**: CA-PLAT-10
 - **Tipo**: automático
 - **Pasos**:
-  1. `grep -cE "^\| [^|]+\| [^|]+\| SP-01 \|" specs/plataforma/stack.md`
-  2. `grep -c "se anota en SP-04" specs/plataforma/stack.md`
-  3. `test -f scripts/spike/sp-01.sh && test -f scripts/spike/sp-02.sh && test -f scripts/spike/sp-03.sh && test -f scripts/spike/sp-04.sh && test -f scripts/spike/sp-05.sh && test -f scripts/spike/sp-06.sh && echo OK`
-- **Resultado esperado**: (1) `0`; (2) `0`; (3) `OK`.
+  1. `npm run test:stack:run -- grep -cE "^\| [^|]+\| [^|]+\| SP-01 \|" specs/plataforma/stack.md`
+  2. `npm run test:stack:run -- grep -c "se anota en SP-04" specs/plataforma/stack.md`
+  3. `npm run test:stack:run -- ls scripts/spike/sp-01.sh scripts/spike/sp-02.sh scripts/spike/sp-03.sh scripts/spike/sp-04.sh scripts/spike/sp-05.sh scripts/spike/sp-06.sh`
+  4. `npm run test:stack:run -- grep -cE "^\| R-SP-0[1-6] \| OK \|" specs/plataforma/stack.md`
+- **Resultado esperado**: (1) `0`; (2) `0`; (3) sale 0 y lista los seis; (4) `6`.
 
-### PP-PLAT-14 — Spike SP-01..06 y aislamiento de pruebas (CA-PLAT-10, #4)
+### PP-PLAT-14 — Spike ejecutable y aislamiento de pruebas (CA-PLAT-10, #4)
 
 - **Cubre**: CA-PLAT-10
 - **Tipo**: automático
 - **Pasos**:
-  1. `npm run test:stack:run -- bash scripts/spike/sp-01.sh`, y lo mismo con `sp-02.sh`, `sp-03.sh`, `sp-04.sh`, `sp-06.sh`
-  2. `npm run test:stack:run -- bash scripts/spike/sp-05.sh`
-  3. Crear un `docker` falso: `d=$(mktemp -d); printf '#!/bin/sh\ntouch %s/llamado\nexit 99\n' "$d" > "$d/docker"; chmod +x "$d/docker"` y ejecutar `PATH="$d:$PATH" DATABASE_URL=postgres://u:p@postgres:5432/aeris S3_BUCKET=aeris-test bash scripts/test-stack.sh up; echo "salida=$?"; test ! -e "$d/llamado" && echo SIN_DOCKER`
-  4. Lo mismo con `PATH="$d:$PATH" DATABASE_URL=postgres://u:p@postgres:5432/aeris_test S3_BUCKET=aeris bash scripts/test-stack.sh up; echo "salida=$?"; test ! -e "$d/llamado" && echo SIN_DOCKER` (reutiliza el mismo `$d`; borrar `llamado` antes si existe)
-  5. `env -u PROD_DB_PROBE_URL bash scripts/spike/sp-04.sh; echo "salida=$?"`
-- **Resultado esperado**: (1) cada uno sale 0; el de `sp-04.sh` imprime `permission denied` (psql con el rol de pruebas contra la BD de producción) y `AccessDenied` (bucket de producción con las claves de pruebas) y termina con `ISOLATION OK`; (2) sale 0 e imprime RSS de la app ≤ 150 MB (si no se puede medir en el runner, ⏭️ con el motivo); (3) y (4) imprimen el mensaje de guarda, `salida=1` y `SIN_DOCKER` (el `docker` falso, que saldría con 99, no se ha llamado); (5) imprime `salida` distinto de 0 con un mensaje que nombra `PROD_DB_PROBE_URL` (no se salta en silencio).
+  1. `npm run test:stack:run -- sh scripts/spike/sp-04.sh`
+  2. `npm run test:stack:run -- sh scripts/spike/sp-06.sh`
+  3. `npm run test:stack:run -- env -u PROD_DB_PROBE_URL sh scripts/spike/sp-04.sh`
+- **Resultado esperado**: (1) sale 0, imprime `permission denied`, `AccessDenied` e `ISOLATION OK`; (2) sale 0; (3) sale distinto de 0 y el mensaje nombra `PROD_DB_PROBE_URL`. SP-01..03 quedan cubiertos por PP-PLAT-12 y 15; SP-05 (usa `docker stats`) por la fila `R-SP-05` de PP-PLAT-13.
 
 ### PP-PLAT-15 — Lint, typecheck, tests y build (CA-PLAT-11, #4)
 
@@ -158,11 +157,11 @@ Ejecutar desde la raíz del repositorio, en la rama de la PR. Para PP-PLAT-11..1
 - **Cubre**: CA-PLAT-11 (sistema visual del esqueleto)
 - **Tipo**: automático
 - **Pasos**:
-  1. `grep -rnE '#[0-9a-fA-F]{6}\b' apps/web/src --include=*.css --include=*.ts --include=*.tsx | grep -v 'styles/tokens.css'`
-  2. `grep -cE -- '--color-(ink|nav|primary|accent|danger|surface|line|text|muted|success-soft)|--font-(serif|sans)' apps/web/src/styles/tokens.css`
-- **Resultado esperado**: (1) no imprime nada; (2) `12`.
+  1. `npm run test:stack:run -- grep -rnE "#[0-9a-fA-F]{6}" apps/web/src --include=*.css --include=*.ts --include=*.tsx --exclude=tokens.css`
+  2. `npm run test:stack:run -- grep -cE -- "--color-(ink|nav|primary|accent|danger|surface|line|text|muted|success-soft):|--font-(serif|sans):" apps/web/src/styles/tokens.css`
+- **Resultado esperado**: (1) no imprime nada (salida 1 de `grep`); (2) `12`.
 
-### PP-PLAT-17 — Arranque con `postgres` y `garage` de `gvinfra` (CA-PLAT-11, #4)
+### PP-PLAT-17 — Arranque con `shared-postgres` y `garage` de `gvinfra` (CA-PLAT-11, #4)
 
 - **Cubre**: CA-PLAT-11
 - **Tipo**: automático / curl
@@ -170,22 +169,51 @@ Ejecutar desde la raíz del repositorio, en la rama de la PR. Para PP-PLAT-11..1
   1. `npm run test:stack:run -- curl -fsS http://web:3000/api/health` (se ejecuta dentro de `tests`: `web` solo se resuelve en la red `gvinfra`)
   2. `npm run test:stack:run -- curl -fsSI http://web:3000/` y `npm run test:stack:run -- curl -fsS http://web:3000/`
   3. `npm run test:stack:run -- npx playwright test`
-  4. `docker compose -f docker-compose.test.yml config --services`
-  5. `docker compose -f docker-compose.yml config --services`
-  6. `grep -nE "^\s+(postgres|garage|minio):" docker-compose.yml docker-compose.test.yml`
-  7. `grep -n "external: true" docker-compose.yml docker-compose.test.yml`
-- **Resultado esperado**: (1) `{"status":"ok","db":"up","storage":"up"}`; (2) HTML con `AERIS` y la cabecera `X-Robots-Tag: noindex, nofollow` (comprobar con `curl -sI`); (3) sale 0 (smoke: `/` y `/api/health`); (4) `web`, `mailpit`, `tests`; (5) `app` (y `caddy` solo si se decidió) sin `postgres`, `garage` ni `minio`; (6) no imprime nada; (7) una línea por fichero (red `gvinfra`).
+  4. `npm run test:stack:run -- grep -nE "^  [a-z-]+:" docker-compose.test.yml docker-compose.yml`
+  5. `npm run test:stack:run -- grep -n "external: true" docker-compose.yml docker-compose.test.yml`
+- **Resultado esperado**: (1) `{"status":"ok","db":"up","storage":"up"}`; (2) HTML con `<title>AERIS</title>` y la cabecera `X-Robots-Tag: noindex, nofollow`; (3) sale 0 (smoke: `/` y `/api/health`); (4) en el de pruebas solo `web`, `mailpit`, `tests` y la red `gvinfra`; en el otro solo `app` (y `caddy` si se decidió) y `gvinfra`; en ninguno `postgres`, `garage` ni `minio`; (5) una línea por fichero.
 
 ### PP-PLAT-18 — Workflow de CI (CA-PLAT-11, #4)
 
 - **Cubre**: CA-PLAT-11
 - **Tipo**: automático (estático)
-- **Pasos**: `for s in "npm ci" "check:specs" "check:versions" "npm run lint" "npm run typecheck" "npm test" "test:integration" "npm run build" "test:stack:up" "test:stack:down" "ionos-l1-test"; do grep -q -- "$s" .github/workflows/ci.yml || echo FALTA "$s"; done` y `grep -E "uses:" .github/workflows/ci.yml | grep -vE "uses: [^@]+@(v[0-9]+\.[0-9]+\.[0-9]+|[0-9a-f]{40})( |$)"`
-- **Resultado esperado**: no imprime ninguna línea `FALTA`; la segunda orden no imprime nada (toda acción va fijada a `@vX.Y.Z` o SHA de 40 caracteres; `@v4`, `@main` y `@master` aparecerían). Que la CI esté en verde en la propia PR lo comprueba el arquitecto en la etapa `merge`.
+- **Pasos**:
+  1. `npm run test:stack:run -- sh -c 'for s in "npm ci" "check:specs" "check:versions" "npm run lint" "npm run typecheck" "npm test" "test:integration" "npm run build" "test:stack:up" "test:stack:down" "ionos-l1-test" "environment: ionosL1" "load-env.sh" "config -q"; do grep -q -- "$s" scripts/ci/ci.yml || echo FALTA "$s"; done'`
+  2. `npm run test:stack:run -- sh -c 'grep -E "uses:" scripts/ci/ci.yml | grep -vE "uses: [^@]+@(v[0-9]+\.[0-9]+\.[0-9]+|[0-9a-f]{40})( |$)"'`
+- **Resultado esperado**: (1) no imprime ninguna línea `FALTA`; (2) no imprime nada.
+
+### PP-PLAT-19 — `.env` del entorno de pruebas y guarda (CA-PLAT-12, #4)
+
+- **Cubre**: CA-PLAT-12
+- **Tipo**: automático
+- **Pasos**:
+  1. `npm run test:stack:run -- npx vitest run scripts/test-stack.test.ts`
+  2. `npm run test:stack:run -- grep -n "env_file" -A1 docker-compose.test.yml`
+  3. `npm run test:stack:run -- grep -rn "env\.test" docker-compose.test.yml scripts package.json`
+- **Resultado esperado**: (1) sale 0, sin omitidos, con los casos: sin `.env`, BD `aeris`, bucket `aeris`, variables de shell correctas con fichero incorrecto (todos salen 1 sin llamar a Docker) y `.env` válido; (2) `web` y `tests` usan `.env`; (3) no imprime nada.
+
+### PP-PLAT-20 — Plantillas y ningún `.env` real (CA-PLAT-13, #4)
+
+- **Cubre**: CA-PLAT-13
+- **Tipo**: automático
+- **Pasos**:
+  1. `npm run test:stack:run -- npx vitest run scripts/env-templates.test.ts`
+  2. `npm run test:stack:run -- sh -c 'ls -A | grep "^\.env"'`
+  3. `git log --oneline origin/main..HEAD -- .env`
+  4. `npm run test:stack:run -- grep -n "shared-postgres" .env.template`
+- **Resultado esperado**: (1) sale 0; (2) solo `.env.example` y `.env.template` (ningún `.env` en la imagen); (3) no imprime nada; (4) la línea `DATABASE_URL` apunta a `shared-postgres:5432/aeris_test`. Que las plantillas no lleven secretos reales: los valores sensibles son marcadores `<…>` (se revisa con `Read`).
+
+### PP-PLAT-21 — Fichero de despliegue (CA-PLAT-14, #4)
+
+- **Cubre**: CA-PLAT-14
+- **Tipo**: automático (estático)
+- **Pasos**: `npm run test:stack:run -- cat docker-compose.prod.yml`
+- **Resultado esperado**: el fichero existe, define solo el servicio `app` con `restart: unless-stopped`, sin `ports`, `postgres`, `garage` ni claves `name:`/`!reset`. La validación con `docker compose config` es manual (abajo).
 
 ## Comprobaciones manuales
 
-- Que la CI del PR (`ci.yml`) está en verde y el runner llega a `gvinfra`.
+- `docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q` sale 0 (lo ejecuta el programador y lo anota en la PR).
+- Copiar `scripts/ci/ci.yml` a `.github/workflows/ci.yml` y ver la CI en verde.
 - Revisión de contenido de `stack.md` por el arquitecto (elección de librerías).
 - Validación del RGPD (hipótesis de Q6) con el DPD del Servicio.
 
@@ -195,6 +223,7 @@ Ninguna.
 
 ## Historial de cambios
 
+- 2026-12-28 — Todos los casos de #4 se ejecutan con `test:stack:run`; `.env` en lugar de `.env.test`; PP-PLAT-19..21 (CA-PLAT-12..14) (#4)
 - 2026-12-26 — Revisión del arquitecto en #4: `docker` falso en PP-PLAT-14, `test:integration` en PP-PLAT-15, `curl` dentro de `tests` en PP-PLAT-17, patrón de acciones en PP-PLAT-18, alcance en PP-PLAT-12 (#4)
 - 2026-12-26 — PP-PLAT-11..18 para CA-PLAT-01, 02, 10 y 11 del esqueleto 0a-1 (#4)
 - 2026-12-25 — Creado (#2)
