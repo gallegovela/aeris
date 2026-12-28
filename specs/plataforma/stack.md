@@ -26,7 +26,7 @@ Alternativa descartada: Next.js + Prisma (propuesto en las skills genéricas). M
 | Hono + `@hono/node-server` | 4.x | `hono` 4.13.28, `@hono/node-server` 2.2.0 | API ligera | todos (API) |
 | `@hono/zod-openapi` | 1.x | 1.7.1 | Rutas tipadas + OpenAPI desde Zod | todos (API) |
 | Zod | 4.x | 4.6.7 | Validación compartida (versión única en workspaces) | todos |
-| PostgreSQL | 17 | versión instalada en el servidor (se anota en SP-04) | BD del servidor, red `gvinfra`, **no en el compose del repo** | todos |
+| PostgreSQL | 17 | 18.7 (instalada en `shared-postgres`; ver nota de SP-04) | BD del servidor, red `gvinfra`, **no en el compose del repo** | todos |
 | Garage (servidor S3) | la instalada en el servidor (se anota en SP-04) | no es dependencia npm | Almacén de ficheros, red `gvinfra`, **no en el compose del repo** | files |
 | `@aws-sdk/client-s3` | 3.x | 3.1197.0 | Cliente S3 hacia Garage (path-style, región fija) | files |
 | Drizzle ORM + drizzle-kit | 0.4x | `drizzle-orm` 0.45.4, `drizzle-kit` 0.31.11 | ORM tipado y migraciones SQL versionadas | `packages/db` |
@@ -75,7 +75,7 @@ Se ejecuta en el primer issue hijo de la línea Base (L0). Resultado: tabla «Ex
 | SP-05 | Consumo en reposo | `VmRSS` de `/proc/1/status` en el servicio `web` tras 60 s del arranque; `docker stats --no-stream shared-postgres` solo informativo | app ≤ 150 MB RSS. El consumo de PostgreSQL se anota y no se evalúa ni se cambia su configuración (instancia compartida) |
 | SP-06 | Sharp, tipo real, S3 y correo | Subir un PNG con EXIF y un fichero DICOM falso (`DICM` en offset 128); guardar, leer y borrar un objeto bajo `spike/` en el bucket del entorno (`S3_BUCKET`) de Garage (con el SDK; `FileStorage` es de `files`); enviar un correo a Mailpit | EXIF eliminado; DICOM rechazado; objeto recuperado idéntico; correo en `mailpit:8025` |
 
-Los scripts del spike viven en `scripts/spike/sp-0N.sh` (ver [`design.md`](design.md) §Esqueleto del monorepo). Al terminar, el desarrollador sustituye cada «SP-01» por la versión exacta y «se anota en SP-04» por la versión real de PostgreSQL y de Garage; si el spike obliga a cambiar una librería, se documenta aquí con alternativa y motivo.
+Los scripts del spike viven en `scripts/spike/sp-0N.sh` (ver [`design.md`](design.md) §Esqueleto del monorepo). Al terminar, el desarrollador rellena en la tabla las versiones exactas, incluidas las de PostgreSQL y Garage; si el spike obliga a cambiar una librería, se documenta aquí con alternativa y motivo.
 
 ## Resultado del spike
 
@@ -83,10 +83,15 @@ Los scripts del spike viven en `scripts/spike/sp-0N.sh` (ver [`design.md`](desig
 | --- | --- | --- |
 | R-SP-01 | OK | `npm ci` y `npm ls --all` salen 0 |
 | R-SP-02 | OK | `npm run typecheck` y `npm run build` salen 0 |
-| R-SP-03 | PENDIENTE | `unit`: 27/27. Integración y e2e sin ejecutar: faltan credenciales de pruebas |
-| R-SP-04 | PENDIENTE | Faltan credenciales de pruebas. `shared-postgres:5432` y `garage:3900` conectan desde `gvinfra` |
-| R-SP-05 | PENDIENTE | Se mide con la aplicación sana tras `test:stack:up` |
-| R-SP-06 | PENDIENTE | Faltan credenciales de pruebas |
+| R-SP-03 | OK | `unit` 22/22, integración 1/1 (sin omitidos) y e2e 1/1 |
+| R-SP-04 | PENDIENTE | `/api/health` ok. La sonda se detiene: `PROD_DB_PROBE_URL` no usa el mismo usuario que `DATABASE_URL`. Diagnóstico aparte con ese usuario contra la BD de producción: `ISOLATION OK` |
+| R-SP-05 | OK | App 89704 kB de `VmRSS` (máximo 153600 kB). PostgreSQL: no disponible |
+| R-SP-06 | OK | EXIF eliminado, DICOM rechazado, objeto idéntico y correo en Mailpit |
+
+Nota de SP-04:
+
+- **[PENDIENTE]** El servidor tiene PostgreSQL 18.7 y la línea prevista es la 17. La consulta de integración y `/api/health` funcionan con `pg` 8.23.1. Propuesta: aceptar la 18 como línea.
+- **[PENDIENTE]** La versión de Garage no se puede leer desde el repositorio (su API S3 no la publica); la tiene que dar el responsable.
 
 Notas de SP-01:
 
@@ -96,6 +101,7 @@ Notas de SP-01:
 
 ## Historial de cambios
 
+- 2026-12-28 — Resultados R-SP-03, 05 y 06 y versión de PostgreSQL (#4)
 - 2026-12-28 — SP-04 y SP-06 usan la BD y el bucket del `.env` del entorno (#4)
 - 2026-12-28 — Versiones exactas y resultado parcial del spike (#4)
 - 2026-12-28 — Revisión del arquitecto: SP-04 con `config --services`; SP-05 solo sobre la app (#4)
