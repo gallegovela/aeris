@@ -194,7 +194,7 @@ Ejecutar desde la raíz del repositorio, en la rama de la PR. `.env` copiado des
   4. `npm run test:stack:run -- grep -rnE "aeris[_-]test" scripts apps/server/src packages/db/src .env.template docker-compose.test.yml`
   5. `npm run test:stack:run -- grep -nE "APP_URL|SMTP_URL" docker-compose.test.yml`
   6. `npm run test:stack:run -- sh -c 'echo "$APP_URL $SMTP_URL"'`
-- **Resultado esperado**: (5) muestra `APP_URL: http://web:3000` y `SMTP_URL: smtp://mailpit:1025` fijadas en `web` y en `tests` (con anclas YAML, las definiciones y sus dos usos); (6) imprime `http://web:3000 smtp://mailpit:1025`, sea cual sea el valor del `.env`. (1) sale 0, sin omitidos, con los casos: sin `.env`; `DATABASE_URL` ausente o vacía; `S3_BUCKET` ausente o `""`; ambas solo en el shell (todos salen 1 sin llamar a Docker); y `.env` con nombres de BD y bucket arbitrarios, que llama a Docker; (2) `web` y `tests` usan `.env`; (3) y (4) no imprimen nada (salida 1 de `grep`).
+- **Resultado esperado**: (5) muestra dos veces (en `environment` de `web` y de `tests`, escritas en cada servicio) `APP_URL` con `http://web:3000` y `SMTP_URL` con `smtp://mailpit:1025`; (6) imprime `http://web:3000 smtp://mailpit:1025`, sea cual sea el valor del `.env`. (1) sale 0, sin omitidos, con los casos: sin `.env`; `DATABASE_URL` ausente o vacía; `S3_BUCKET` ausente o `""`; ambas solo en el shell (todos salen 1 sin llamar a Docker); y `.env` con nombres de BD y bucket arbitrarios, que llama a Docker; (2) `web` y `tests` usan `.env`; (3) y (4) no imprimen nada (salida 1 de `grep`).
 
 ### PP-PLAT-20 — Plantillas y ningún `.env` real (CA-PLAT-13, #4)
 
