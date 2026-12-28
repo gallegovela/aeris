@@ -6,6 +6,10 @@ services:
       context: .
       target: runtime
     env_file: .env
+    # Propias de este stack: prevalecen sobre el .env del entorno.
+    environment:
+      APP_URL: http://web:3000
+      SMTP_URL: smtp://mailpit:1025
     expose:
       - "3000"
     networks:
@@ -25,6 +29,9 @@ services:
       target: test
     command: sleep infinity
     env_file: .env
+    environment:
+      APP_URL: http://web:3000
+      SMTP_URL: smtp://mailpit:1025
     networks:
       - gvinfra
 

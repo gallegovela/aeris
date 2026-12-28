@@ -46,6 +46,21 @@ async function probeBucket(client: S3Client, bucket: string): Promise<void> {
   fail("Las claves de pruebas acceden al bucket de producción");
 }
 
+/** Usuario de la URL de una variable; el error la nombra sin imprimir su valor. */
+function username(name: string): string {
+  const url = required(name);
+  try {
+    return new URL(url).username;
+  } catch {
+    return fail(`${name} no es una URL válida`);
+  }
+}
+
+// La sonda debe probar la misma credencial que usan las pruebas.
+if (username("PROD_DB_PROBE_URL") !== username("DATABASE_URL")) {
+  fail("PROD_DB_PROBE_URL debe usar el mismo usuario que DATABASE_URL");
+}
+
 const databaseUrl = required("PROD_DB_PROBE_URL");
 const bucket = required("PROD_S3_BUCKET");
 const s3 = new S3Client({

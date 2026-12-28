@@ -27,9 +27,11 @@ describe("plantillas de .env", () => {
     expect([...testing.keys()]).toEqual(expect.arrayContaining([...production.keys()]));
   });
 
-  it("la plantilla de pruebas cumple la guarda de aislamiento", () => {
-    expect(testing.get("DATABASE_URL")).toMatch(/\/aeris_test$/);
-    expect(testing.get("S3_BUCKET")).toBe("aeris-test");
+  it("la plantilla de pruebas no fija la base de datos ni el bucket", () => {
+    expect(testing.get("DATABASE_URL")).toMatch(
+      /^postgres:\/\/<usuario>:<contraseña>@shared-postgres:5432\/<[^>]+>$/,
+    );
+    expect(testing.get("S3_BUCKET")).toMatch(/^<[^>]+>$/);
     expect(testing.has("PROD_DB_PROBE_URL")).toBe(true);
     expect(testing.has("PROD_S3_BUCKET")).toBe(true);
   });

@@ -51,7 +51,6 @@ async function images(): Promise<Buffer> {
 
 async function storage(content: Buffer): Promise<void> {
   const bucket = required("S3_BUCKET");
-  if (bucket !== "aeris-test") throw new Error("S3_BUCKET debe ser aeris-test");
   const s3 = new S3Client({
     endpoint: required("S3_ENDPOINT"),
     region: required("S3_REGION"),
@@ -99,7 +98,7 @@ try {
 } catch (error) {
   // Los mensajes de las librerías pueden incluir URLs: solo el nombre o el texto propio.
   const { name, message } = error as Error;
-  const own = name === "Error" && /^(Falta|S3_BUCKET|EXIF|PNG|DICOM|objeto|correo|el PNG)/.test(message);
+  const own = name === "Error" && /^(Falta|EXIF|PNG|DICOM|objeto|correo|el PNG)/.test(message);
   console.error(`SP-06 ha fallado: ${own ? message : name}`);
   process.exit(1);
 }

@@ -15,8 +15,8 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const SCRIPT = fileURLToPath(new URL("./test-stack.sh", import.meta.url));
-const DB = "DATABASE_URL=postgres://aeris_test:ficticia@shared-postgres:5432/aeris_test";
-const BUCKET = "S3_BUCKET=aeris-test";
+const DB = "DATABASE_URL=postgres://usuario:ficticia@shared-postgres:5432/base-del-entorno";
+const BUCKET = "S3_BUCKET=bucket-del-entorno";
 
 let root: string;
 let dockerLog: string;
@@ -60,39 +60,27 @@ describe("test-stack.sh up", () => {
     expectRejected(up(), "Falta .env (plantilla .env.template)");
   });
 
-  it("rechaza la base de datos aeris", () => {
-    const result = up(["DATABASE_URL=postgres://u:p@shared-postgres:5432/aeris", BUCKET]);
-
-    expectRejected(result, "DATABASE_URL debe apuntar a aeris_test");
+  it.each([
+    ["DATABASE_URL ausente", "DATABASE_URL", [BUCKET]],
+    ["DATABASE_URL vacía", "DATABASE_URL", ["DATABASE_URL=", BUCKET]],
+    ["S3_BUCKET ausente", "S3_BUCKET", [DB]],
+    ['S3_BUCKET=""', "S3_BUCKET", [DB, 'S3_BUCKET=""']],
+    ["la última definición vacía", "S3_BUCKET", [DB, BUCKET, "S3_BUCKET="]],
+  ])("falla con %s", (_case, key, envFile) => {
+    expectRejected(up(envFile), `Falta ${key} en .env`);
   });
 
-  it("rechaza el bucket aeris", () => {
-    expectRejected(up([DB, "S3_BUCKET=aeris"]), "S3_BUCKET debe ser aeris-test");
-  });
-
-  it("no se deja engañar por variables correctas en el shell", () => {
-    const result = up(["DATABASE_URL=postgres://u:p@shared-postgres:5432/aeris", BUCKET], {
-      DATABASE_URL: "postgres://aeris_test:p@shared-postgres:5432/aeris_test",
+  it("no cuenta las variables del shell", () => {
+    const result = up(["APP_URL=http://web:3000"], {
+      DATABASE_URL: "postgres://u:p@h:5432/base",
+      S3_BUCKET: "cubo",
     });
 
-    expectRejected(result, "DATABASE_URL debe apuntar a aeris_test");
+    expectRejected(result, "Falta DATABASE_URL en .env");
   });
 
-  it.each([
-    ["DATABASE_URL", "DATABASE_URL=postgres://u:p@h:5432/aeris"],
-    ["DATABASE_URL", "export DATABASE_URL=postgres://u:p@h:5432/aeris"],
-    ["DATABASE_URL", "  DATABASE_URL = postgres://u:p@h:5432/aeris"],
-    ["DATABASE_URL", "DATABASE_URL: postgres://u:p@h:5432/aeris"],
-    ["DATABASE_URL", "DATABASE_URL"],
-    ["S3_BUCKET", "S3_BUCKET=aeris"],
-    ["S3_BUCKET", "export S3_BUCKET=aeris"],
-    ["S3_BUCKET", "S3_BUCKET: aeris"],
-  ])("rechaza %s duplicada (%s)", (key, duplicate) => {
-    expectRejected(up([DB, BUCKET, duplicate]), `${key} está definida más de una vez`);
-  });
-
-  it("con un .env válido levanta el entorno", () => {
-    const result = up([`${DB}?sslmode=disable\r`, `S3_BUCKET="aeris-test"`]);
+  it("con cualquier base de datos y bucket del .env levanta el entorno", () => {
+    const result = up([`export ${DB}?sslmode=disable\r`, `  S3_BUCKET = "cubo-del-entorno"`]);
 
     expect(result.status).toBe(0);
     expect(readFileSync(dockerLog, "utf8")).toContain(

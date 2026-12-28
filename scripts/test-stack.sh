@@ -13,29 +13,22 @@ fail() {
   exit 1
 }
 
-# Valor de una clave tal y como está en .env (sin `source`): los contenedores
-# reciben el fichero, así que las variables del shell no cuentan.
+# Valor de la última definición de una clave en .env (sin `source`): los
+# contenedores reciben el fichero, así que las variables del shell no cuentan.
 env_value() {
-  key=$1
-  count=$(grep -cE "^[[:space:]]*(export[[:space:]]+)?${key}[[:space:]]*([=:]|\$)" .env || true)
-  [ "$count" -le 1 ] || fail "$key está definida más de una vez"
-  sed -nE "s/^[[:space:]]*(export[[:space:]]+)?${key}[[:space:]]*=(.*)\$/\\2/p" .env |
+  sed -nE "s/^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*=(.*)\$/\\2/p" .env |
+    tail -n 1 |
     tr -d '\r' |
     sed -E "s/^[[:space:]]+//; s/[[:space:]]+\$//; s/^[\"']//; s/[\"']\$//"
 }
 
-# Impide que las pruebas toquen datos que no sean los de pruebas.
+# Cada entorno usa la base de datos y el bucket de su .env: solo se exige que estén.
 guard() {
   [ -f .env ] || fail "Falta .env (plantilla .env.template)"
 
-  database_url=$(env_value DATABASE_URL)
-  bucket=$(env_value S3_BUCKET)
-
-  case "${database_url%%\?*}" in
-    *://*/aeris_test) ;;
-    *) fail "DATABASE_URL debe apuntar a aeris_test" ;;
-  esac
-  [ "$bucket" = "aeris-test" ] || fail "S3_BUCKET debe ser aeris-test"
+  for key in DATABASE_URL S3_BUCKET; do
+    [ -n "$(env_value "$key")" ] || fail "Falta $key en .env"
+  done
 }
 
 wait_for_health() {
