@@ -53,6 +53,7 @@ flowchart TD
 - Ninguna línea modifica `packages/shared` de otra: si necesita un tipo ajeno, lo importa; si falta, lo pide en el issue.
 - Pruebas globales de módulo (`module-test`) al cerrar cada línea.
 - **Condición antes de abrir líneas en paralelo**: 0a-2 aísla las ejecuciones simultáneas del stack de pruebas (alias `web` en `gvinfra`, y BD y bucket del entorno compartidos; ver [`design.md`](design.md) §Riesgo: ejecuciones simultáneas). 0a-2 aplica además las reglas de §Datos del entorno compartidos al seed y a los tests.
+- **Condiciones para 0a-2** ([`design.md`](design.md) §Condiciones para 0a-2): (1) decidir cómo aislar las migraciones de ramas sin fusionar, que se quedan en la BD del entorno aunque la PR se rechace (opción: un esquema por ejecución dentro de la BD configurada); (2) revisar, antes de abrir las líneas, los casos de prueba que suponen una BD vacía (p. ej. `seed-once` de `hospitals`).
 
 ## División de 0a (Q21, #4)
 
@@ -60,6 +61,7 @@ flowchart TD
 
 ## Historial de cambios
 
+- 2026-12-28 — Condiciones para 0a-2: migraciones sin fusionar y planes que suponen una BD vacía (#4)
 - 2026-12-28 — Sin nombres fijos de BD ni bucket: cada entorno usa los de su `.env` (#4)
 - 2026-12-28 — Aislar ejecuciones simultáneas es condición del paralelismo (#4)
 - 2026-12-26 — 0a dividido en 0a-1 y 0a-2 (#4)

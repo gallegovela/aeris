@@ -192,7 +192,9 @@ Ejecutar desde la raíz del repositorio, en la rama de la PR. `.env` copiado des
   2. `npm run test:stack:run -- grep -n "env_file" -A1 docker-compose.test.yml`
   3. `npm run test:stack:run -- grep -rn "env\.test" docker-compose.test.yml scripts package.json`
   4. `npm run test:stack:run -- grep -rnE "aeris[_-]test" scripts apps/server/src packages/db/src .env.template docker-compose.test.yml`
-- **Resultado esperado**: (1) sale 0, sin omitidos, con los casos: sin `.env`; `DATABASE_URL` ausente o vacía; `S3_BUCKET` ausente o `""`; ambas solo en el shell (todos salen 1 sin llamar a Docker); y `.env` con nombres de BD y bucket arbitrarios, que llama a Docker; (2) `web` y `tests` usan `.env`; (3) y (4) no imprimen nada (salida 1 de `grep`).
+  5. `npm run test:stack:run -- grep -nE "APP_URL|SMTP_URL" docker-compose.test.yml`
+  6. `npm run test:stack:run -- sh -c 'echo "$APP_URL $SMTP_URL"'`
+- **Resultado esperado**: (5) muestra `APP_URL: http://web:3000` y `SMTP_URL: smtp://mailpit:1025` fijadas en `web` y en `tests` (con anclas YAML, las definiciones y sus dos usos); (6) imprime `http://web:3000 smtp://mailpit:1025`, sea cual sea el valor del `.env`. (1) sale 0, sin omitidos, con los casos: sin `.env`; `DATABASE_URL` ausente o vacía; `S3_BUCKET` ausente o `""`; ambas solo en el shell (todos salen 1 sin llamar a Docker); y `.env` con nombres de BD y bucket arbitrarios, que llama a Docker; (2) `web` y `tests` usan `.env`; (3) y (4) no imprimen nada (salida 1 de `grep`).
 
 ### PP-PLAT-20 — Plantillas y ningún `.env` real (CA-PLAT-13, #4)
 
@@ -226,6 +228,7 @@ Ninguna.
 
 ## Historial de cambios
 
+- 2026-12-28 — Revisión del arquitecto: PP-PLAT-19 comprueba que `APP_URL` y `SMTP_URL` las fija el compose de pruebas (#4)
 - 2026-12-28 — BD y bucket del `.env` del entorno: PP-PLAT-14 (usuario de la sonda), 19 (sin guarda de nombres) y 20 (plantilla) (#4)
 - 2026-12-28 — Revisión del arquitecto: Playwright en la raíz (PP-PLAT-17), `playwright test` y `rm -f .env` (PP-PLAT-18), claves duplicadas (PP-PLAT-19), CI tras fusionar (#4)
 - 2026-12-28 — Todos los casos de #4 se ejecutan con `test:stack:run`; `.env` en lugar de `.env.test`; PP-PLAT-19..21 (CA-PLAT-12..14) (#4)

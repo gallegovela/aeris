@@ -120,6 +120,8 @@ Preguntas y casos: `*_version` inmutables; confirmaciones, intentos y decisiones
 
 El pipeline levanta el entorno con `npm run test:stack:up` (`docker-compose.test.yml`) y ejecuta comandos con `npm run test:stack:run -- <cmd>`. **Decisión del responsable**: PostgreSQL y Garage de pruebas están instalados en el sistema (red `gvinfra`) y **no van en el compose del repo**; el compose de pruebas solo define `web` (en `web:3000`), `mailpit` y `tests`, unidos a `gvinfra` (externa). Se retiran `postgres` y `minio` del compose de pruebas actual (que los traía). **Decisión del responsable (#4)**: cada entorno tiene su base de datos y su bucket, y desarrollo y pruebas usan **siempre los configurados en `.env`**, sin nombres fijos. Variables (en el `.env` de la raíz, §Configuración de entorno; nombres de host en `gvinfra`, nunca `localhost`): `DATABASE_URL=postgres://<usuario>:<contraseña>@shared-postgres:5432/<bd del entorno>`, `S3_ENDPOINT=http://garage:3900`, `S3_BUCKET=<bucket del entorno>`, `SMTP_URL=smtp://mailpit:1025`, `APP_URL=http://web:3000`.
 
+**`APP_URL` y `SMTP_URL` son propias del stack de pruebas** y no dependen del `.env`: `docker-compose.test.yml` las fija en el bloque `environment` de `web` y `tests` (`APP_URL: http://web:3000`, `SMTP_URL: smtp://mailpit:1025`), que prevalece sobre `env_file`. Así el e2e prueba la rama (y no una aplicación ya desplegada en la URL del `.env`) y ninguna prueba envía correo real. La BD y el bucket siguen saliendo del `.env`.
+
 El test de integración usa PostgreSQL real, migra con `drizzle-kit migrate` y carga el seed de prueba (`npm run db:seed`): hospital Valme con dos administradores ficticios (`admin1@valme.example`, `admin2@valme.example`), un tutor, residentes R1–R5 ficticios, módulo Urgencias básico con 12 preguntas y 2 casos; un **segundo hospital `prueba`** con un administrador ficticio; la cuenta de plataforma `plataforma@aeris.example` (rol `platform_admin`, **sin membresía**); y `multi@aeris.example`, residente en ambos hospitales (alias distintos).
 
 ### Datos del entorno compartidos entre desarrollo y pruebas (RF-PLAT-20, RNF-PLAT-05, #4)
@@ -131,6 +133,11 @@ La BD y el bucket configurados contienen datos de desarrollo que las pruebas no 
 - Cada test crea sus datos con identificadores únicos y borra solo lo que ha creado. Ningún test da por hecho que la BD o el bucket están vacíos ni cuenta filas globales.
 - `db:seed` (0a-2) es idempotente: ejecutarlo dos veces no duplica ni sobrescribe.
 - En 0a-1 solo escribe SP-06: un objeto bajo `spike/`, que borra al terminar, y un correo en Mailpit. `client.test.ts` hace `select 1` y `/api/health` solo lee.
+
+#### Condiciones para 0a-2 (no cambian el código de 0a-1)
+
+- **Migraciones sin fusionar**: una migración de una rama aplicada a la BD del entorno se queda aunque la PR cambie o se rechace, y puede romper las ramas siguientes. 0a-2 debe decidir cómo aislarlas antes de aplicar ninguna (una opción: un esquema por ejecución dentro de la BD configurada, que respeta la decisión del responsable).
+- **Planes que suponen una BD vacía**: por ejemplo, el caso `seed-once` de `hospitals` depende de que no existan roles de plataforma. 0a-2 debe revisar esos casos en los `test-plan.md` antes de abrir las líneas.
 
 ### Aislamiento de desarrollo y pruebas frente a producción (revisión #2, actualizado en #4)
 
@@ -279,7 +286,7 @@ export default defineConfig({
 });
 ```
 
-Dentro de `tests`, `APP_URL=http://web:3000` llega del `.env`. `e2e/smoke.spec.ts`: `page.goto("/")` y ve el texto «AERIS»; `request.get("/api/health")` devuelve 200 y `status: "ok"`. Solo URL relativas.
+Dentro de `tests`, `APP_URL=http://web:3000` la fija `docker-compose.test.yml` (`environment`), sea cual sea el valor del `.env`. `e2e/smoke.spec.ts`: `page.goto("/")` y ve el texto «AERIS»; `request.get("/api/health")` devuelve 200 y `status: "ok"`. Solo URL relativas.
 
 **Vitest no recoge los `*.spec.ts`**: su patrón por defecto los incluiría, así que `vitest.config.ts` fija `include` explícito. Proyecto `unit`: `include: ["{apps,packages,scripts}/**/*.test.ts"]`, con `exclude` de `**/node_modules/**`, `**/dist/**` y `packages/db/src/client.test.ts`. Proyecto `integration`: `include: ["packages/db/src/client.test.ts"]`.
 
@@ -297,16 +304,16 @@ Vitest con dos proyectos en la config raíz (patrones en §Playwright): `unit` (
 ### Compose
 
 - `docker-compose.yml`: `app` (build del `Dockerfile`, target `runtime`, `env_file: .env`, `networks: [gvinfra]`, `healthcheck` con `GET /api/health` usando `node -e` con `fetch`); `networks: { gvinfra: { external: true } }`. **Sin** `postgres`, `garage` ni `minio`. Caddy solo si Q-F lo requiere.
-- `docker-compose.prod.yml`: `services: { app: { restart: unless-stopped } }`, sin publicar puertos (el proxy accede por `gvinfra`). `deploy.yml` ejecuta `docker-compose -f docker-compose.yml -f docker-compose.prod.yml`; sin este fichero el despliegue falla al fusionar en `main`. No usar claves de compose que no admita `docker-compose` (`name:`, `!reset`).
-- `docker-compose.test.yml`: `web` (target `runtime`, puerto 3000 solo en la red, `env_file: .env`), `mailpit` (imagen oficial con versión exacta, 1025/8025) y `tests` (target `test`, `command: sleep infinity`, `env_file: .env`); los tres con `networks: [gvinfra]` (externa). **Sin** `postgres` ni `minio`.
+- `docker-compose.prod.yml`: `services: { app: { restart: unless-stopped } }`, sin publicar puertos (el proxy accede por `gvinfra`). `deploy.yml` ejecuta `docker compose` con `COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml`; sin este fichero el despliegue falla al fusionar en `main`. No usar `name:` ni `!reset` (el nombre del proyecto lo fija `deploy.yml`).
+- `docker-compose.test.yml`: `web` (target `runtime`, puerto 3000 solo en la red, `env_file: .env`), `mailpit` (imagen oficial con versión exacta, 1025/8025) y `tests` (target `test`, `command: sleep infinity`, `env_file: .env`); `web` y `tests` llevan además `environment: { APP_URL: "http://web:3000", SMTP_URL: "smtp://mailpit:1025" }`, que prevalece sobre `env_file`; los tres con `networks: [gvinfra]` (externa). **Sin** `postgres` ni `minio`.
 - `Dockerfile`, etapa `test`: parte de la etapa de build, con todo el árbol (incluidos `specs/`, `scripts/` y los compose), `curl` y `npx playwright install --with-deps chromium`. `.dockerignore` excluye `node_modules`, `.git`, `.env` y `.env.*` salvo las dos plantillas: **ningún `.env` real entra en una imagen**.
 - `scripts/test-stack.sh up`: (1) hace `cd` a la raíz (`dirname "$0"/..`); si falta `.env`, sale 1 con `Falta .env (plantilla .env.template)`; (2) **antes de llamar a Docker**, lee `DATABASE_URL` y `S3_BUCKET` **del fichero `.env`** (no usa `source`): de la **última** línea que casa con `^[[:space:]]*(export[[:space:]]+)?<CLAVE>[[:space:]]*=` toma el texto tras `=`, sin `\r`, espacios en los extremos ni comillas; si no hay línea o el valor queda vacío, sale 1 con `Falta <CLAVE> en .env`. **No comprueba el valor** (ni nombre de BD ni de bucket) **ni las claves duplicadas** (la guarda de nombres desaparece en #4). Las variables del shell no cuentan: los contenedores reciben las del fichero (`env_file`); (3) `docker compose -f docker-compose.test.yml up -d --build`; (4) espera hasta 60 s a que `docker compose -f docker-compose.test.yml exec -T tests curl -fsS http://web:3000/api/health` devuelva `"status":"ok"`; si no, sale 1 con los logs de `web`. El nombre `web` solo se resuelve dentro de la red `gvinfra`, así que **todo `curl` a `http://web:3000` se ejecuta dentro de `tests`**, nunca desde el host (también en PP-PLAT-17).
 - **Pipeline** (fuera de `specs/` y de la PR del desarrollador; lo aplica el responsable): tres prompts de `issue-pipeline.yml` mencionan `postgres` y `minio`: `develop` (≈ líneas 607-612), `testPR` (≈ 821-823) y `module-test` (≈ 1323). Texto correcto: los servicios del compose de pruebas son `web`, `mailpit` y `tests`; `shared-postgres` y `garage` viven en `gvinfra`, fuera del compose.
 
 ### Requisitos previos del responsable
 
-1. Un `.env` en el `SOURCE_APP_PATH` de `ionosL1` y de `ionosS1`, según `.env.template`, con la BD y el bucket de ese entorno (nunca los de producción). `DATABASE_URL` empieza por un único `postgres://`.
-2. Esa BD, su usuario, el bucket y sus claves existen.
+1. Un `.env` en el `SOURCE_APP_PATH` de `ionosL1` y de `ionosS1`, según `.env.template`, con la BD y el bucket de ese entorno (nunca los de producción). `DATABASE_URL` empieza por un único `postgres://`. Los dos `.env` incluyen también `PROD_DB_PROBE_URL` y `PROD_S3_BUCKET`.
+2. Esa BD, su usuario, el bucket y sus claves existen. El usuario de BD de desarrollo y pruebas **no puede ser el rol de la aplicación en producción** (si hoy `DATABASE_URL` usa ese rol, hay que crear otro usuario o CA-PLAT-10 no se cumple). La BD de desarrollo solo contiene datos ficticios, nunca una copia de producción.
 3. BD y bucket de producción creados (pueden estar vacíos).
 4. PostgreSQL concede `CONNECT` a `PUBLIC` por defecto: ejecutar `REVOKE CONNECT ON DATABASE <producción> FROM PUBLIC;` y `GRANT CONNECT ON DATABASE <producción> TO <rol de la aplicación>;` (y a los roles que lo necesiten, nunca al usuario de desarrollo o pruebas). Sin esto la sonda de aislamiento falla.
 5. Docker, compose, red `gvinfra`, `shared-postgres` y `garage` en `ionos-l1-claude`, `ionos-l1-test` e `ionos-s1-test`.
@@ -405,12 +412,13 @@ Abiertas, con propuesta por defecto: Q-A versiones exactas sin acceso al registr
 | CA-PLAT-02 (0a-1) | `scripts/check-versions.test.ts`, `npm ls --all`, `npm run check:versions` (PP-PLAT-12) | Vitest + script |
 | CA-PLAT-10 | `scripts/spike/sp-01..06.sh` y `grep` sobre `stack.md` (PP-PLAT-13, PP-PLAT-14) | Script |
 | CA-PLAT-11 | `ci.yml`, `test:stack`, `e2e/smoke.spec.ts` (PP-PLAT-15..18) | Script + Playwright |
-| CA-PLAT-12 | `scripts/test-stack.test.ts` (PP-PLAT-19): copia el script a un directorio temporal con un `docker` falso en el `PATH`; sin `.env`, `DATABASE_URL` o `S3_BUCKET` ausentes o vacías (aunque estén en el shell) → sale 1 sin llamar a Docker; `.env` con cualquier nombre de BD y bucket → llama a Docker | Vitest `unit` |
+| CA-PLAT-12 | `scripts/test-stack.test.ts` (PP-PLAT-19): copia el script a un directorio temporal con un `docker` falso en el `PATH`; sin `.env`, `DATABASE_URL` o `S3_BUCKET` ausentes o vacías (aunque estén en el shell) → sale 1 sin llamar a Docker; `.env` con cualquier nombre de BD y bucket → llama a Docker. PP-PLAT-19 comprueba además que `APP_URL` y `SMTP_URL` las fija el compose de pruebas | Vitest `unit` + script |
 | CA-PLAT-13 | `scripts/env-templates.test.ts` (PP-PLAT-20) | Vitest `unit` |
 | CA-PLAT-14 | paso `config -q` de CI y revisión estática (PP-PLAT-21) | Script |
 
 ## Historial de cambios
 
+- 2026-12-28 — Revisión del arquitecto: `APP_URL` y `SMTP_URL` fijadas en el compose de pruebas, `docker compose` en el despliegue, condiciones para 0a-2 y requisitos previos completados (#4)
 - 2026-12-28 — Decisión del responsable: BD y bucket del `.env` de cada entorno; desaparece la guarda de nombres; reglas para datos compartidos; la sonda exige el mismo usuario; producción en el environment `prod` (#4)
 - 2026-12-28 — Revisión del arquitecto: Playwright en la raíz, SP-05 solo sobre la app, guarda con claves duplicadas, requisitos previos, riesgo de ejecuciones simultáneas, activación de la CI (#4)
 - 2026-12-28 — Nuevo diseño de entorno: `.env` copiado desde `SOURCE_APP_PATH`, `.env.template` y `.env.example`, `shared-postgres`, `docker-compose.prod.yml`, CI entregado en `scripts/ci/`, sonda de aislamiento en Node, versiones de las acciones (#4)

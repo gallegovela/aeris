@@ -53,7 +53,7 @@ Definir el diseño técnico global de AERIS (21 módulos, multi-hospital) antes 
 - RF-PLAT-13 — Design tokens (colores y tipografías de `requisites.md` §1.5) definidos en un único fichero, `apps/web/src/styles/tokens.css`; ningún componente usa colores literales.
 - RF-PLAT-14 — Scripts de verificación `scripts/check-specs.ts` y `scripts/check-versions.ts` (`npm run check:specs`, `npm run check:versions`).
 - RF-PLAT-15 — CI en GitHub Actions: lint, typecheck, tests, build y `test:stack` en cada PR.
-- RF-PLAT-16 — `GET /api/health` y entorno `test:stack` (`web`, `mailpit`, `tests`) unido a `gvinfra`, sin `postgres` ni `garage` en el compose del repo.
+- RF-PLAT-16 — `GET /api/health` y entorno `test:stack` (`web`, `mailpit`, `tests`) unido a `gvinfra`, sin `postgres` ni `garage` en el compose del repo. El compose de pruebas fija `APP_URL` y `SMTP_URL` para que las pruebas se hagan contra la rama y no salga correo real (#4).
 - RF-PLAT-17 — Spike SP-01..06 reproducible con scripts en `scripts/spike/`, con la columna «Exacta» de [`stack.md`](stack.md) rellena al terminar.
 
 - RF-PLAT-18 — Configuración por un único `.env` no versionado: el pipeline lo copia desde `SOURCE_APP_PATH` de cada environment; plantillas versionadas `.env.template` (desarrollo y pruebas) y `.env.example` (producción). PostgreSQL es `shared-postgres` (#4).
@@ -90,6 +90,7 @@ Q9–Q17 **ya no son pendientes** (decididas). Quedan, con propuesta por defecto
 
 ## Historial de cambios
 
+- 2026-12-28 — RF-PLAT-16: `APP_URL` y `SMTP_URL` fijas en el stack de pruebas (#4)
 - 2026-12-28 — Desarrollo y pruebas usan la BD y el bucket del `.env` de cada entorno: RF-PLAT-20, RNF-PLAT-05; cambian CA-PLAT-10, 12 y 13 (#4)
 - 2026-12-28 — RNF-PLAT-01 limita solo la app; CA-PLAT-12 cubre claves duplicadas (#4)
 - 2026-12-28 — RF-PLAT-18/19 y CA-PLAT-12..14: `.env` desde `SOURCE_APP_PATH`, plantillas, `shared-postgres` y despliegue (#4)
