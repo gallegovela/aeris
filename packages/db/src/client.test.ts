@@ -1,15 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { createPool } from "./client.js";
 
-// Cubre: CA-PLAT-11 y CA-PLAT-15. Solo se ejecuta dentro del contenedor `tests`; sin
-// DATABASE_URL falla a propósito, nunca se omite.
+// Cubre: CA-PLAT-11, CA-PLAT-15 y CA-PLAT-22. Solo se ejecuta dentro del contenedor
+// `tests`; sin DATABASE_URL falla a propósito, nunca se omite.
 describe("createPool", () => {
-  it("hace una consulta real a PostgreSQL", async () => {
+  it("hace una consulta real a PostgreSQL en el esquema de la ejecución", async () => {
     expect(process.env.DATABASE_URL).toBeDefined();
-    const pool = createPool(process.env.DATABASE_URL ?? "");
+    const schema = process.env.DB_SCHEMA ?? "public";
+    const pool = createPool(process.env.DATABASE_URL ?? "", schema);
     try {
-      const result = await pool.query<{ ok: number }>("select 1 as ok");
-      expect(result.rows[0]?.ok).toBe(1);
+      const result = await pool.query<{ ok: number; path: string }>(
+        "select 1 as ok, current_setting('search_path') as path",
+      );
+      expect(result.rows[0]).toEqual({ ok: 1, path: schema });
     } finally {
       await pool.end();
     }
