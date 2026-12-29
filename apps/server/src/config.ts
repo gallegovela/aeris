@@ -1,0 +1,55 @@
+import { z } from "zod";
+
+export interface Config {
+  databaseUrl: string;
+  s3Endpoint: string;
+  s3Region: string;
+  s3Bucket: string;
+  s3AccessKeyId: string;
+  s3SecretAccessKey: string;
+  appUrl: string;
+  port: number;
+}
+
+const required = z.string().min(1);
+
+const envSchema = z.object({
+  DATABASE_URL: required,
+  S3_ENDPOINT: required,
+  S3_REGION: required,
+  S3_BUCKET: required,
+  S3_ACCESS_KEY_ID: required,
+  S3_SECRET_ACCESS_KEY: required,
+  APP_URL: z.string().default("http://localhost:3000"),
+  PORT: z.coerce.number().int().positive().default(3000),
+});
+
+/** Claves sin valor por defecto: deben estar en las dos plantillas de `.env`. */
+export const REQUIRED_ENV_KEYS = [
+  "DATABASE_URL",
+  "S3_ENDPOINT",
+  "S3_REGION",
+  "S3_BUCKET",
+  "S3_ACCESS_KEY_ID",
+  "S3_SECRET_ACCESS_KEY",
+] as const;
+
+export function loadConfig(env: NodeJS.ProcessEnv): Config {
+  const parsed = envSchema.safeParse(env);
+  if (!parsed.success) {
+    // Solo nombres de variables: los valores pueden ser secretos.
+    const keys = parsed.error.issues.map((issue) => issue.path.join("."));
+    throw new Error(`Configuración no válida: ${keys.join(", ")}`);
+  }
+  const data = parsed.data;
+  return {
+    databaseUrl: data.DATABASE_URL,
+    s3Endpoint: data.S3_ENDPOINT,
+    s3Region: data.S3_REGION,
+    s3Bucket: data.S3_BUCKET,
+    s3AccessKeyId: data.S3_ACCESS_KEY_ID,
+    s3SecretAccessKey: data.S3_SECRET_ACCESS_KEY,
+    appUrl: data.APP_URL,
+    port: data.PORT,
+  };
+}

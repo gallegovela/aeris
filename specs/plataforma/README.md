@@ -31,6 +31,8 @@ Definir el diseño técnico global de AERIS (21 módulos, multi-hospital) antes 
 | 2026-12 | Q17: el administrador corrige curso, fecha y rol de su hospital (no roles de plataforma); un logro devuelto se corrige y reenvía | M14, M17 | Responsable (#1) |
 | 2026-12-26 | Ficheros en Garage (S3); PostgreSQL y Garage instalados en el servidor, **fuera del docker-compose del repo**, en la red Docker externa `gvinfra`, a la que se unen los contenedores del repo (también en pruebas) | M21, PLAT | Responsable (#2) |
 | 2026-12-26 | Primera cuenta de plataforma por variable de un solo uso en `db:seed`; nota de simulacro congelada con las versiones usadas; el analista propone la redacción de `CLAUDE.md` | M20, M08 | Responsable (#2) |
+| 2026-12-28 | Cada entorno tiene su base de datos y su bucket: desarrollo y pruebas usan siempre los configurados en `.env`, sin nombres fijos | PLAT, M21 | Responsable (#4) |
+| 2026-12-29 | La base de datos es PostgreSQL 18 (la del servidor, 18.7), no la 17; Garage 2.5.0 | PLAT, M21 | Responsable (#4) |
 
 ## Requisitos funcionales
 
@@ -46,20 +48,45 @@ Definir el diseño técnico global de AERIS (21 módulos, multi-hospital) antes 
 - RF-PLAT-10 — [`lines.md`](lines.md).
 - RF-PLAT-11 — [`design.md`](design.md) §Propuesta para `CLAUDE.md`.
 
+### Esqueleto 0a-1 (issue #4)
+
+- RF-PLAT-12 — Esqueleto del monorepo (`apps/server`, `apps/web`, `packages/shared`, `packages/db`) que compila, pasa lint, typecheck y tests; detalle en [`design.md`](design.md) §Esqueleto del monorepo (0a-1).
+- RF-PLAT-13 — Design tokens (colores y tipografías de `requisites.md` §1.5) definidos en un único fichero, `apps/web/src/styles/tokens.css`; ningún componente usa colores literales.
+- RF-PLAT-14 — Scripts de verificación `scripts/check-specs.ts` y `scripts/check-versions.ts` (`npm run check:specs`, `npm run check:versions`).
+- RF-PLAT-15 — CI en GitHub Actions: lint, typecheck, tests, build y `test:stack` en cada PR.
+- RF-PLAT-16 — `GET /api/health` y entorno `test:stack` (`web`, `mailpit`, `tests`) unido a `gvinfra`, sin `postgres` ni `garage` en el compose del repo. El compose de pruebas fija `APP_URL` y `SMTP_URL` para que las pruebas se hagan contra la rama y no salga correo real (#4).
+- RF-PLAT-17 — Spike SP-01..06 reproducible con scripts en `scripts/spike/`, con la columna «Exacta» de [`stack.md`](stack.md) rellena al terminar.
+
+- RF-PLAT-18 — Configuración por un único `.env` no versionado: el pipeline lo copia desde `SOURCE_APP_PATH` de cada environment; plantillas versionadas `.env.template` (desarrollo y pruebas) y `.env.example` (producción). PostgreSQL es `shared-postgres` (#4).
+- RF-PLAT-19 — La rama principal se puede desplegar con `deploy.yml`: existe `docker-compose.prod.yml` (#4).
+- RF-PLAT-20 — Desarrollo y pruebas usan **siempre** la base de datos (`DATABASE_URL`) y el bucket (`S3_BUCKET`) configurados en el `.env` del entorno; ningún script, test ni plantilla exige un nombre concreto (#4).
+- RF-PLAT-21 — PostgreSQL **18** como versión mayor en todos los entornos (probada la 18.7); no se exige la versión menor. [`stack.md`](stack.md) anota las versiones probadas de PostgreSQL y de Garage (2.5.0) (#4).
+- RF-PLAT-22 — Las copias y restauraciones usan `pg_dump` y `pg_restore` de la versión 18 o superior (#4).
+
 ## Requisitos no funcionales
 
-- RNF-PLAT-01 — Un único proceso de aplicación (API + SPA estática) más PostgreSQL y Garage del servidor; consumo en reposo objetivo ≤ 300 MB entre app y PostgreSQL sin carga (se mide en SP-05).
+- RNF-PLAT-01 — Un único proceso de aplicación (API + SPA estática) más PostgreSQL y Garage del servidor; consumo en reposo de la app ≤ 150 MB RSS sin carga (se mide en SP-05); el de PostgreSQL, instancia compartida, solo se anota como dato informativo.
 - RNF-PLAT-04 — PostgreSQL y Garage no forman parte del `docker-compose` del repo; se alcanzan por la red externa `gvinfra`, a la que se unen los contenedores del repo (producción y pruebas).
+- RNF-PLAT-05 — Las pruebas comparten la base de datos y el bucket del entorno: no borran ni vacían datos que no hayan creado ellas (#4).
 - RNF-PLAT-02 — Un único lockfile (`package-lock.json`) y versiones exactas (sin `^` ni `~`).
 - RNF-PLAT-03 — Contratos de API generados desde esquemas Zod compartidos (`packages/shared`).
 
 ## Criterios de aceptación
 
 - CA-PLAT-01..09 — los del issue #2 (ver tabla de cobertura en [`test-plan.md`](test-plan.md)). CA-PLAT-09: ninguna operación (suspender, cambiar rol, baja) deja un hospital sin administrador.
+- CA-PLAT-01 (0a-1, #4) — Dado el repositorio, cuando se ejecuta `scripts/check-specs.ts`, entonces cada carpeta del índice tiene sus tres ficheros.
+- CA-PLAT-02 (0a-1, #4) — Dado el esqueleto, cuando se ejecutan `npm ls --all` y `npm run check:versions`, entonces no hay `^` ni `~` y hay una sola versión por librería.
+- CA-PLAT-10 (nuevo, #4) — Dado el spike, cuando termina, entonces `grep -cE "^\| [^|]+\| [^|]+\| SP-01 \|" specs/plataforma/stack.md` y `grep -c "se anota en SP-04" specs/plataforma/stack.md` devuelven `0`, y las credenciales del `.env` de desarrollo y pruebas no acceden a la BD ni al bucket de producción.
+- CA-PLAT-11 (nuevo, #4) — Dado el commit, cuando corre la CI, entonces lint, typecheck, tests y build pasan, y `test:stack` arranca el servidor y la web contra `shared-postgres` y `garage` de `gvinfra`. El workflow se entrega en `scripts/ci/ci.yml` y el responsable lo activa.
+- CA-PLAT-12 (#4) — Dado el `.env` de la raíz, cuando se ejecuta `test:stack:up`, entonces los contenedores usan la base de datos y el bucket configurados en ese fichero, sea cual sea su nombre; y si el fichero falta o no da valor a `DATABASE_URL` o a `S3_BUCKET`, falla antes de llamar a Docker.
+- CA-PLAT-13 (#4) — Dado el repositorio, cuando se revisan las plantillas, entonces `.env.template` y `.env.example` contienen todas las claves que exige la aplicación, sin secretos reales ni nombres fijos de base de datos o bucket, y ningún `.env` real se versiona ni entra en una imagen.
+- CA-PLAT-14 (#4) — Dado `main`, cuando `deploy.yml` combina `docker-compose.yml` y `docker-compose.prod.yml`, entonces la configuración es válida.
+- CA-PLAT-15 (#4) — Dado el `.env` del entorno, cuando las pruebas de integración consultan la versión del servidor, entonces la versión mayor es 18; y [`stack.md`](stack.md) anota 18.7 y Garage 2.5.0, sin referencias a PostgreSQL 17 como motor en las specs de plataforma.
+- CA-PLAT-16 (#4) — Dado el diseño de copias, cuando se revisa o ejecuta, entonces exige `pg_dump` y `pg_restore` 18 o superior; con una versión anterior la copia falla. La ejecución se comprueba con PP-PLAT-07 en 0a-2.
 
 ## [PENDIENTE]
 
-Q9–Q17 **ya no son pendientes** (decididas). Quedan, con propuesta por defecto, Q-A, Q-C, Q-E (nombres de host en `gvinfra`), Q-F y Q-G de [`design.md`](design.md) §Preguntas abiertas, y la validación de plazos RGPD con el DPD.
+Q9–Q17 **ya no son pendientes** (decididas). Quedan, con propuesta por defecto, Q-A, Q-C, Q-F y Q-G de [`design.md`](design.md) §Preguntas abiertas, y la validación de plazos RGPD con el DPD.
 
 ## Estado de criterios
 
@@ -68,6 +95,13 @@ Q9–Q17 **ya no son pendientes** (decididas). Quedan, con propuesta por defecto
 
 ## Historial de cambios
 
+- 2026-12-29 — PostgreSQL 18 y Garage 2.5.0: RF-PLAT-21/22 y CA-PLAT-15/16 (#4)
+- 2026-12-28 — RF-PLAT-16: `APP_URL` y `SMTP_URL` fijas en el stack de pruebas (#4)
+- 2026-12-28 — Desarrollo y pruebas usan la BD y el bucket del `.env` de cada entorno: RF-PLAT-20, RNF-PLAT-05; cambian CA-PLAT-10, 12 y 13 (#4)
+- 2026-12-28 — RNF-PLAT-01 limita solo la app; CA-PLAT-12 cubre claves duplicadas (#4)
+- 2026-12-28 — RF-PLAT-18/19 y CA-PLAT-12..14: `.env` desde `SOURCE_APP_PATH`, plantillas, `shared-postgres` y despliegue (#4)
+
+- 2026-12-26 — RF-PLAT-12..17 y CA-PLAT-10/11 del esqueleto 0a-1; el esquema de BD, la migración y el seed pasan a 0a-2 (Q21) (#4)
 - 2026-12-26 — Q9–Q17, Garage, `gvinfra` y CA-PLAT-09 (#2)
 - 2026-12-25 — Aplicada la revisión del arquitecto (#2)
 

@@ -1,0 +1,11 @@
+node_modules/
+dist/
+*.tsbuildinfo
+playwright-report/
+test-results/
+
+# Ningún .env real en git; solo las dos plantillas.
+.env
+.env.*
+!.env.template
+!.env.example

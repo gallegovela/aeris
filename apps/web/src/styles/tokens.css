@@ -1,0 +1,15 @@
+/* Único sitio con colores y tipografías (RF-PLAT-13). */
+@theme {
+  --color-ink: #122f45;
+  --color-nav: #112f45;
+  --color-primary: #086f69;
+  --color-accent: #ab813b;
+  --color-danger: #a03e35;
+  --color-surface: #f6f8f9;
+  --color-line: #dce3e6;
+  --color-text: #344b5d;
+  --color-muted: #607384;
+  --color-success-soft: #eaf4f1;
+  --font-serif: "Lora Variable", serif;
+  --font-sans: "Inter Variable", sans-serif;
+}

@@ -1,0 +1,44 @@
+# Workflow de CI. Cópialo a .github/workflows/ci.yml en `main`.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ionos-l1-test
+    environment: ionosL1
+    env:
+      COMPOSE_PROJECT_NAME: aeris-ci-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v6.0.0
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Load .env
+        env:
+          SOURCE_APP_PATH: ${{ vars.SOURCE_APP_PATH }}
+        run: sh .github/scripts/load-env.sh "$RUNNER_TEMP/env-error.md"
+      - run: docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q
+      - run: npm ci
+      - run: npm run check:specs
+      - run: npm run check:versions
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run test:stack:up
+      - run: npm run test:stack:run -- npm run test:integration
+      - run: npm run test:stack:run -- npx playwright test
+      - name: Stop the test stack
+        if: always()
+        run: npm run test:stack:down
+      - name: Remove .env
+        if: always()
+        run: rm -f .env

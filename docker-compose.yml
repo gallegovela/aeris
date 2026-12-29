@@ -1,0 +1,22 @@
+# PostgreSQL y Garage son servicios del servidor, en la red externa `gvinfra`.
+services:
+  app:
+    build:
+      context: .
+      target: runtime
+    env_file: .env
+    networks:
+      - gvinfra
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+networks:
+  gvinfra:
+    external: true
