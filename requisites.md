@@ -396,4 +396,5 @@ Servicio de almacenamiento privado.
 
 | Fecha | Decisión | Afecta a | Decidido por |
 |-------|----------|----------|--------------|
+| 2026-12-29 | Al solicitar el perfil, el residente indica su **curso actual** y la fecha de incorporación es opcional. `membership.course` guarda el curso equivalente en la fecha de incorporación; si la fecha implica más aniversarios que los posibles para ese curso, se rechaza. | M02 (`specs/auth`, RF-AUT-13) | Arquitecto (#11) |
 | 2026-12-29 | El proxy inverso de producción es el nginx instalado en el host. La app publica su puerto solo en `127.0.0.1`; el número se configura con `HOST_PORT` (3000 por defecto). | Despliegue (Q-F de `specs/plataforma/design.md`) | Responsable del proyecto |

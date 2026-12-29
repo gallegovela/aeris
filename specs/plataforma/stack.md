@@ -31,7 +31,7 @@ Alternativa descartada: Next.js + Prisma (propuesto en las skills genéricas). M
 | `@aws-sdk/client-s3` | 3.x | 3.1197.0 | Cliente S3 hacia Garage (path-style, región fija) | files |
 | Drizzle ORM + drizzle-kit | 0.4x | `drizzle-orm` 0.45.4, `drizzle-kit` 0.31.11 | ORM tipado y migraciones SQL versionadas | `packages/db` |
 | `pg` (node-postgres) | 8.x | 8.23.1 | Driver | `packages/db` |
-| Nodemailer | 7.x | 7.0.13 | SMTP (Mailpit en pruebas) | auth, notificaciones futuras |
+| Nodemailer | 10.x (incluye sus tipos) | 10.1.4 | SMTP (Mailpit en pruebas) | auth, notificaciones futuras |
 | `sharp` | 0.34.x | 0.34.5 | Redimensionar, quitar metadatos, detectar formato real | files |
 | `file-type` | 21.x | 21.3.4 | Tipo real por firma (rechazar DICOM) | files |
 | `csv-parse` / `csv-stringify` | 6.x | 6.2.1 / 6.9.0 | Importar/exportar CSV UTF-8 | question-bank |
@@ -97,7 +97,8 @@ Notas de SP-01:
 
 - `@hookform/resolvers` queda en 5.2.2: desde versiones posteriores de la línea 5.x declara `ajv@^8` como dependencia opcional y `npm ls --all` marca `invalid` el `ajv` 6 de ESLint.
 - `@vitejs/plugin-react` 5.x: la 6.x exige Vite 8. `vite` se declara también en la raíz para que Vitest no instale Vite 8.
-- **[PENDIENTE]** `npm audit` avisa en `nodemailer` 7.x, `sharp` 0.34.x y `csv-parse` 6.x (y en `esbuild`, transitiva de `drizzle-kit`). Las correcciones publicadas salen de las líneas previstas (`nodemailer` 11, `sharp` 0.35, `csv-parse` 7). Propuesta: subir de línea antes de usarlas (`auth`, `files`, `question-bank`); en 0a-1 ninguna interviene en la aplicación.
+- **[PENDIENTE]** `npm audit` avisa en `sharp` 0.34.x y `csv-parse` 6.x (y en `esbuild`, transitiva de `drizzle-kit`). Las correcciones publicadas salen de las líneas previstas (`sharp` 0.35, `csv-parse` 7). Propuesta: subir de línea antes de usarlas (`files`, `question-bank`).
+- `nodemailer` subió a 10.1.4 en `auth` (#11): es la primera versión sin avisos de `npm audit`.
 
 ## Historial de cambios
 
