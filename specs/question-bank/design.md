@@ -16,7 +16,10 @@ export const QuestionInput = z.object({
   sourceUrl: z.string().url().startsWith("https://").optional(),
   imageFileId: z.string().uuid().nullable().optional(),
   imageUrl: z.string().url().startsWith("https://").nullable().optional(),
-}).refine(unique options).refine(correct índice < options.length);
+}).refine(unique options).refine(correct índice < options.length)
+  .refine(q => !(q.imageFileId && q.imageUrl),   // imagen subida O enlace, nunca ambas (CHECK en question_version)
+    { message: "elige una imagen subida o un enlace, no ambos", path: ["imageUrl"] });
+// Incumplirlo es `InvalidQuestion` (422) en POST y PUT; no debe llegar a la BD (23514 → 500).
 export type QuestionRow = { id; position:number; topic; stem; version:number; hasImage:boolean };
 export type CsvReport = { imported:number; duplicates:{row:number; stem:string}[]; errors:{row:number; message:string}[] };
 ```
@@ -71,4 +74,5 @@ Reordenación manual de preguntas.
 
 ## Historial de cambios
 
+- 2026-12-29 — `QuestionInput` rechaza `imageFileId` e `imageUrl` a la vez (422) (#6)
 - 2026-12-25 — Creado (#2)

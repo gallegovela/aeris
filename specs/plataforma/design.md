@@ -446,6 +446,7 @@ CREATE CONSTRAINT TRIGGER hospital_min_admin AFTER INSERT OR UPDATE OF status ON
 
 - `SET search_path FROM CURRENT` ata la función al esquema en que se crea.
 - El bloqueo de la fila del hospital evita que dos transacciones concurrentes suspendan cada una a un administrador distinto y ambas confirmen (cada una vería al otro todavía activo).
+- Esa garantía **solo vale en `READ COMMITTED`** (el nivel por defecto): en `REPEATABLE READ`, la segunda transacción miraría una instantánea antigua y ambas podrían confirmar, dejando cero administradores. **Las transacciones que escriben en `membership` usan el nivel por defecto**; no se les pasa `isolationLevel`.
 - El disparador sobre `hospital` impide crear o reactivar un hospital sin administrador. Borrar un hospital con sus membresías en la misma transacción está permitido (lo usan las pruebas para limpiar lo suyo).
 
 ### Aislamiento entre ejecuciones
@@ -468,11 +469,11 @@ CREATE CONSTRAINT TRIGGER hospital_min_admin AFTER INSERT OR UPDATE OF status ON
 | `mailpit` | solo `default` (sale de `gvinfra`) | `aeris-mailpit` | `SMTP_URL=smtp://aeris-mailpit:1025`; API en `http://aeris-mailpit:8025` |
 | `tests` | `default`, `gvinfra` | — | — |
 
-  Cambian `test-stack.sh` (espera de salud), `.env.template`, los scripts del spike que usen esas URL y los planes de prueba. Alternativa descartada: conservar `web` en la red privada (cualquier `web` de otro proyecto en `gvinfra` se mezclaría). Los prompts del pipeline y la skill `test-plan` (fuera de `specs/`) aún citan `web:3000` y `mailpit:8025`: los actualiza el responsable.
+  Cambian `test-stack.sh` (espera de salud), `.env.template`, `scripts/spike/sp-04.sh` (URL `aeris-web`), `scripts/spike/sp-05.sh` (usa `docker compose` en el host: antes carga `.test-stack.env` con `. ./.test-stack.env` y exporta `AERIS_TEST_SCHEMA`; sin fichero sale 1) y los planes de prueba. `sp-06.ts` lee `SMTP_URL` del entorno y no cambia. Alternativa descartada: conservar `web` en la red privada (cualquier `web` de otro proyecto en `gvinfra` se mezclaría). Los prompts del pipeline y la skill `test-plan` (fuera de `specs/`) aún citan `web:3000` y `mailpit:8025`: los actualiza el responsable.
 
 ### Migración al arrancar (producción)
 
-`apps/server/src/index.ts`: `loadConfig` → `await runMigrations(databaseUrl, dbSchema)` → `createPool(databaseUrl, dbSchema)` → `serve`. Si falla: log `{ code, error: message }` (nunca `detail`, URL ni credenciales) con «no se han podido aplicar las migraciones» y `process.exit(1)`; el puerto no llega a abrirse, `compose up --wait` falla y el despliegue falla. El contenedor anterior ya se ha sustituido: la recuperación es desplegar el commit anterior (la migración fallida no deja cambios: va en una transacción). El `Dockerfile` copia `packages/db/migrations` a `runtime`. Alternativa descartada: paso en `deploy.yml` (lo tendría que aplicar el responsable).
+`apps/server/src/index.ts`: `loadConfig` → `await runMigrations(databaseUrl, dbSchema)` → `createPool(databaseUrl, dbSchema)` → `serve`. Si falla: log `{ code, error: message }` (nunca `detail`, URL ni credenciales) con «no se han podido aplicar las migraciones» y `process.exit(1)`; el puerto no llega a abrirse, `compose up --wait` falla y el despliegue falla. El contenedor anterior ya se ha sustituido: la recuperación es desplegar el commit anterior. Las migraciones pendientes van en una transacción que se revierte entera; el esquema y la tabla `__drizzle_migrations` los crea el migrador **antes** de abrirla, así que pueden quedar (la tabla, sin filas de la ejecución fallida). El `Dockerfile` copia `packages/db/migrations` a `runtime`. Alternativa descartada: paso en `deploy.yml` (lo tendría que aplicar el responsable).
 
 ### Scripts de la raíz (añadidos)
 
@@ -493,11 +494,11 @@ CREATE CONSTRAINT TRIGGER hospital_min_admin AFTER INSERT OR UPDATE OF status ON
 2. Si no hay ninguna `platform_role_assignment`: exige `PLATFORM_BOOTSTRAP_EMAIL`, `ensureAccount` y asigna `platform_admin`. Si hay alguna, no lee la variable.
 3. Si falta una variable que se necesita, sale 1 con `Falta <CLAVE>` (o `Correo no válido en <CLAVE>`, sin imprimir el valor) y no queda nada escrito.
 
-No crea módulos, preguntas ni ningún dato ficticio. Salida: `OK: hospital <created|exists>, plataforma <created|exists>` (sin correos). Ejecución única en producción: `docker compose exec -e SEED_HOSPITAL_ADMINS=… app npm run db:seed`. `SEED_HOSPITAL_ADMINS` se añade a `.env.template` (`admin1@valme.example,admin2@valme.example`) y `.env.example` (`<correo1>,<correo2>`); no es obligatoria para arrancar.
+No crea módulos, preguntas ni ningún dato ficticio. Salida: `OK: hospital <created|exists>, plataforma <created|exists>` (sin correos). Ejecución única en producción, en el servidor: `docker exec -e SEED_HOSPITAL_ADMINS=<correos> aeris-prod-app-1 npm run db:seed` (no `docker compose exec`: `deploy.yml` borra el `.env` al terminar y Compose lo exige por `env_file`). El contenedor ya tiene `DATABASE_URL` y `PLATFORM_BOOTSTRAP_EMAIL` del despliegue. `SEED_HOSPITAL_ADMINS` se añade a `.env.template` (`admin1@valme.example,admin2@valme.example`) y `.env.example` (`<correo1>,<correo2>`); no es obligatoria para arrancar.
 
 ### Seed de pruebas
 
-`seedTest(db): Promise<void>` (`testing/seed-test.ts`). Se niega si `NODE_ENV=production` (sale 1); además no está en la imagen `runtime`. Una transacción con el mismo bloqueo. **Idempotente sin sobrescribir**: hospitales, cuentas y membresías se buscan por clave natural y solo se insertan si faltan; módulos, enlaces, preguntas, casos y versiones usan `uuid` fijos (constantes de `fixtures.ts`) con `ON CONFLICT DO NOTHING`.
+`seedTest(db): Promise<void>` (`testing/seed-test.ts`). Se niega si `NODE_ENV=production` (sale 1); además no está en la imagen `runtime`. Una transacción con el mismo bloqueo. **Idempotente sin sobrescribir**: hospitales, cuentas y membresías se buscan por clave natural y solo se insertan si faltan; módulos, enlaces, preguntas, casos y versiones usan `uuid` fijos (constantes de `fixtures.ts`) con `ON CONFLICT DO NOTHING`. `current_version_id` de preguntas y casos se fija con `UPDATE … WHERE id = <uuid fijo> AND current_version_id IS NULL`: una segunda ejecución no devuelve a la versión 1 una pregunta o un caso editados.
 
 - Hospitales: `valme` y `prueba` («Hospital de Prueba»).
 - Membresías activas (correos `@example`): Valme `admin1@valme.example`, `admin2@valme.example` (admin), `tutor@valme.example` (tutor), `residente1@valme.example`…`residente5@valme.example` (residentes R1–R5, alias «Residente 1»…«Residente 5», sin fecha de incorporación), `multi@aeris.example` (R1, alias «Multi Valme»); `prueba`: `admin@prueba.example` (admin), `multi@aeris.example` (R1, alias «Multi Prueba»).
@@ -506,6 +507,14 @@ No crea módulos, preguntas ni ningún dato ficticio. Salida: `OK: hospital <cre
 - En «Urgencias básico»: 12 preguntas ficticias (posiciones 1–12, 3 por tema, 4 opciones, con comentario); 4 referencias (`kind='bibliography'`, `https://example.org/…`): «WSES 2020 · Apendicitis aguda», «WSES 2020 · Diverticulitis aguda», «WSES 2020 · Obstrucción intestinal», «Guías de Bolonia 2017 · Colecistitis aguda»; 2 casos publicados: «Dolor en hipocondrio derecho» y «Dolor en fosa ilíaca izquierda» (3 opciones).
 
 El contenido real del piloto no lo carga ningún seed: lo introducen los docentes (o una pieza posterior).
+
+### Cómo usan los tests las utilidades de `packages/db`
+
+- Los tests de `apps/server/test/` importan `testing/` por **ruta relativa al código fuente**: `import { withTempSchema } from "../../../packages/db/src/testing/temp-schema.js";` (igual `fixtures.js` y `seed-test.js`). Lo demás, desde `@aeris/db`.
+- `@aeris/db` **no** gana ninguna subruta `./testing` ni `vitest.config.ts` un alias nuevo: el alias actual es por prefijo y `@aeris/db/testing` se resolvería como `…/index.ts/testing`.
+- `apps/server/tsconfig.json`: `include: ["src", "test"]`. `apps/server/tsconfig.build.json` **debe declarar `include: ["src"]`** (si hereda `test`, `tsc -b` falla por `rootDir`).
+- `packages/db/tsconfig.build.json`: `exclude: ["src/**/*.test.ts", "src/testing/**"]`. Nada de `src/` fuera de `testing/` importa de `testing/`.
+- `npm run typecheck` debe pasar **sin `dist/`** (la CI lo ejecuta antes de `build`): la condición `aeris-source` resuelve `@aeris/db` y `@aeris/shared` al código fuente.
 
 ### Imagen de pruebas
 
@@ -517,8 +526,8 @@ No entran en 0a-2: el objetivo es el esquema; restaurar exige una BD y un bucket
 
 ### Requisitos previos del responsable (0a-2)
 
-1. `GRANT CREATE ON DATABASE <bd> TO <usuario>;` en la BD de desarrollo/pruebas y en la de producción.
-2. En producción, además, `GRANT USAGE, CREATE ON SCHEMA public TO <usuario>;` si el usuario no es el propietario de la BD (desde PostgreSQL 15 `public` no es escribible por defecto).
+1. **Antes de desarrollar**: `GRANT CREATE ON DATABASE <bd> TO <usuario>;` en la BD de desarrollo y pruebas.
+2. **Antes de fusionar la PR** (fusionar despliega y la aplicación migra al arrancar; si faltan, el contenedor anterior ya se ha sustituido y producción queda caída): el mismo permiso en producción y, si el usuario no es el propietario de la BD, `GRANT USAGE, CREATE ON SCHEMA public TO <usuario>;` (desde PostgreSQL 15 `public` no es escribible por defecto). La PR lo avisa en su descripción.
 3. Antes de ejecutar el seed de producción: `SEED_HOSPITAL_ADMINS` y `PLATFORM_BOOTSTRAP_EMAIL`.
 
 Si falta el permiso en desarrollo, el programador pregunta con `needs-info`; no simula la BD.
@@ -599,6 +608,7 @@ El proyecto Vitest `integration` pasa a `include: ["{apps,packages}/**/*.int.tes
 
 ## Historial de cambios
 
+- 2026-12-29 — Revisión del arquitecto: estado tras una migración fallida, permisos antes de fusionar y `docker exec` para el seed, `current_version_id` en el seed de pruebas, nivel de aislamiento del disparador e importación de `testing/` desde `apps/server` (#6)
 - 2026-12-29 — 0a-2: esquema, migraciones y disparadores, un esquema por ejecución, alias de red `aeris-web`/`aeris-mailpit`, migración al arrancar, seeds de producción y de pruebas; copias a 0f; resuelve el riesgo de ejecuciones simultáneas y las condiciones para 0a-2 (#6)
 - 2026-12-29 — PostgreSQL 18 y Garage 2.5.0; `pg_dump`/`pg_restore` 18 o superior; test de la versión mayor y migraciones en la 18 para 0a-2 (#4)
 - 2026-12-28 — Revisión del arquitecto: `APP_URL` y `SMTP_URL` fijadas en el compose de pruebas, `docker compose` en el despliegue, condiciones para 0a-2 y requisitos previos completados (#4)
