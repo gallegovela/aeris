@@ -45,6 +45,16 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 - **Pasos**: `npm run test:stack:run -- npx playwright test e2e/profiles.spec.ts`
 - **Resultado esperado**: salida 0.
 
+### PP-PER-07 — `LastAdmin` en los endpoints (aplazado de #9)
+- **Cubre**: CA-REG-09, CA-REG-10 · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/profiles.last-admin.int.test.ts`
+- **Resultado esperado**: salida 0; `suspend` y `PATCH` de rol sobre el único admin → 409 `LastAdmin`; dos peticiones concurrentes dejan siempre un admin activo.
+
+### PP-PER-08 — Permisos y privacidad de las rutas de perfiles (aplazado de #9)
+- **Cubre**: CA-REG-05, CA-REG-06, CA-REG-11 · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/routes.test.ts apps/server/test/privacy.int.test.ts apps/server/test/profiles.authz.int.test.ts`
+- **Resultado esperado**: salida 0; las rutas de perfiles están declaradas y con sonda; 403 a perfiles no activos, 404 a otro hospital, 403/404 al `platform_admin` sin membresía.
+
 ## Comprobaciones manuales
 
 Aspecto de la tabla frente a la captura de `diseño/`.
@@ -55,6 +65,7 @@ La hace el workflow.
 
 ## Historial de cambios
 
+- 2026-12-29 — PP-PER-07 y 08: lo que 0b aplaza a este módulo (#9)
 - 2026-12-29 — La preparación usa el seed de pruebas `db:seed:test` (#6)
 
 - 2026-12-25 — Creado (#2)

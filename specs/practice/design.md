@@ -24,7 +24,7 @@ export type AttemptView = { id; status:"open"|"submitted"|"expired"; deadlineAt:
 `getStudyState(session, moduleId): { map; cursor; progress }`; `getQuestion(session, moduleId, questionId): StudyQuestion` (sin solución si no está confirmada); `confirm(session, questionId, input): ConfirmResult` — transacción: `INSERT INTO question_confirmation … ON CONFLICT (membership_id, question_id) DO NOTHING RETURNING`; si inserta, `INSERT question_answer`; si no, devuelve la guardada (`alreadyConfirmed=true`); `setCursor(session, moduleId, questionId)`; `setMark(session, questionId, {favorite?, doubtful?})`.
 `apps/server/src/practice/attempts.service.ts`:
 `createAttempt(session, moduleId, config): AttemptView` (selecciona preguntas con `filterIds`, congela `attempt_item.version_id` y `option_order`, `deadline_at = now()+minutes` o null); `saveAnswer(session, attemptId, itemId, selected|null)` (409 si cerrado; al guardar comprueba vencimiento); `submit(session, attemptId)`; `getAttempt(session, attemptId)` — **expira de forma perezosa**: si `now() > deadline_at` y abierto, llama a `gradeAttempt`, lo marca `expired` y devuelve corrección; `listAttempts(session, moduleId)`.
-Cualquier función recibe `PrivateScope` (`{ ownerMembershipId }`) vía `asOwner(session)`. **Retiradas (Q14)**: `createAttempt` y el mapa de estudio solo ofrecen preguntas con `retired_at IS NULL`; `getAttempt` de un intento ya cerrado **no recalcula**: usa la nota guardada y `attempt_item.version_id` (nota congelada), de modo que retirar o editar una pregunta después no la cambia.
+Cualquier función privada recibe `PrivateScope` vía `asOwner(actor)` (`@aeris/db/private`, #9). La confirmación usa `recordConfirmation`, `moduleProgress` y `getVersionKeys` de `@aeris/db` ([rules-engine](../rules-engine/design.md)). **Retiradas (Q14)**: `createAttempt` y el mapa de estudio solo ofrecen preguntas con `retired_at IS NULL`; `getAttempt` de un intento ya cerrado **no recalcula**: usa la nota guardada y `attempt_item.version_id` (nota congelada), de modo que retirar o editar una pregunta después no la cambia.
 
 ## Endpoints
 
@@ -79,5 +79,6 @@ Respuestas, aciertos y marcas solo salen a `owner`. Los respuestas de la pregunt
 
 ## Historial de cambios
 
+- 2026-12-29 — Usa `asOwner(actor)` y el repositorio de avance de 0b (#9)
 - 2026-12-26 — `membership_id` (Q9) y nota congelada de simulacros con preguntas retiradas (Q14) (#2)
 - 2026-12-25 — Creado (#2)

@@ -58,12 +58,12 @@ La FK `question_version.image_file_id`, `question.current_version_id` y sus equi
 
 Todo lo demás es agregable. Logros y justificantes los ven el titular y el equipo docente del **mismo hospital**.
 
-**Privacidad por construcción**: las tablas privadas se definen en `packages/db/src/schema/private.ts`, que **no** se exporta desde `@aeris/db`; solo las importan `packages/db/src/private/*.ts` (de `practice` y `clinical-cases`), cuyas funciones exigen `PrivateScope` (`{ ownerMembershipId }` igual al de la sesión; solo con `asOwner(session)`). Test de arquitectura (PP-REG-05) y test que recorre los endpoints docentes **con tutor, administrador y `platform_admin` sin membresía** (PP-REG-06).
+**Privacidad por construcción**: las tablas privadas se definen en `packages/db/src/schema/private.ts`, que **no** se exporta desde `@aeris/db`; solo las importan `packages/db/src/private/*.ts` (de `practice` y `clinical-cases`), cuyas funciones exigen `PrivateScope` (`{ hospitalId, ownerMembershipId }` del actor; solo con `asOwner(actor)`, subruta `@aeris/db/private`). Test de arquitectura (PP-REG-05) y test que recorre los endpoints docentes **con tutor, administrador y `platform_admin` sin membresía** (PP-REG-06).
 
 ## RBAC (Q10)
 
 - **Roles**: ámbito `platform` → `platform_admin`; ámbito `hospital` → `admin`, `tutor`, `resident` (columna `membership.role`).
-- **Permisos**: constantes del código (`packages/shared/src/permissions.ts`, objeto `PERMISSIONS` con `{ scope, roles }` por permiso, p. ej. `hospital.create → platform`). **No hay tablas `role` ni `permission`**: en BD solo va la asignación (`platform_role_assignment`, `membership.role`). Alternativa descartada: permisos editables desde la interfaz (más superficie de error, ningún requisito la pide).
+- **Permisos**: constantes del código (`packages/shared/src/permissions.ts`, objeto `PERMISSIONS` con `{ scope, roles, ownOnly? }` por permiso, p. ej. `hospital.manage → platform`; ver [`rules-engine`](../rules-engine/design.md)). **No hay tablas `role` ni `permission`**: en BD solo va la asignación (`platform_role_assignment`, `membership.role`). Alternativa descartada: permisos editables desde la interfaz (más superficie de error, ningún requisito la pide).
 - Un `platform_admin` gestiona hospitales y asignaciones de plataforma y **no tiene permiso alguno sobre datos de negocio ni privados**; sus permisos de negocio solo salen de una membresía (si la tiene).
 - `admin` de hospital no puede asignar roles de plataforma (Q17).
 
@@ -85,6 +85,7 @@ Todo lo demás es agregable. Logros y justificantes los ven el titular y el equi
 
 ## Historial de cambios
 
+- 2026-12-29 — `PrivateScope` y `PERMISSIONS` según el diseño de 0b (#9)
 - 2026-12-29 — Cierre del modelo para la migración inicial: columnas, restricciones y FK compuestas de todas las tablas; `hospital_id` en todas las de negocio; huecos `question.position`, `image_url`, `title`/`reference_option` de casos, `attempt`/`attempt_item`, `session.created_at`, `invitation.created_by` nulo, `question_confirmation.id`, `module_link.position`; sin `citext` ni `enum` (#6)
 - 2026-12-29 — Motor PostgreSQL 18; las claves `uuid` v7 se siguen generando en la aplicación (#4)
 - 2026-12-25 — Creado (#2)

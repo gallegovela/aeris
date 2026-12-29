@@ -17,7 +17,7 @@ flowchart LR
   A -->|SMTP| M[Correo]
 ```
 
-Capas en el servidor (`apps/server/src/<modulo>/`): `routes.ts` (entrada, Zod OpenAPI) → `service.ts` (reglas, transacciones) → repositorio en `packages/db/src/<modulo>.ts`. Cada ruta declara `auth: { roles, requireActive }` y el middleware `authorize` (módulo `rules-engine`) lo aplica antes del manejador. Contrato: OpenAPI en `/api/openapi.json` generado desde los esquemas; el cliente usa tipos inferidos de `packages/shared` (sin generación de código aparte).
+Capas en el servidor (`apps/server/src/<modulo>/`): `routes.ts` (entrada, Zod OpenAPI) → `service.ts` (reglas, transacciones) → repositorio en `packages/db/src/<modulo>.ts`. Cada ruta se define con `defineRoute` (`auth` + `x-audience`) y el middleware `authorize` (módulo [`rules-engine`](../rules-engine/design.md)) lo aplica antes del manejador; una ruta sin declarar hace fallar las pruebas. Contrato: OpenAPI en `/api/openapi.json` generado desde los esquemas; el cliente usa tipos inferidos de `packages/shared` (sin generación de código aparte).
 
 Frontend: rutas con carga diferida por pantalla; TanStack Query con caché y actualización optimista solo en confirmar respuesta y marcas (reglas lo permiten: la primera confirmación es idempotente); PWA con caché del shell (no se cachean respuestas de la API privada).
 
@@ -53,7 +53,7 @@ Nombres de host en `gvinfra`: PostgreSQL es `shared-postgres` (decisión del res
 
 ## Permisos (M20, ver `rules-engine`)
 
-Matriz `can(actor, action, resource)` con actor `{ accountId, platformRoles: string[], membership?: { hospitalId, id, role, status } }`. Los permisos son constantes del código (RBAC, ver `data-model.md`). Reglas comunes: (1) sin sesión → 401; (2) membresía no `active` → 403 salvo `GET /api/me` y alta de membresía; (3) recurso de otro hospital → 404 (no revela existencia); (4) propiedad para datos privados; (5) `admin` solo dentro de su hospital y sin poder asignar roles de plataforma; `platform_admin` gestiona hospitales y asignaciones de plataforma y **no accede a datos de negocio ni privados** por su rol; (6) ninguna operación deja un hospital sin administrador activo (`assertNotLastAdmin`).
+Matriz `can(actor, action, resource)` con el `Actor` definido en [`rules-engine`](../rules-engine/design.md) (`accountId`, `platformRoles`, `membership`, `needsHospitalChoice`). Los permisos son constantes del código (RBAC, ver `data-model.md`). Reglas comunes: (1) sin sesión → 401; (2) membresía no `active` → 403 salvo `GET /api/me` y alta de membresía; (3) recurso de otro hospital → 404 (no revela existencia); (4) propiedad para datos privados; (5) `admin` solo dentro de su hospital y sin poder asignar roles de plataforma; `platform_admin` gestiona hospitales y asignaciones de plataforma y **no accede a datos de negocio ni privados** por su rol; (6) ninguna operación deja un hospital sin administrador activo (`assertNotLastAdmin`).
 
 ## Fechas (D7, CA-PLAT-05)
 
@@ -608,6 +608,7 @@ El proyecto Vitest `integration` pasa a `include: ["{apps,packages}/**/*.int.tes
 
 ## Historial de cambios
 
+- 2026-12-29 — Declaración de rutas con `defineRoute` y `Actor` remitidos a `rules-engine` (#9)
 - 2026-12-29 — Decisión del responsable (cierra Q-F): el proxy de producción es el nginx del host; `docker-compose.prod.yml` publica `127.0.0.1:${HOST_PORT:-3000}`
 - 2026-12-29 — Revisión del arquitecto: estado tras una migración fallida, permisos antes de fusionar y `docker exec` para el seed, `current_version_id` en el seed de pruebas, nivel de aislamiento del disparador e importación de `testing/` desde `apps/server` (#6)
 - 2026-12-29 — 0a-2: esquema, migraciones y disparadores, un esquema por ejecución, alias de red `aeris-web`/`aeris-mailpit`, migración al arrancar, seeds de producción y de pruebas; copias a 0f; resuelve el riesgo de ejecuciones simultáneas y las condiciones para 0a-2 (#6)

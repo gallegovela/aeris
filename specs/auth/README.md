@@ -36,8 +36,11 @@ Depende de: [hospitals](../hospitals/README.md), [rules-engine](../rules-engine/
 
 SSO institucional (fuera de alcance). Q9 resuelta (cuenta global y membresías). Propuesta por defecto aceptada: no recordar el último hospital usado.
 
+- **[PENDIENTE] Significado de `course` (#9; se resuelve al diseñar `auth`).** `currentCourse` ([rules-engine](../rules-engine/design.md)) suma los aniversarios cumplidos desde `join_date`, así que el valor guardado es el curso **en la fecha de incorporación** (coherente con CA-AUT-05). Si el residente indica su curso actual junto a una fecha antigua, se sumarían años de más. Propuesta por defecto: mantener ese contrato y que el formulario pida «Curso al incorporarte».
+
 ## Historial de cambios
 
+- 2026-12-29 — [PENDIENTE] sobre el significado de `course` (#9)
 - 2026-12-29 — Los administradores iniciales ya son miembros desde el alta: RF-AUT-05, CA-AUT-03 (#6)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — Q9/Q11/Q15: cuenta global, hospital activo, invitaciones por hospital, baja por membresía; CA-AUT-08..11 (#2)

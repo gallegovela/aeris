@@ -7,6 +7,8 @@ export default defineConfig({
   resolve: {
     alias: {
       "@aeris/shared": path("./packages/shared/src/index.ts"),
+      // Antes que `@aeris/db`: el alias es por prefijo.
+      "@aeris/db/private": path("./packages/db/src/private/index.ts"),
       "@aeris/db": path("./packages/db/src/index.ts"),
     },
   },

@@ -1,0 +1,60 @@
+// Declaración de rutas (RF-REG-12): toda ruta de `/api` indica permiso y audiencia.
+import { type Action, type PermissionRule, PERMISSIONS } from "@aeris/shared";
+import { createRoute, OpenAPIHono, type RouteConfig } from "@hono/zod-openapi";
+import { authorize, type RouteAuth } from "./authorize.js";
+import { errorResponse } from "./errors.js";
+
+/**
+ * `self`: solo datos de quien llama (puede incluir los privados). `staff`: puede
+ * llegar a tutor o admin con datos de otras personas o compartidos.
+ */
+export type Audience = "public" | "self" | "staff" | "platform";
+
+export const PUBLIC_ROUTES = ["GET /api/health", "GET /api/openapi.json"] as const;
+
+export function createRouter(): OpenAPIHono {
+  return new OpenAPIHono({
+    defaultHook: (result, c) => {
+      if (!result.success) return errorResponse(c, "ValidationError");
+    },
+  });
+}
+
+const isPlatformAction = (action: Action): boolean => {
+  const rule: PermissionRule = PERMISSIONS[action];
+  return rule.scope === "platform";
+};
+
+function assertCoherent(auth: RouteAuth, audience: Audience): void {
+  if ((auth === "public") !== (audience === "public")) {
+    throw new Error('Una ruta pública usa auth "public" y audiencia "public"');
+  }
+  const platformAction = typeof auth === "object" && isPlatformAction(auth.action);
+  if (platformAction !== (audience === "platform")) {
+    throw new Error('La audiencia "platform" va con las acciones de ámbito plataforma');
+  }
+}
+
+export function defineRoute<
+  P extends string,
+  R extends Omit<RouteConfig, "path"> & { path: P; auth: RouteAuth; "x-audience": Audience },
+>(config: R) {
+  const { auth, ...route } = config;
+  assertCoherent(auth, config["x-audience"]);
+
+  // `authorize` va primero: 401 y 403 salen antes que 422.
+  const own = config.middleware ? [config.middleware].flat() : [];
+  const middleware = auth === "public" ? own : [authorize(auth), ...own];
+  // Sin `required`, una petición sin `Content-Type` no valida el cuerpo.
+  const body = config.request?.body;
+  const request = body
+    ? { request: { ...config.request, body: { ...body, required: true } } }
+    : {};
+
+  return createRoute({
+    ...route,
+    ...request,
+    middleware,
+    "x-auth": typeof auth === "object" ? auth.action : auth,
+  } as unknown as Omit<R, "auth"> & { path: P });
+}

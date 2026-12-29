@@ -1,0 +1,294 @@
+// Datos ficticios sobre un esquema temporal que se borra al terminar.
+import {
+  clinicalCase,
+  clinicalCaseVersion,
+  createDb,
+  createPool,
+  ensureAccount,
+  insertHospitalWithAdmins,
+  membership,
+  question,
+  questionConfirmation,
+  questionVersion,
+  runMigrations,
+  studyModule,
+  uuidv7,
+} from "@aeris/db";
+import type { Actor, Role } from "@aeris/shared";
+import { eq } from "drizzle-orm";
+import {
+  attempt,
+  attemptItem,
+  caseDecision,
+  questionAnswer,
+  questionMark,
+  studyCursor,
+} from "../../../../packages/db/src/schema/private.js";
+import { withTempSchema } from "../../../../packages/db/src/testing/temp-schema.js";
+import { memberActor, platformActor } from "./actors.js";
+
+export type Database = ReturnType<typeof createDb>;
+
+export interface FixtureQuestion {
+  id: string;
+  versionId: string;
+}
+
+export interface Fixture {
+  db: Database;
+  hospitalId: string;
+  adminMembershipIds: string[];
+  /** El titular de los datos privados. */
+  ownerMembershipId: string;
+  /** Segundo residente, sin datos privados. */
+  otherResidentMembershipId: string;
+  moduleId: string;
+  questions: FixtureQuestion[];
+  caseVersionIds: string[];
+  /** Quienes no son el titular. */
+  actors: Record<"tutor" | "admin" | "resident2" | "platform", Actor>;
+  owner: Actor;
+  /** Cambia solo las tablas privadas del titular; repetible en ambos sentidos. */
+  setPrivateState(state: "a" | "b"): Promise<void>;
+}
+
+export async function createModule(
+  db: Database,
+  hospitalId: string,
+  size: number,
+): Promise<{ moduleId: string; questions: FixtureQuestion[] }> {
+  const moduleId = uuidv7();
+  await db.insert(studyModule).values({ id: moduleId, hospitalId, name: "Módulo ficticio", cover: 1 });
+
+  const questions = Array.from({ length: size }, () => ({ id: uuidv7(), versionId: uuidv7() }));
+  await db.insert(question).values(
+    questions.map((q, index) => ({
+      id: q.id,
+      hospitalId,
+      moduleId,
+      position: index + 1,
+      topic: "Tema ficticio",
+    })),
+  );
+  await db.insert(questionVersion).values(
+    questions.map((q) => ({
+      id: q.versionId,
+      hospitalId,
+      questionId: q.id,
+      version: 1,
+      stem: "Pregunta ficticia",
+      options: ["Opción 1", "Opción 2", "Opción 3", "Opción 4"],
+      correct: "A",
+      explanation: "Comentario ficticio.",
+    })),
+  );
+  for (const q of questions) {
+    await db.update(question).set({ currentVersionId: q.versionId }).where(eq(question.id, q.id));
+  }
+  return { moduleId, questions };
+}
+
+async function addMember(db: Database, hospitalId: string, role: Role, name: string) {
+  const id = uuidv7();
+  const accountId = await db.transaction((tx) => ensureAccount(tx, `${name}@fixture.example`));
+  await db
+    .insert(membership)
+    .values({ id, hospitalId, accountId, alias: name, role, status: "active" });
+  return { id, accountId };
+}
+
+async function createCaseVersions(db: Database, hospitalId: string, moduleId: string) {
+  const caseId = uuidv7();
+  await db.insert(clinicalCase).values({ id: caseId, hospitalId, moduleId });
+  const ids = [uuidv7(), uuidv7()];
+  await db.insert(clinicalCaseVersion).values(
+    ids.map((id, index) => ({
+      id,
+      hospitalId,
+      caseId,
+      version: index + 1,
+      title: "Caso ficticio",
+      body: "Caso clínico inventado; no corresponde a ningún paciente.",
+      options: ["Decisión 1", "Decisión 2"],
+      referenceOption: "A",
+      explanation: "Comentario ficticio.",
+      published: true,
+    })),
+  );
+  return ids;
+}
+
+const STATES = {
+  a: {
+    selected: "A",
+    isCorrect: true,
+    marks: 2,
+    marked: true,
+    attempts: 1,
+    score: "7.3",
+    correctCount: 7,
+    config: "SENTINEL_CONFIG_Z",
+    decision: "SENTINEL_DECISION_Z",
+    decisions: 1,
+    cursor: 0,
+    day: "2026-01-15",
+  },
+  b: {
+    selected: "B",
+    isCorrect: false,
+    marks: 3,
+    marked: false,
+    attempts: 2,
+    score: "4.1",
+    correctCount: 4,
+    config: "SENTINEL_CONFIG_W",
+    decision: "SENTINEL_DECISION_W",
+    decisions: 2,
+    cursor: 1,
+    day: "2026-02-20",
+  },
+} as const;
+
+async function writePrivateState(
+  fixture: Omit<Fixture, "setPrivateState">,
+  confirmationIds: string[],
+  state: "a" | "b",
+): Promise<void> {
+  const data = STATES[state];
+  // Todos los instantes fijos: la prueba diferencial compara respuestas.
+  const at = new Date(`${data.day}T10:00:00Z`);
+  const own = { hospitalId: fixture.hospitalId, membershipId: fixture.ownerMembershipId };
+  const id = fixture.ownerMembershipId;
+
+  await fixture.db.transaction(async (tx) => {
+    await tx.delete(questionAnswer).where(eq(questionAnswer.membershipId, id));
+    await tx.delete(questionMark).where(eq(questionMark.membershipId, id));
+    await tx.delete(attemptItem).where(eq(attemptItem.membershipId, id));
+    await tx.delete(attempt).where(eq(attempt.membershipId, id));
+    await tx.delete(caseDecision).where(eq(caseDecision.membershipId, id));
+    await tx.delete(studyCursor).where(eq(studyCursor.membershipId, id));
+
+    await tx.insert(questionAnswer).values(
+      confirmationIds.map((confirmationId) => ({
+        ...own,
+        confirmationId,
+        selected: data.selected,
+        isCorrect: data.isCorrect,
+      })),
+    );
+    await tx.insert(questionMark).values(
+      fixture.questions.slice(0, data.marks).map((q) => ({
+        ...own,
+        questionId: q.id,
+        favorite: data.marked,
+        doubtful: data.marked,
+      })),
+    );
+    for (let n = 0; n < data.attempts; n += 1) {
+      const attemptId = uuidv7();
+      await tx.insert(attempt).values({
+        ...own,
+        id: attemptId,
+        moduleId: fixture.moduleId,
+        status: "submitted",
+        config: { note: data.config },
+        createdAt: at,
+        closedAt: at,
+        correctCount: data.correctCount,
+        score: data.score,
+      });
+      await tx.insert(attemptItem).values(
+        fixture.questions.map((q, index) => ({
+          ...own,
+          id: uuidv7(),
+          attemptId,
+          position: index + 1,
+          questionId: q.id,
+          versionId: q.versionId,
+          optionOrder: [0, 1, 2, 3],
+          selected: data.selected,
+        })),
+      );
+    }
+    await tx.insert(caseDecision).values(
+      fixture.caseVersionIds.slice(0, data.decisions).map((caseVersionId) => ({
+        ...own,
+        caseVersionId,
+        selected: data.decision,
+        decidedAt: at,
+      })),
+    );
+    const cursor = fixture.questions[data.cursor];
+    if (!cursor) throw new Error("Faltan preguntas en la fixture");
+    await tx
+      .insert(studyCursor)
+      .values({ ...own, moduleId: fixture.moduleId, questionId: cursor.id, updatedAt: at });
+  });
+}
+
+async function seed(db: Database, size: number): Promise<Fixture> {
+  const { hospitalId, membershipIds } = await db.transaction((tx) =>
+    insertHospitalWithAdmins(tx, {
+      name: "Hospital ficticio",
+      slug: "fixture",
+      adminEmails: ["admin1@fixture.example", "admin2@fixture.example"],
+    }),
+  );
+  const tutor = await addMember(db, hospitalId, "tutor", "tutor");
+  const owner = await addMember(db, hospitalId, "resident", "titular");
+  const other = await addMember(db, hospitalId, "resident", "segundo");
+  const { moduleId, questions } = await createModule(db, hospitalId, size);
+  const caseVersionIds = await createCaseVersions(db, hospitalId, moduleId);
+
+  const confirmations = questions.slice(0, 3).map((q) => ({
+    id: uuidv7(),
+    hospitalId,
+    membershipId: owner.id,
+    questionId: q.id,
+    versionId: q.versionId,
+    confirmedAt: new Date("2026-01-10T10:00:00Z"),
+    confirmedYear: 2026,
+  }));
+  await db.insert(questionConfirmation).values(confirmations);
+
+  const actor = (role: Role, member: { id: string; accountId?: string }) =>
+    memberActor({ role, hospitalId, membershipId: member.id, accountId: member.accountId });
+
+  const fixture: Omit<Fixture, "setPrivateState"> = {
+    db,
+    hospitalId,
+    adminMembershipIds: membershipIds,
+    ownerMembershipId: owner.id,
+    otherResidentMembershipId: other.id,
+    moduleId,
+    questions,
+    caseVersionIds,
+    actors: {
+      tutor: actor("tutor", tutor),
+      admin: actor("admin", { id: membershipIds[0] ?? "" }),
+      resident2: actor("resident", other),
+      platform: platformActor(),
+    },
+    owner: actor("resident", owner),
+  };
+  const confirmationIds = confirmations.map((c) => c.id);
+  const setPrivateState = (state: "a" | "b") => writePrivateState(fixture, confirmationIds, state);
+  await setPrivateState("a");
+  return { ...fixture, setPrivateState };
+}
+
+export async function withFixture(
+  fn: (fixture: Fixture) => Promise<void>,
+  options: { questions?: number } = {},
+): Promise<void> {
+  const databaseUrl = process.env.DATABASE_URL ?? "";
+  await withTempSchema(async (schema) => {
+    await runMigrations(databaseUrl, schema);
+    const pool = createPool(databaseUrl, schema);
+    try {
+      await fn(await seed(createDb(pool), options.questions ?? 4));
+    } finally {
+      await pool.end();
+    }
+  });
+}

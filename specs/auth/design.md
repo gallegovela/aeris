@@ -10,7 +10,8 @@ Requisitos: [README](README.md) · Visión general: [plataforma/design](../plata
 | `apps/server/src/auth/tokens.ts` | `newToken(): { token:string; hash:string }` (32 B base64url; SHA-256) |
 | `apps/server/src/auth/auth.service.ts` | `requestMagicLink(email, ip): Promise<void>`; `redeem(token): Promise<{ sessionId:string }>`; `requestMembership(accountId, hospitalId, input): Promise<Membership>`; `switchHospital(sessionId, hospitalId): Promise<{ sessionId:string }>` (valida membresía `active` de la cuenta, crea sesión nueva y borra la anterior); `logout(sessionId)` |
 | `apps/server/src/auth/mailer.ts` | `sendMagicLink(to, url)` con Nodemailer (`SMTP_URL`) |
-| `apps/server/src/auth/session.middleware.ts` | carga `Actor` desde la cookie |
+| `apps/server/src/auth/session.middleware.ts` | `ActorResolver` de [rules-engine](../rules-engine/design.md): carga `Actor` desde la cookie (`membership` de la sesión con cualquier estado; `needsHospitalChoice`); `index.ts` lo pasa como `resolveActor` |
+| `apps/server/src/me/me.routes.ts` | `GET /api/me` (`auth: "session"`, audiencia `self`) |
 | `apps/server/src/auth/rate-limit.ts` | contador por clave (BD tabla `rate_limit(key, window_start, count)`) |
 | `packages/db/src/auth.ts` | `findInvitations(email)` (todas las activas), `findMemberships(accountId)`, `findPlatformRoles(accountId)`, `insertMagicLink`, `consumeMagicLink` (UPDATE … WHERE used_at IS NULL AND expires_at > now() RETURNING), `createSession`, `deleteSessionsByAccount` |
 | `apps/web/src/routes/acceso/*.tsx` | formulario de correo, «Revisa tu correo», formulario de solicitud de perfil, estado «Solicitud pendiente» |
@@ -24,7 +25,7 @@ Requisitos: [README](README.md) · Visión general: [plataforma/design](../plata
 | `POST /api/auth/logout` | sesión | — | 204 |
 | `POST /api/session/switch` | sesión | `{ hospitalId }` | 204 con cookie nueva; 403 sin membresía activa en ese hospital |
 | `POST /api/memberships/request` | cuenta con invitación sin membresía en ese hospital | `ProfileRequest & { hospitalId }` | 201 `Membership` (`pending`); 403 sin invitación; 409 alias repetido en el hospital; 409 ya tiene membresía en él |
-| `GET /api/me` | sesión | — | ver layout (incluye `memberships` y `platformRoles`) |
+| `GET /api/me` | sesión | — | 200 `{ account:{email}, membership:{id,alias,role,status,course,joinDate}\|null, hospital:{id,name,slug}\|null, memberships:{hospitalId,hospitalName,role,status}[], platformRoles:("platform_admin")[] }`; 401 |
 
 `hospitalId` de la solicitud debe corresponder a una `invitation` activa del correo. El administrador inicial no pasa por invitación: su cuenta y su membresía `admin` se crean con el hospital (#6), con `defaultAlias` ([plataforma](../plataforma/design.md)); podrá cambiar el alias en M18. `redeem` busca la cuenta existente por `lower(email)` y le pone `email_verified_at`. Con una sola membresía `active`, el callback crea la sesión con ese hospital. Los endpoints de negocio sin hospital activo devuelven 409 `NoActiveHospital`.
 
@@ -68,6 +69,7 @@ Token solo se guarda como hash; cookie `HttpOnly; Secure; SameSite=Lax`; el corr
 
 ## Historial de cambios
 
+- 2026-12-29 — `GET /api/me` pasa de `layout` a `auth`; resolutor de actor de 0b (#9)
 - 2026-12-29 — Administradores iniciales sin invitación; alias de red de Mailpit (#6)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — Cuenta global, membresías, hospital activo y cambio de sesión (Q9) (#2)
