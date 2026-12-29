@@ -34,7 +34,7 @@ Mi perfil usa `GET /api/me` ([layout](../layout/design.md)); el curso se muestra
 
 ## Seguridad y privacidad
 
-`ProfileRow` no contiene datos de práctica. Auditoría en `audit_event`. El correo y el nombre real solo los ven admins del hospital, y solo en `GET /api/profiles`. Todas las operaciones de suspender, cambiar rol y baja llaman a `assertNotLastAdmin` (ver [hospitals](../hospitals/design.md)).
+`ProfileRow` no contiene datos de práctica. Auditoría en `audit_event`. El correo y el nombre real solo los ven admins del hospital, y solo en `GET /api/profiles`. Todas las operaciones de suspender, cambiar rol y baja llaman a `assertNotLastAdmin` de `@aeris/db` dentro de su transacción y antes del cambio (ver [rules-engine](../rules-engine/design.md), #9). `MembershipStatus` se importa de `permissions.ts`. Las rutas se declaran con `defineRoute` y añaden sus sondas al test de privacidad. La acción de invitar, si el responsable la aprueba (#1), la añade este módulo a `PERMISSIONS`.
 
 ## Fuera del piloto
 
@@ -54,5 +54,6 @@ Pantalla «Aviso de proceso de invitación» se limita a texto estático.
 
 ## Historial de cambios
 
+- 2026-12-29 — `assertNotLastAdmin` en `packages/db` y declaración de rutas (#9)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — Membresías, edición de rol, mínimo un admin, correo/nombre solo en Perfiles (Q11, Q16, Q17) (#2)

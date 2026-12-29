@@ -55,6 +55,11 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/attempts.frozen.int.test.ts` (ver también PP-REG-11)
 - **Resultado esperado**: salida 0; la nota 6,0 de un intento entregado no cambia tras retirar y editar una de sus preguntas; un intento nuevo no incluye la retirada.
 
+### PP-PRA-09 — Permisos y privacidad de las rutas de práctica (aplazado de #9)
+- **Cubre**: CA-REG-05, CA-REG-06, CA-REG-11 (y CA-REG-13 con PP-PRA-08) · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/routes.test.ts apps/server/test/privacy.int.test.ts`
+- **Resultado esperado**: salida 0; las rutas de práctica están declaradas como `self` y con sonda; ningún tutor, admin ni `platform_admin` recibe datos del residente.
+
 ## Comprobaciones manuales
 
 Fluidez percibida del estudio en un móvil real; zoom de imagen con pellizco.
@@ -65,6 +70,7 @@ La hace el workflow.
 
 ## Historial de cambios
 
+- 2026-12-29 — PP-PRA-09: lo que 0b aplaza a este módulo (#9)
 - 2026-12-29 — La preparación usa el seed de pruebas `db:seed:test` (#6)
 
 - 2026-12-25 — Creado (#2)

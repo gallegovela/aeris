@@ -12,9 +12,8 @@ Requisitos: [README](README.md)
 | `apps/web/src/components/layout/Sidebar.tsx`, `Header.tsx`, `Breadcrumbs.tsx`, `UserMenu.tsx` | UI |
 | `apps/web/src/hooks/use-me.ts` | `useMe()` → `GET /api/me` (TanStack Query, `staleTime` 5 min) |
 | `apps/web/src/hooks/use-view-mode.ts` | `useViewMode(): { mode: "staff"\|"resident"; toggle() }`, estado en `sessionStorage` |
-| `apps/server/src/me/me.routes.ts` | `GET /api/me` |
 
-`GET /api/me` → 200 `{ account:{email}, membership:{id,alias,role,status,course,joinDate}|null, hospital:{id,name,slug}|null (activo), memberships:{hospitalId,hospitalName,role,status}[], platformRoles:("platform_admin")[] }`; 401 sin sesión. `membership` es la del hospital activo (nulo si no hay hospital elegido). `HospitalSwitcher` (`apps/web/src/components/layout/HospitalSwitcher.tsx`) lista `memberships` activas y llama a `POST /api/session/switch`; con una sola, no se muestra. `navFor` recibe además `platformRoles`: con `platform_admin` y sin membresía solo devuelve «Hospitales».
+`GET /api/me` lo define y entrega [`auth`](../auth/design.md) (#9); aquí solo se consume. `membership` es la del hospital activo (nulo si no hay hospital elegido). `HospitalSwitcher` (`apps/web/src/components/layout/HospitalSwitcher.tsx`) lista `memberships` activas y llama a `POST /api/session/switch`; con una sola, no se muestra. `navFor` recibe además `platformRoles`: con `platform_admin` y sin membresía solo devuelve «Hospitales».
 
 ## Vista de residente
 
@@ -46,5 +45,6 @@ Campana de notificaciones.
 
 ## Historial de cambios
 
+- 2026-12-29 — `GET /api/me` pasa a `auth` (#9)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — `/api/me` con `memberships` y `platformRoles`, selector de hospital (Q9, Q10) (#2)

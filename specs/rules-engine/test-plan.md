@@ -5,21 +5,39 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 ## Preparación
 
 1. `npm run test:stack:up` (workflow).
-2. `npm run test:stack:run -- npm run db:seed:test`
+
+No hace falta seed: las pruebas con BD crean y borran su propio esquema temporal.
+
+En los casos con `-t`, Vitest sale con 0 aunque ningún nombre coincida: el resultado solo vale si informa de **al menos 1 test superado**.
 
 ## Comprobaciones generales
 
-### PP-REG-G1 — Calidad
+### PP-REG-G1 — Lint
+- **Pasos**: `npm run test:stack:run -- npm run lint`
+- **Resultado esperado**: salida 0.
 
-- **Pasos**: `npm run test:stack:run -- npm run lint`, `npm run test:stack:run -- npm run typecheck`
-- **Resultado esperado**: ambos con salida 0.
+### PP-REG-G2 — Tipos
+- **Pasos**: `npm run test:stack:run -- npm run typecheck`
+- **Resultado esperado**: salida 0.
+
+### PP-REG-G3 — Tests unitarios
+- **Pasos**: `npm run test:stack:run -- npm test`
+- **Resultado esperado**: salida 0, sin tests omitidos.
+
+### PP-REG-G4 — Tests de integración
+- **Pasos**: `npm run test:stack:run -- npm run test:integration`
+- **Resultado esperado**: salida 0, sin tests omitidos (incluye los de 0a-2, que siguen pasando).
+
+### PP-REG-G5 — Build y versiones
+- **Pasos**: `npm run test:stack:run -- npm run build`, `npm run test:stack:run -- npm run check:versions`, `npm run test:stack:run -- npm run check:specs`
+- **Resultado esperado**: los tres con salida 0.
 
 ## Casos
 
 ### PP-REG-01 — Cambio de hora y de año
 - **Cubre**: CA-REG-01 · **Tipo**: Vitest
-- **Pasos**: `npm run test:stack:run -- npx vitest run packages/shared/src/dates.test.ts`
-- **Resultado esperado**: salida 0; incluye 2026-03-29, 2026-10-25 y el límite 2026/2027.
+- **Pasos**: `npm run test:stack:run -- npx vitest run packages/shared/src/dates.test.ts --reporter=verbose`
+- **Resultado esperado**: salida 0; la salida muestra casos de 2026-03-29, 2026-10-25 y del límite 2026/2027.
 
 ### PP-REG-02 — Ritmo del cliente
 - **Cubre**: CA-REG-02 · **Tipo**: Vitest
@@ -34,47 +52,65 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 ### PP-REG-04 — Una confirmación por pregunta
 - **Cubre**: CA-REG-04 · **Tipo**: Vitest + BD
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/progress.int.test.ts`
-- **Resultado esperado**: salida 0; dos confirmaciones concurrentes dejan 1 fila y el avance sube 1.
+- **Resultado esperado**: salida 0; dos confirmaciones, secuenciales y concurrentes, dejan 1 fila, `created` es `true` una sola vez y el avance sube 1.
 
 ### PP-REG-05 — Barrera de importaciones privadas
-- **Cubre**: CA-REG-05 · **Tipo**: lint
-- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/architecture.test.ts`
-- **Resultado esperado**: salida 0; ningún import de `db/src/private` fuera de las carpetas permitidas.
+- **Cubre**: CA-REG-05 · **Tipo**: Vitest
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/architecture.test.ts packages/db/src/private/index.test.ts`
+- **Resultado esperado**: salida 0; no hay imports de `schema/private` ni de `private/` fuera de lo permitido, los infractores ficticios se detectan y `asOwner` rechaza actores sin membresía activa.
 
-### PP-REG-06 — Endpoints docentes sin campos privados
-- **Cubre**: CA-REG-05 · **Tipo**: Vitest + BD
-- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/privacy.test.ts`
-- **Resultado esperado**: salida 0; recorre todas las rutas `x-audience: staff` como tutor, admin y `platform_admin` sin membresía (este último recibe 403/404 en negocio y nunca un campo privado).
+### PP-REG-06 — Privacidad de las respuestas
+- **Cubre**: CA-REG-05, CA-REG-11 · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/privacy.int.test.ts`
+- **Resultado esperado**: salida 0; sobre la aplicación real, ninguna falta; sobre la aplicación con rutas de prueba que filtran (centinela, clave privada, `platform_admin` con 200, ruta sin sonda), el comprobador informa de cada una.
 
-### PP-REG-07 — Matriz de permisos
-- **Cubre**: CA-REG-06 · **Tipo**: Vitest + BD
-- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/authorize.int.test.ts`
-- **Resultado esperado**: salida 0; pendiente/rechazado/suspendido → 403; recurso de otro hospital → 404.
+### PP-REG-07 — Matriz de permisos y estados
+- **Cubre**: CA-REG-06, CA-REG-11 · **Tipo**: Vitest
+- **Pasos**: `npm run test:stack:run -- npx vitest run packages/shared/src/permissions.test.ts apps/server/test/authorize.test.ts`
+- **Resultado esperado**: salida 0; pendiente/rechazado/suspendido → 403; recurso de otro hospital → 404; `platform_admin` sin membresía → 403 en toda acción de hospital.
 
 ### PP-REG-08 — Nota de simulacro
 - **Cubre**: CA-REG-07 · **Tipo**: Vitest
 - **Pasos**: `npm run test:stack:run -- npx vitest run packages/shared/src/grading.test.ts`
-- **Resultado esperado**: salida 0; 6/10 con 1 en blanco → 6,0.
+- **Resultado esperado**: salida 0; 6 aciertos, 1 en blanco y 3 fallos → 6,0.
 
 ### PP-REG-09 — Puntuación de ranking
 - **Cubre**: CA-REG-08 · **Tipo**: Vitest
 - **Pasos**: `npm run test:stack:run -- npx vitest run packages/shared/src/ranking.test.ts`
-- **Resultado esperado**: salida 0; 225/300 + 6 + 5 + 8 = 34; más aciertos no cambian la cifra.
+- **Resultado esperado**: salida 0; 225/300 + 2 sesiones + 1 curso + 1 comunicación = 34; empates en la misma posición (1, 1, 3).
 
-### PP-REG-10 — Mínimo un administrador
+### PP-REG-10 — Mínimo un administrador (función y disparador)
 - **Cubre**: CA-REG-09, CA-REG-10, CA-PLAT-09 · **Tipo**: Vitest + BD
-- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/admins.int.test.ts apps/server/test/last-admin.concurrent.int.test.ts`
-- **Resultado esperado**: salida 0; un admin suspende a otro (permitido); el último no puede suspenderse, cambiar de rol ni darse de baja (409 `LastAdmin`); dos peticiones concurrentes dejan siempre un admin activo.
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/admins.int.test.ts apps/server/test/last-admin.concurrent.int.test.ts apps/server/test/last-admin.trigger.int.test.ts`
+- **Resultado esperado**: salida 0; con dos admins se puede suspender a uno; quitar al último (suspender, rol, baja) lanza `LastAdmin` (estado 409); en 20 rondas concurrentes queda siempre un admin activo. Los endpoints se prueban en `profiles` (PP-PER-07).
 
-### PP-REG-11 — Preguntas retiradas y simulacros congelados
+### PP-REG-11 — Preguntas retiradas y versiones usadas
 - **Cubre**: CA-REG-12, CA-REG-13 · **Tipo**: Vitest + BD
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/retired.int.test.ts`
-- **Resultado esperado**: salida 0; 225/300 con una retirada con confirmación → 224/299 y la fila de `question_confirmation` sigue en BD; la nota de un simulacro previo no cambia.
+- **Resultado esperado**: salida 0; 225/300 con una retirada confirmada → 224/299 y la fila de `question_confirmation` sigue; tras retirar y editar una pregunta, la nota calculada con los `version_id` originales no cambia. El simulacro guardado se prueba en `practice` (PP-PRA-08).
 
 ### PP-REG-12 — Puntos sin redondear y formato
 - **Cubre**: CA-REG-14 · **Tipo**: Vitest
 - **Pasos**: `npm run test:stack:run -- npx vitest run packages/shared/src/ranking.test.ts -t "formato"`
-- **Resultado esperado**: salida 0; `studyPoints(225,299,20)` conserva todos los decimales y `formatPoints` devuelve 2.
+- **Resultado esperado**: salida 0; `studyPoints(225,299,20)` es igual a `4500/299` y `formatPoints` devuelve `"15,05"`.
+
+### PP-REG-13 — Rutas declaradas y 401
+- **Cubre**: CA-REG-15 · **Tipo**: Vitest
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/routes.test.ts`
+- **Resultado esperado**: salida 0; la aplicación real no tiene faltas; una ruta sin declarar, oculta o creada sin `defineRoute` se detecta; sin actor → 401 aunque se envíen cabeceras de suplantación.
+
+### PP-REG-14 — Contrato publicado y rutas públicas
+- **Cubre**: CA-REG-15 · **Tipo**: curl
+- **Pasos**:
+  1. `npm run test:stack:run -- curl -sS -w " %{http_code}" http://aeris-web:3000/api/openapi.json`
+  2. `npm run test:stack:run -- curl -sS -w " %{http_code}" -H "x-test-actor: admin" http://aeris-web:3000/api/health`
+  3. `npm run test:stack:run -- curl -sS -o /dev/null -w "%{http_code}" http://aeris-web:3000/api/no-existe`
+- **Resultado esperado**: (1) JSON con `"openapi":"3.0.0"` y `200`; (2) `"status":"ok"` y `200`; (3) `404`.
+
+### PP-REG-15 — Promoción de curso
+- **Cubre**: RF-REG-05 (CA-AUT-05) · **Tipo**: Vitest
+- **Pasos**: `npm run test:stack:run -- npx vitest run packages/shared/src/course.test.ts`
+- **Resultado esperado**: salida 0; sube en cada aniversario, tope R5, sin fecha no cambia.
 
 ## Comprobaciones manuales
 
@@ -86,7 +122,7 @@ La hace el workflow.
 
 ## Historial de cambios
 
-- 2026-12-29 — La preparación usa el seed de pruebas `db:seed:test` (#6)
-
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — PP-REG-06/10 reescritos; PP-REG-11/12 nuevos (Q10, Q11, Q13, Q14) (#2)
+- 2026-12-29 — La preparación usa el seed de pruebas `db:seed:test` (#6)
+- 2026-12-29 — Plan reescrito para 0b: sin endpoints ni sesiones (PP-REG-06, 07, 10), PP-REG-G1..G5, PP-REG-13..15; ya no necesita seed (#9)

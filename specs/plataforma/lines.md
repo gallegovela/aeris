@@ -13,8 +13,8 @@ No se crean issues desde #2. El arquitecto decide el reparto.
 
 | Línea | Issues propuestos | Módulos | Depende de |
 | --- | --- | --- | --- |
-| L0 Base | 0a `module:plataforma`: esqueleto monorepo + spike SP-01..06 (criterio de salida: columna «Exacta» rellena) + design tokens + CI + `test:stack` (sin `postgres`/`garage` en el compose; red `gvinfra`) + esquema BD completo (`account`, `membership`, RBAC de asignación, disparador de administradores) + migración + seed (hospitales Valme y `prueba`, cuenta de plataforma, `multi@aeris.example`) (un solo hijo; ver nota); 0b `module:rules-engine` (RBAC `PERMISSIONS`, `assertNotLastAdmin`, fechas, ritmo; **debe cerrarse antes de que 1a use permisos**); 0c `module:files` (Garage); 0d `module:hospitals`; 0e `module:layout` | PLAT, REG, FIL, HOS, NAV | — |
-| L1 Identidad | 1a `module:auth`; 1b `module:profiles`; 1c `module:landing` | M02, M17, M18, M01 | L0 |
+| L0 Base | 0a `module:plataforma`: esqueleto monorepo + spike SP-01..06 (criterio de salida: columna «Exacta» rellena) + design tokens + CI + `test:stack` (sin `postgres`/`garage` en el compose; red `gvinfra`) + esquema BD completo (`account`, `membership`, RBAC de asignación, disparador de administradores) + migración + seed (hospitales Valme y `prueba`, cuenta de plataforma, `multi@aeris.example`) (un solo hijo; ver nota); 0b `module:rules-engine` (RBAC `PERMISSIONS`, `assertNotLastAdmin`, fechas, ritmo, declaración de rutas y barrera de privacidad; **debe cerrarse antes de 1a**); 0c `module:files` (Garage); 0d `module:hospitals`; 0e `module:layout` (0c, 0d y 0e necesitan sesión: van después de 1a) | PLAT, REG, FIL, HOS, NAV | — |
+| L1 Identidad | 1a `module:auth` (incluye `GET /api/me`; depende de 0b, no de 0d); 1b `module:profiles`; 1c `module:landing` | M02, M17, M18, M01 | 0a, 0b |
 | L2 Contenido | 2a `module:modules` (M04–M06); 2b `module:question-bank` (M10, con M05 bibliografía como recurso compartido); 2c `module:library` | M04, M05, M06, M10, M11 | L1 |
 | L3 Residente | 3a `module:practice` (motor + estudio M07 + simulacros M08, un solo hijo); 3b `module:clinical-cases` (M09) | M07, M08, M09, M19 | L2 |
 | L4 Seguimiento y logros | 4a `tracking`; 4b `achievements`; 4c `ranking` (tras 4a y 4b) | M12–M16 | L3 (4a), L1+`files` (4b) |
@@ -24,10 +24,10 @@ No se crean issues desde #2. El arquitecto decide el reparto.
 ```mermaid
 flowchart TD
   L0a[0a esqueleto+spike+BD+seed] --> L0b[0b rules-engine]
-  L0a --> L0c[0c files]
-  L0a --> L0d[0d hospitals]
-  L0b --> L0e[0e layout]
-  L0b & L0d --> L1a[1a auth] --> L1b[1b profiles]
+  L0b --> L1a[1a auth] --> L1b[1b profiles]
+  L1a --> L0c[0c files]
+  L1a --> L0d[0d hospitals]
+  L1a --> L0e[0e layout]
   L1a --> L1c[1c landing]
   L1b --> L2a[2a modules]
   L2a --> L2b[2b question-bank]
@@ -52,6 +52,7 @@ flowchart TD
 - Líneas L2 y 3b pueden avanzar en paralelo tras 2b; 4b es independiente de 3x.
 - Ninguna línea modifica `packages/shared` de otra: si necesita un tipo ajeno, lo importa; si falta, lo pide en el issue.
 - Pruebas globales de módulo (`module-test`) al cerrar cada línea.
+- **Definición de hecho de toda pieza con endpoints** ([rules-engine](../rules-engine/design.md)): rutas declaradas con `defineRoute`, sus sondas en `PROBES` del test de privacidad, y CA-REG-05, 06 y 11 comprobados sobre ellas en su plan de pruebas.
 - **Condición antes de abrir líneas en paralelo**: 0a-2 aísla las ejecuciones simultáneas del stack de pruebas (alias `web` en `gvinfra`, y BD y bucket del entorno compartidos; ver [`design.md`](design.md) §Riesgo: ejecuciones simultáneas). 0a-2 aplica además las reglas de §Datos del entorno compartidos al seed y a los tests.
 - **Condiciones para 0a-2** ([`design.md`](design.md) §Condiciones para 0a-2): (1) decidir cómo aislar las migraciones de ramas sin fusionar, que se quedan en la BD del entorno aunque la PR se rechace (opción: un esquema por ejecución dentro de la BD configurada); (2) revisar, antes de abrir las líneas, los casos de prueba que suponen una BD vacía (p. ej. `seed-once` de `hospitals`).
 
@@ -71,6 +72,7 @@ Línea L0, `module:plataforma`, depende de 0a-2: scripts de copia y restauració
 
 ## Historial de cambios
 
+- 2026-12-29 — Orden de L0 y L1: `auth` depende de 0b y no de `hospitals`; 0c, 0d y 0e tras 1a; `GET /api/me` pasa a `auth`; definición de hecho de las piezas con endpoints (#9)
 - 2026-12-29 — Regla de migraciones entre líneas y pieza 0f de copias (#6)
 - 2026-12-28 — Condiciones para 0a-2: migraciones sin fusionar y planes que suponen una BD vacía (#4)
 - 2026-12-28 — Sin nombres fijos de BD ni bucket: cada entorno usa los de su `.env` (#4)
