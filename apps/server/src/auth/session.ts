@@ -1,5 +1,14 @@
 // Sesión por cookie: única vía para fijar el actor de una petición.
-import { findMemberships, findPlatformRoles, findSession, updateSession } from "@aeris/db";
+import {
+  findCourses,
+  findEnrollments,
+  findMemberships,
+  findPlatformRoles,
+  findSession,
+  type MembershipRecord,
+  updateSession,
+} from "@aeris/db";
+import { type Actor, madridToday, resolveEnrollments } from "@aeris/shared";
 import type { Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { AppDeps } from "../app.js";
@@ -35,6 +44,26 @@ export function clearSessionCookie(c: Context, appUrl: string): void {
   deleteCookie(c, SESSION_COOKIE, cookieOptions(appUrl));
 }
 
+/** La membresía de la sesión, con el curso actual de cada inscripción. */
+async function toActorMembership(
+  db: AppDeps["db"],
+  record: MembershipRecord,
+  now: Date,
+): Promise<NonNullable<Actor["membership"]>> {
+  const { id, hospitalId, isAdmin, status } = record;
+  const [stored, courses] = await Promise.all([
+    findEnrollments(db, hospitalId, id),
+    findCourses(db, hospitalId),
+  ]);
+  return {
+    id,
+    hospitalId,
+    isAdmin,
+    status,
+    enrollments: resolveEnrollments(stored, courses, madridToday(now)),
+  };
+}
+
 export function sessionResolver(deps: { db: AppDeps["db"]; now?: () => Date }): ActorResolver {
   const clock = deps.now ?? (() => new Date());
 
@@ -63,7 +92,7 @@ export function sessionResolver(deps: { db: AppDeps["db"]; now?: () => Date }): 
       const active = memberships.filter((m) => m.status === "active");
       const [only] = active;
       if (active.length === 1 && only) {
-        // Aprobada con la sesión abierta (CA-AUT-16): se guarda.
+        // Aceptada con la sesión abierta (CA-AUT-16): se guarda.
         membership = only;
         changes.activeHospitalId = only.hospitalId;
         changes.activeMembershipId = only.id;
@@ -83,14 +112,7 @@ export function sessionResolver(deps: { db: AppDeps["db"]; now?: () => Date }): 
     return {
       accountId,
       platformRoles,
-      membership: membership
-        ? {
-            id: membership.id,
-            hospitalId: membership.hospitalId,
-            role: membership.role,
-            status: membership.status,
-          }
-        : null,
+      membership: membership ? await toActorMembership(deps.db, membership, now) : null,
       needsHospitalChoice,
     };
   };

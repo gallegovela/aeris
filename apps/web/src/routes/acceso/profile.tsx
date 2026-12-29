@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { type MeResponse, type MembershipRequest, membershipRequestSchema } from "@aeris/shared";
+import { type AcceptInvitation, acceptInvitationSchema, type MeResponse } from "@aeris/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useForm, useWatch } from "react-hook-form";
@@ -8,23 +8,21 @@ import { fieldClass, Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { ME_KEY, useMe } from "../../hooks/use-me";
 import { ApiError, postJson } from "../../lib/api";
+import { grantLines } from "../../lib/grant";
 import { rootRoute } from "../root";
 
-const COURSES = [1, 2, 3, 4, 5];
-
-const optional = <T,>(value: unknown, parse: (value: string) => T) =>
-  typeof value === "string" && value !== "" ? parse(value) : undefined;
-
-function ProfileForm({ requestable }: { requestable: MeResponse["requestable"] }) {
+function ProfileForm({ invitations }: { invitations: MeResponse["invitations"] }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const form = useForm<MembershipRequest>({
-    resolver: zodResolver(membershipRequestSchema),
-    defaultValues: { hospitalId: requestable[0]?.hospitalId, alias: "", role: "resident" },
+  const form = useForm<AcceptInvitation>({
+    resolver: zodResolver(acceptInvitationSchema),
+    defaultValues: { hospitalId: invitations[0]?.hospitalId, alias: "" },
   });
-  const role = useWatch({ control: form.control, name: "role" });
+  const hospitalId = useWatch({ control: form.control, name: "hospitalId" });
+  const selected = invitations.find((i) => i.hospitalId === hospitalId) ?? invitations[0];
+  const resident = selected?.courses.some((c) => c.role === "resident") ?? false;
   const send = useMutation({
-    mutationFn: (data: MembershipRequest) => postJson("/api/memberships/request", data),
+    mutationFn: (data: AcceptInvitation) => postJson("/api/memberships/accept", data),
     onSuccess: async () => {
       await queryClient.resetQueries({ queryKey: ME_KEY });
       await navigate({ to: "/" });
@@ -41,11 +39,11 @@ function ProfileForm({ requestable }: { requestable: MeResponse["requestable"] }
       className="flex flex-col gap-3"
       onSubmit={form.handleSubmit((data) => send.mutate(data))}
     >
-      {requestable.length > 1 ? (
+      {invitations.length > 1 ? (
         <>
           <Label htmlFor="hospitalId">Hospital</Label>
           <select id="hospitalId" className={fieldClass} {...form.register("hospitalId")}>
-            {requestable.map((h) => (
+            {invitations.map((h) => (
               <option key={h.hospitalId} value={h.hospitalId}>
                 {h.hospitalName}
               </option>
@@ -53,7 +51,16 @@ function ProfileForm({ requestable }: { requestable: MeResponse["requestable"] }
           </select>
         </>
       ) : (
-        <p className="font-serif text-xl text-ink">{requestable[0]?.hospitalName}</p>
+        <p className="font-serif text-xl text-ink">{selected?.hospitalName}</p>
+      )}
+
+      {selected && (
+        <div>
+          <p className="text-muted">Te han invitado como</p>
+          {grantLines(selected.isAdmin, selected.courses).map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
       )}
 
       <Label htmlFor="alias">Alias</Label>
@@ -64,38 +71,15 @@ function ProfileForm({ requestable }: { requestable: MeResponse["requestable"] }
         </p>
       )}
 
-      <Label htmlFor="role">Rol</Label>
-      <select id="role" className={fieldClass} {...form.register("role")}>
-        <option value="resident">Residente</option>
-        <option value="tutor">Tutor</option>
-      </select>
-
-      {role === "resident" && (
+      {resident && (
         <>
-          <Label htmlFor="course">Curso actual</Label>
-          <select
-            id="course"
-            className={fieldClass}
-            {...form.register("course", { setValueAs: (v) => optional(v, Number) })}
-          >
-            <option value="">Elige tu curso</option>
-            {COURSES.map((course) => (
-              <option key={course} value={course}>
-                R{course}
-              </option>
-            ))}
-          </select>
-          {errors.course && (
-            <p role="alert" className="text-sm text-danger">
-              Elige tu curso.
-            </p>
-          )}
-
           <Label htmlFor="joinDate">Fecha de incorporación (opcional)</Label>
           <Input
             id="joinDate"
             type="date"
-            {...form.register("joinDate", { setValueAs: (v) => optional(v, String) })}
+            {...form.register("joinDate", {
+              setValueAs: (v: unknown) => (typeof v === "string" && v !== "" ? v : undefined),
+            })}
           />
           {errors.joinDate && (
             <p role="alert" className="text-sm text-danger">
@@ -111,7 +95,7 @@ function ProfileForm({ requestable }: { requestable: MeResponse["requestable"] }
         </p>
       )}
       <Button type="submit" disabled={send.isPending}>
-        Enviar solicitud
+        Crear mi perfil
       </Button>
     </form>
   );
@@ -131,10 +115,10 @@ function ProfilePage() {
           {me.error.message}
         </p>
       )}
-      {me.data && me.data.requestable.length > 0 && (
-        <ProfileForm requestable={me.data.requestable} />
+      {me.data && me.data.invitations.length > 0 && (
+        <ProfileForm invitations={me.data.invitations} />
       )}
-      {me.data && me.data.requestable.length === 0 && (
+      {me.data && me.data.invitations.length === 0 && (
         <>
           <p>No tienes ninguna invitación pendiente.</p>
           <Link to="/" className="text-primary underline">

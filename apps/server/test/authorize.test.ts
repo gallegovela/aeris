@@ -22,8 +22,6 @@ const resource = vi.fn(async (c: { req: { param: (name: string) => string | unde
 const actors = {
   resident: memberActor(),
   tutor: memberActor({ role: "tutor" }),
-  pending: memberActor({ status: "pending" }),
-  rejected: memberActor({ status: "rejected" }),
   suspended: memberActor({ status: "suspended" }),
   unchosen: { ...platformActor(), platformRoles: [], needsHospitalChoice: true },
   platform: platformActor(),
@@ -105,8 +103,8 @@ describe("authorize", () => {
     expect((await send("resident", "/item/propio")).status).toBe(200);
   });
 
-  it.each(["pending", "rejected", "suspended"])("un perfil %s recibe 403", async (who) => {
-    const { status, body } = await send(who, "/item/propio");
+  it("un perfil suspendido recibe 403", async () => {
+    const { status, body } = await send("suspended", "/item/propio");
 
     expect(status).toBe(403);
     expect(body.error).toBe("ProfileNotActive");

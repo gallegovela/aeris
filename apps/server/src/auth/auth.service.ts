@@ -1,26 +1,30 @@
-// Acceso por enlace, cambio de hospital y solicitud de perfil.
+// Acceso por enlace, cambio de hospital y aceptación de invitaciones.
 import {
   canReceiveLink,
   consumeMagicLink,
+  createMember,
   createSession,
   deleteSession,
   ensureAccount,
   findAccount,
-  findInvitedHospitals,
+  findCourses,
+  findMembership,
   findMemberships,
   findSession,
   insertMagicLink,
   isUniqueViolation,
+  lockInvitation,
   markEmailVerified,
-  requestMembership,
+  markInvitationUsed,
 } from "@aeris/db";
 import {
+  type AcceptInvitation,
   type Actor,
-  courseAtJoin,
+  courseIdAtJoin,
   DomainError,
   madridToday,
-  type MembershipRequest,
   type MembershipView,
+  validateGrant,
 } from "@aeris/shared";
 import { sql } from "drizzle-orm";
 import type { AppDeps } from "../app.js";
@@ -139,42 +143,59 @@ export async function switchHospital(
   return created.token;
 }
 
-export async function requestProfile(
+/**
+ * Crea la membresía activa con lo que concede la invitación (RF-CUR-05); del
+ * cliente solo llegan el hospital, el alias y la fecha de incorporación.
+ */
+export async function acceptInvitation(
   deps: AuthDeps,
   actor: Actor,
-  input: MembershipRequest,
+  input: AcceptInvitation,
 ): Promise<MembershipView> {
-  const account = await findAccount(deps.db, actor.accountId);
-  if (!account) throw new DomainError("Unauthenticated");
+  const now = deps.now();
+  const today = madridToday(now);
+  const { hospitalId, alias } = input;
 
-  // Único caso en que se acepta un hospital del cliente: se valida con la invitación.
-  const invited = await findInvitedHospitals(deps.db, account.email);
-  if (!invited.some((i) => i.hospitalId === input.hospitalId)) {
-    throw new DomainError("NotInvited");
-  }
-
-  const today = madridToday(deps.now());
-  const resident = input.role === "resident" && input.course !== undefined;
-  const joinDate = resident ? (input.joinDate ?? null) : null;
-  let course: number | null = null;
-  if (resident) {
-    course = courseAtJoin(input.course as number, joinDate, today);
-    if (course === null) throw new DomainError("CourseMismatch");
-  }
-
-  const data = {
-    hospitalId: input.hospitalId,
-    alias: input.alias,
-    role: input.role,
-    course,
-    joinDate,
-  };
   try {
-    const result = await deps.db.transaction((tx) =>
-      requestMembership(tx, { ...data, accountId: account.id }),
-    );
-    if (result.outcome === "exists") throw new DomainError("AlreadyMember");
-    return toMembershipView({ ...data, id: result.id, status: "pending" }, today);
+    return await deps.db.transaction(async (tx) => {
+      const account = await findAccount(tx, actor.accountId);
+      if (!account) throw new DomainError("Unauthenticated");
+
+      // Único caso en que se acepta un hospital del cliente: se valida con la invitación.
+      const invitation = await lockInvitation(tx, hospitalId, account.email);
+      // Una invitación nunca modifica ni reactiva una membresía que ya existe.
+      if (await findMembership(tx, hospitalId, account.id)) {
+        throw new DomainError("AlreadyMember");
+      }
+      if (!invitation) throw new DomainError("NotInvited");
+
+      const courses = await findCourses(tx, hospitalId);
+      const { isAdmin } = invitation;
+      if (!validateGrant({ admin: isAdmin, courses: invitation.courses })) {
+        throw new DomainError("NotInvited");
+      }
+      const enrollments = invitation.courses.map((granted) => {
+        if (granted.role !== "resident") return { ...granted, joinDate: null };
+        const joinDate = input.joinDate ?? null;
+        const courseId = courseIdAtJoin(granted.courseId, joinDate, courses, today);
+        if (courseId === null) throw new DomainError("CourseMismatch");
+        return { ...granted, courseId, joinDate };
+      });
+
+      const { id } = await createMember(tx, {
+        hospitalId,
+        accountId: account.id,
+        alias,
+        isAdmin,
+        enrollments,
+      });
+      await markInvitationUsed(tx, hospitalId, invitation.id, now);
+      return toMembershipView(
+        tx,
+        { id, hospitalId, alias, isAdmin, status: "active" },
+        today,
+      );
+    });
   } catch (error) {
     if (isUniqueViolation(error, "membership_hospital_id_alias_uq")) {
       throw new DomainError("AliasTaken");

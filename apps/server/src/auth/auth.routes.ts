@@ -1,7 +1,7 @@
 import {
+  acceptInvitationSchema,
   DomainError,
   magicLinkRequestSchema,
-  membershipRequestSchema,
   membershipSchema,
   redeemRequestSchema,
   switchHospitalRequestSchema,
@@ -12,11 +12,11 @@ import { getCookie } from "hono/cookie";
 import type { AppDeps } from "../app.js";
 import { createRouter, defineRoute } from "../http/route.js";
 import {
+  acceptInvitation,
   type AuthDeps,
   issueMagicLink,
   logout,
   redeemToken,
-  requestProfile,
   switchHospital,
 } from "./auth.service.js";
 import { clientIp } from "./client-ip.js";
@@ -116,16 +116,16 @@ export function authRoutes(app: AppDeps): OpenAPIHono {
     defineRoute({
       ...own,
       method: "post",
-      path: "/memberships/request",
-      request: json(membershipRequestSchema),
+      path: "/memberships/accept",
+      request: json(acceptInvitationSchema),
       responses: {
         201: {
-          description: "Solicitud pendiente",
+          description: "Invitación aceptada: membresía activa",
           content: { "application/json": { schema: membershipSchema } },
         },
       },
     }),
-    async (c) => c.json(await requestProfile(deps, actorOf(c), c.req.valid("json")), 201),
+    async (c) => c.json(await acceptInvitation(deps, actorOf(c), c.req.valid("json")), 201),
   );
 
   return router;

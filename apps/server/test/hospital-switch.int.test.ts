@@ -88,22 +88,19 @@ describe("hospital activo", () => {
   });
 
   // Cubre: CA-AUT-16
-  it("una solicitud aprobada después se usa sin volver a entrar", async () => {
+  it("una invitación aceptada después se usa sin volver a entrar", async () => {
     await withAuth(async (h) => {
       const a = await h.hospital("a");
       const email = uniqueEmail("nuevo");
       await h.invite(a.id, email);
       const cookie = await h.signIn(email);
       expect((await h.call("/api/test/module", { cookie })).status).toBe(403);
-      const created = await h.call("/api/memberships/request", {
+      const created = await h.call("/api/memberships/accept", {
         method: "POST",
         cookie,
-        body: { hospitalId: a.id, alias: "Nuevo", role: "tutor" },
+        body: { hospitalId: a.id, alias: "Nuevo" },
       });
       expect(created.status).toBe(201);
-      expect((await h.call("/api/test/module", { cookie })).status).toBe(403);
-
-      await h.db.update(membership).set({ status: "active" }).where(eq(membership.alias, "Nuevo"));
 
       expect((await h.call("/api/test/module", { cookie })).body).toEqual({ hospitalId: a.id });
       const [stored] = await h.db.select().from(session);

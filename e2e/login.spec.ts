@@ -80,20 +80,25 @@ test("abrir el enlace no consume el token", async ({ page, context, request }) =
   await enter(page, url);
 });
 
-// Cubre: CA-AUT-15
-test("solicitud de perfil de un invitado", async ({ page, request }) => {
+const RESIDENT_R2 = "Residente · R2 · Cirugía General y Digestiva";
+const RESIDENT_R1 = "Residente · R1 · Cirugía General y Digestiva";
+
+// Cubre: CA-AUT-15, CA-CUR-02
+test("invitado residente: pone su alias y queda activo", async ({ page, request }) => {
   const email = uniqueEmail("perfil");
   await inviteToValme(email);
   await enter(page, await askForLink(page, request, email));
 
   await page.getByRole("link", { name: "Crear mi perfil" }).click();
+  await expect(line(page, "Te han invitado como")).toBeVisible();
+  await expect(line(page, RESIDENT_R2)).toBeVisible();
+  await expect(page.getByLabel("Rol")).toHaveCount(0);
+  await expect(page.getByLabel("Curso actual")).toHaveCount(0);
+  await expect(page.getByLabel("Fecha de incorporación (opcional)")).toBeVisible();
   await page.getByLabel("Alias").fill(email.slice(0, 15));
-  await page.getByRole("button", { name: "Enviar solicitud" }).click();
-  await expect(page.getByText("Elige tu curso.", { exact: true })).toBeVisible();
-  await page.getByLabel("Curso actual").selectOption({ label: "R2" });
-  await page.getByRole("button", { name: "Enviar solicitud" }).click();
+  await page.getByRole("button", { name: "Crear mi perfil" }).click();
 
-  await expect(line(page, "Solicitud pendiente")).toBeVisible();
+  await expect(line(page, RESIDENT_R2)).toBeVisible();
   await expect(line(page, VALME)).toBeVisible();
   await expect(page.getByRole("link", { name: "Crear mi perfil" })).toHaveCount(0);
 });
@@ -105,9 +110,9 @@ test("elegir hospital con una cuenta de dos", async ({ page, request }) => {
 
   await page.getByRole("button", { name: "Hospital de Prueba" }).click();
   await expect(line(page, "Hospital de Prueba")).toBeVisible();
-  await expect(line(page, "Residente")).toBeVisible();
+  await expect(line(page, RESIDENT_R1)).toBeVisible();
 
   await page.getByRole("button", { name: VALME }).click();
   await expect(line(page, VALME)).toBeVisible();
-  await expect(line(page, "Residente")).toBeVisible();
+  await expect(line(page, RESIDENT_R1)).toBeVisible();
 });

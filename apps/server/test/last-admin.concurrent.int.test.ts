@@ -44,7 +44,7 @@ const activeAdmins = (f: Fixture) =>
     .where(
       and(
         eq(membership.hospitalId, f.hospitalId),
-        eq(membership.role, "admin"),
+        eq(membership.isAdmin, true),
         eq(membership.status, "active"),
       ),
     );
@@ -52,7 +52,7 @@ const activeAdmins = (f: Fixture) =>
 const restore = (f: Fixture, ids: string[]) =>
   f.db
     .update(membership)
-    .set({ status: "active", role: "admin" })
+    .set({ status: "active", isAdmin: true })
     .where(inArray(membership.id, ids));
 
 const lastAdmin = (result: PromiseSettledResult<void>) =>
