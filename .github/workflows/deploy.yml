@@ -29,7 +29,7 @@ concurrency:
 
 jobs:
   deploy:
-    runs-on: ionos-l1-claude
+    runs-on: ionos-l1-docker
     environment: prod
     env:
       # Fixed, so every deploy replaces the containers of the previous one.
