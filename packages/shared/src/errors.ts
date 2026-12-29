@@ -9,6 +9,16 @@ export const ERRORS = {
   LastAdmin: { status: 409, message: "El hospital no puede quedarse sin administrador activo." },
   NoActiveHospital: { status: 409, message: "Elige un hospital para continuar." },
   ValidationError: { status: 422, message: "Revisa los datos enviados." },
+  RateLimited: { status: 429, message: "Demasiados intentos. Inténtalo más tarde." },
+  InvalidToken: { status: 400, message: "El enlace no es válido o ha caducado." },
+  NotInvited: { status: 403, message: "No tienes invitación para ese hospital." },
+  NotAMember: { status: 403, message: "No perteneces a ese hospital." },
+  AliasTaken: { status: 409, message: "Ese alias ya está en uso." },
+  AlreadyMember: { status: 409, message: "Ya tienes un perfil o una solicitud en ese hospital." },
+  CourseMismatch: {
+    status: 422,
+    message: "La fecha de incorporación no encaja con el curso indicado.",
+  },
 } as const;
 
 export type ErrorCode = keyof typeof ERRORS;
