@@ -8,6 +8,11 @@
       "aeris-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./private": {
+      "aeris-source": "./src/private/index.ts",
+      "types": "./dist/private/index.d.ts",
+      "default": "./dist/private/index.js"
     }
   },
   "scripts": {
@@ -15,6 +20,7 @@
     "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
+    "@aeris/shared": "*",
     "drizzle-orm": "0.45.4",
     "pg": "8.23.1"
   },

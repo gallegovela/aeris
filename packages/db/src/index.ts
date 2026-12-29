@@ -1,4 +1,6 @@
+export { assertNotLastAdmin, isMinAdminViolation } from "./admins.js";
 export { defaultAlias } from "./alias.js";
+export { getVersionKeys, moduleProgress, recordConfirmation } from "./progress.js";
 export { createDb, createPool } from "./client.js";
 export { AdminsRequired, ensureAccount, insertHospitalWithAdmins, type Tx } from "./hospitals.js";
 export { uuidv7 } from "./id.js";
