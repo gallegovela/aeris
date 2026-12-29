@@ -31,7 +31,7 @@ function createHospital(pool: Pool, slug: string, admins = 1) {
 
 const activeAdmins = async (pool: Pool, hospitalId: string) => {
   const result = await pool.query<{ total: number }>(
-    "select count(*)::int as total from membership where hospital_id = $1 and role = 'admin' and status = 'active'",
+    "select count(*)::int as total from membership where hospital_id = $1 and is_admin and status = 'active'",
     [hospitalId],
   );
   return result.rows[0]?.total;
@@ -48,7 +48,7 @@ describe("disparador de administradores mínimos", () => {
         pool.query("update membership set status = 'suspended' where id = $1", [id]),
       ).rejects.toMatchObject(rejected);
       await expect(
-        pool.query("update membership set role = 'tutor' where id = $1", [id]),
+        pool.query("update membership set is_admin = false where id = $1", [id]),
       ).rejects.toMatchObject(rejected);
       await expect(pool.query("delete from membership where id = $1", [id])).rejects.toMatchObject(
         rejected,
@@ -119,6 +119,9 @@ describe("disparador de administradores mínimos", () => {
       try {
         await client.query("begin");
         await client.query("delete from membership where hospital_id = $1", [removed.hospitalId]);
+        // Sin borrado en cascada: el alta crea también su itinerario y sus cursos.
+        await client.query("delete from course where hospital_id = $1", [removed.hospitalId]);
+        await client.query("delete from itinerary where hospital_id = $1", [removed.hospitalId]);
         await client.query("delete from hospital where id = $1", [removed.hospitalId]);
         await client.query("commit");
       } finally {

@@ -5,13 +5,21 @@ import { createRoute, Link } from "@tanstack/react-router";
 import { Button } from "../components/ui/button";
 import { ME_KEY, useMe } from "../hooks/use-me";
 import { postJson } from "../lib/api";
+import { grantLines } from "../lib/grant";
 import { rootRoute } from "./root";
 
-const ROLES = { resident: "Residente", tutor: "Tutor", admin: "Administrador" } as const;
-
-function statusText(membership: NonNullable<MeResponse["membership"]>): string {
-  if (membership.status === "active") return ROLES[membership.role];
-  return membership.status === "pending" ? "Solicitud pendiente" : "Acceso no disponible";
+/** Una línea por concesión. */
+function Membership({ membership }: { membership: NonNullable<MeResponse["membership"]> }) {
+  if (membership.status !== "active") return <p>Acceso no disponible</p>;
+  const lines = grantLines(membership.isAdmin, membership.enrollments);
+  if (lines.length === 0) return <p>Sin cursos asignados</p>;
+  return (
+    <>
+      {lines.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+    </>
+  );
 }
 
 function Session({ me }: { me: MeResponse }) {
@@ -32,7 +40,7 @@ function Session({ me }: { me: MeResponse }) {
     <>
       <p className="text-muted">Sesión iniciada</p>
       {me.hospital && <p className="font-serif text-xl text-ink">{me.hospital.name}</p>}
-      {me.membership && <p>{statusText(me.membership)}</p>}
+      {me.membership && <Membership membership={me.membership} />}
       {!me.membership && me.platformRoles.includes("platform_admin") && <p>Plataforma</p>}
       {!me.membership && active.length > 1 && <p>Elige un hospital</p>}
       {active.length > 1 && (
@@ -50,7 +58,7 @@ function Session({ me }: { me: MeResponse }) {
           ))}
         </div>
       )}
-      {me.requestable.length > 0 && (
+      {me.invitations.length > 0 && (
         <Button asChild>
           <Link to="/acceso/perfil">Crear mi perfil</Link>
         </Button>

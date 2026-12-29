@@ -1,6 +1,7 @@
 import type pg from "pg";
 import { describe, expect, it } from "vitest";
 import { createDb, createPool } from "./client.js";
+import { findCourses } from "./courses.js";
 import { insertHospitalWithAdmins } from "./hospitals.js";
 import { uuidv7 } from "./id.js";
 import { runMigrations } from "./migrate.js";
@@ -32,10 +33,14 @@ async function seedHospital(pool: pg.Pool, slug: string) {
   const moduleId = uuidv7();
   const questionId = uuidv7();
   const versionId = uuidv7();
-  await pool.query("insert into module (id, hospital_id, name, cover) values ($1, $2, 'M', 1)", [
-    moduleId,
-    hospitalId,
-  ]);
+  // El itinerario y sus cursos los crea el alta del hospital.
+  const [course] = await findCourses(createDb(pool), hospitalId);
+  if (!course) throw new Error("El hospital no tiene cursos");
+  const { itineraryId, id: courseId } = course;
+  await pool.query(
+    "insert into module (id, hospital_id, itinerary_id, name, cover) values ($1, $2, $3, 'M', 1)",
+    [moduleId, hospitalId, itineraryId],
+  );
   await pool.query(
     "insert into question (id, hospital_id, module_id, position, topic) values ($1, $2, $3, 1, 'T')",
     [questionId, hospitalId, moduleId],
@@ -45,7 +50,15 @@ async function seedHospital(pool: pg.Pool, slug: string) {
      values ($1, $2, $3, 1, 'E', '["a","b"]', 'A', 'C')`,
     [versionId, hospitalId, questionId],
   );
-  return { hospitalId, membershipId: membershipIds[0] ?? "", moduleId, questionId, versionId };
+  return {
+    hospitalId,
+    membershipId: membershipIds[0] ?? "",
+    itineraryId,
+    courseId,
+    moduleId,
+    questionId,
+    versionId,
+  };
 }
 
 // Cubre: CA-PLAT-18
@@ -148,6 +161,57 @@ describe("aislamiento entre hospitales", () => {
           [confirmationId, b.hospitalId, b.membershipId],
         ),
       ).rejects.toMatchObject(rejected);
+    });
+  });
+
+  // Cubre: RF-CUR-01, RF-CUR-08
+  it("cursos: ni de otro hospital ni, en un módulo, de otro itinerario", async () => {
+    await withMigrated(async (pool) => {
+      const a = await seedHospital(pool, "uno");
+      const b = await seedHospital(pool, "dos");
+      const rejected = { code: "23503" };
+
+      await expect(
+        pool.query(
+          `insert into enrollment (id, hospital_id, membership_id, itinerary_id, course_id, role)
+           values ($1, $2, $3, $4, $5, 'tutor')`,
+          [uuidv7(), a.hospitalId, a.membershipId, b.itineraryId, b.courseId],
+        ),
+      ).rejects.toMatchObject(rejected);
+
+      const invitationId = uuidv7();
+      await pool.query(
+        "insert into invitation (id, hospital_id, email) values ($1, $2, 'x@fixture.example')",
+        [invitationId, a.hospitalId],
+      );
+      await expect(
+        pool.query(
+          `insert into invitation_course (hospital_id, invitation_id, itinerary_id, course_id, role)
+           values ($1, $2, $3, $4, 'resident')`,
+          [a.hospitalId, invitationId, b.itineraryId, b.courseId],
+        ),
+      ).rejects.toMatchObject(rejected);
+
+      const second = uuidv7();
+      const secondCourse = uuidv7();
+      await pool.query("insert into itinerary (id, hospital_id, name) values ($1, $2, 'Otro')", [
+        second,
+        a.hospitalId,
+      ]);
+      await pool.query(
+        `insert into course (id, hospital_id, itinerary_id, position, name)
+         values ($1, $2, $3, 1, 'R1')`,
+        [secondCourse, a.hospitalId, second],
+      );
+      for (const itineraryId of [a.itineraryId, second]) {
+        await expect(
+          pool.query(
+            `insert into module_course (hospital_id, itinerary_id, module_id, course_id)
+             values ($1, $2, $3, $4)`,
+            [a.hospitalId, itineraryId, a.moduleId, secondCourse],
+          ),
+        ).rejects.toMatchObject(rejected);
+      }
     });
   });
 });

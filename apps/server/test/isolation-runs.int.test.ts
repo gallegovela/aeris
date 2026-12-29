@@ -72,8 +72,16 @@ describe("ejecuciones simultáneas", () => {
             expect(objects.tables).toEqual(
               expect.arrayContaining(["hospital", "membership", "__drizzle_migrations"]),
             );
-            expect(objects.functions).toEqual(["assert_hospital_has_admin"]);
-            expect(objects.triggers).toEqual(["hospital_min_admin", "membership_min_admin"]);
+            expect(objects.functions).toEqual([
+              "assert_admin_not_resident",
+              "assert_hospital_has_admin",
+            ]);
+            expect(objects.triggers).toEqual([
+              "enrollment_admin_not_resident",
+              "hospital_min_admin",
+              "membership_admin_not_resident",
+              "membership_min_admin",
+            ]);
           }
           expect(first.tables).not.toContain("extra_run");
           expect(second.tables).toContain("extra_run");

@@ -4,7 +4,9 @@ import {
   clinicalCaseVersion,
   createDb,
   createPool,
+  enrollment,
   ensureAccount,
+  findCourses,
   insertHospitalWithAdmins,
   membership,
   question,
@@ -14,7 +16,7 @@ import {
   studyModule,
   uuidv7,
 } from "@aeris/db";
-import type { Actor, Role } from "@aeris/shared";
+import type { Actor, Enrollment, EnrollmentRole } from "@aeris/shared";
 import { eq } from "drizzle-orm";
 import {
   attempt,
@@ -58,7 +60,10 @@ export async function createModule(
   size: number,
 ): Promise<{ moduleId: string; questions: FixtureQuestion[] }> {
   const moduleId = uuidv7();
-  await db.insert(studyModule).values({ id: moduleId, hospitalId, name: "Módulo ficticio", cover: 1 });
+  const { itineraryId } = await firstCourse(db, hospitalId);
+  await db
+    .insert(studyModule)
+    .values({ id: moduleId, hospitalId, itineraryId, name: "Módulo ficticio", cover: 1 });
 
   const questions = Array.from({ length: size }, () => ({ id: uuidv7(), versionId: uuidv7() }));
   await db.insert(question).values(
@@ -88,13 +93,25 @@ export async function createModule(
   return { moduleId, questions };
 }
 
-async function addMember(db: Database, hospitalId: string, role: Role, name: string) {
+/** R1 del itinerario por defecto, que crea el alta del hospital. */
+async function firstCourse(db: Database, hospitalId: string) {
+  const [first] = await findCourses(db, hospitalId);
+  if (!first) throw new Error("El hospital no tiene cursos");
+  return { itineraryId: first.itineraryId, courseId: first.id };
+}
+
+/** Miembro inscrito en R1 con ese rol. */
+async function addMember(db: Database, hospitalId: string, role: EnrollmentRole, name: string) {
   const id = uuidv7();
   const accountId = await db.transaction((tx) => ensureAccount(tx, `${name}@fixture.example`));
   await db
     .insert(membership)
-    .values({ id, hospitalId, accountId, alias: name, role, status: "active" });
-  return { id, accountId };
+    .values({ id, hospitalId, accountId, alias: name, status: "active" });
+  const course = await firstCourse(db, hospitalId);
+  await db
+    .insert(enrollment)
+    .values({ ...course, id: uuidv7(), hospitalId, membershipId: id, role });
+  return { id, accountId, enrollments: [{ ...course, role }] };
 }
 
 async function createCaseVersions(db: Database, hospitalId: string, moduleId: string) {
@@ -251,8 +268,17 @@ async function seed(db: Database, size: number): Promise<Fixture> {
   }));
   await db.insert(questionConfirmation).values(confirmations);
 
-  const actor = (role: Role, member: { id: string; accountId?: string }) =>
-    memberActor({ role, hospitalId, membershipId: member.id, accountId: member.accountId });
+  const actor = (
+    role: "resident" | "tutor" | "admin",
+    member: { id: string; accountId?: string; enrollments?: Enrollment[] },
+  ) =>
+    memberActor({
+      role,
+      hospitalId,
+      membershipId: member.id,
+      accountId: member.accountId,
+      enrollments: member.enrollments,
+    });
 
   const fixture: Omit<Fixture, "setPrivateState"> = {
     db,

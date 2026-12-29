@@ -14,6 +14,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { file, hospital, membership } from "./core.js";
+import { itinerary } from "./courses.js";
 
 const instant = (name: string) => timestamp(name, { withTimezone: true });
 
@@ -76,9 +77,15 @@ export const rubric = pgTable(
     year: smallint("year").notNull(),
     studyPoints: numeric("study_points").notNull(),
     weights: jsonb("weights").$type<Record<string, number>>().notNull(),
+    itineraryId: uuid("itinerary_id").notNull(),
   },
   (t) => [
-    primaryKey({ name: "rubric_pk", columns: [t.hospitalId, t.year] }),
+    primaryKey({ name: "rubric_pk", columns: [t.hospitalId, t.itineraryId, t.year] }),
+    foreignKey({
+      name: "rubric_itinerary_id_fk",
+      columns: [t.hospitalId, t.itineraryId],
+      foreignColumns: [itinerary.hospitalId, itinerary.id],
+    }),
     foreignKey({
       name: "rubric_hospital_id_fk",
       columns: [t.hospitalId],

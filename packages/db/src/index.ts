@@ -1,6 +1,14 @@
 export { assertNotLastAdmin, isMinAdminViolation } from "./admins.js";
 export { defaultAlias } from "./alias.js";
 export * from "./auth.js";
+export {
+  addEnrollment,
+  type CourseRecord,
+  type EnrollmentRecord,
+  findCourses,
+  findEnrollments,
+  insertDefaultItinerary,
+} from "./courses.js";
 export { getVersionKeys, moduleProgress, recordConfirmation } from "./progress.js";
 export { createDb, createPool } from "./client.js";
 export { AdminsRequired, ensureAccount, insertHospitalWithAdmins, type Tx } from "./hospitals.js";

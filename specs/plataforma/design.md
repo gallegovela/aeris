@@ -44,8 +44,8 @@ Nombres de host en `gvinfra`: PostgreSQL es `shared-postgres` (decisión del res
 
 ## Autenticación y sesiones (RF-PLAT-05)
 
-1. `POST /api/auth/magic-link {email}` responde siempre 202 (no revela si está invitado). Si el correo tiene una `invitation` activa en algún hospital, una `membership` `pending` o `active`, o una `platform_role_assignment`, se crea `magic_link` (token 32 bytes aleatorios, SHA-256, TTL 15 min, un uso) y se envía el enlace.
-2. El enlace abre una pantalla con el botón «Entrar» (el token va en el fragmento de la URL); `POST /api/auth/redeem` canjea, crea la `account` si no existe, marca el correo verificado y crea `session` (cookie `aeris_session`, `HttpOnly; SameSite=Lax` y `Secure` si `APP_URL` es `https`, 12 h con renovación deslizante, máximo 30 días). **No crea membresías**: se crean al enviar la solicitud de perfil (ver [`auth`](../auth/design.md), #11).
+1. `POST /api/auth/magic-link {email}` responde siempre 202 (no revela si está invitado). Si el correo tiene una `invitation` activa (ni retirada ni usada) en algún hospital, una `membership` `active`, o una `platform_role_assignment`, se crea `magic_link` (token 32 bytes aleatorios, SHA-256, TTL 15 min, un uso) y se envía el enlace.
+2. El enlace abre una pantalla con el botón «Entrar» (el token va en el fragmento de la URL); `POST /api/auth/redeem` canjea, crea la `account` si no existe, marca el correo verificado y crea `session` (cookie `aeris_session`, `HttpOnly; SameSite=Lax` y `Secure` si `APP_URL` es `https`, 12 h con renovación deslizante, máximo 30 días). **No crea membresías**: se crean, ya activas, al aceptar la invitación (ver [`courses`](../courses/design.md), #13).
 3. **Hospital activo (Q9)**: si la cuenta tiene **una** membresía activa, la sesión nace con ese hospital; si tiene **varias**, nace sin hospital y la interfaz muestra el selector (no se recuerda el último usado; propuesta por defecto); si solo tiene rol de plataforma, no necesita hospital. `POST /api/session/switch {hospitalId}` valida la membresía activa y **emite una sesión nueva** (cookie nueva, la anterior se invalida): ninguna consulta usa un `hospital_id` enviado por el cliente. Sin hospital activo, los endpoints de negocio responden 409 `NoActiveHospital`.
 4. Límite de 5 solicitudes/hora por correo y 20/hora por IP (tabla en BD; sin dependencia extra).
 5. **Baja completa** = `membership.status='suspended'` + `invitation.revoked_at` de ese hospital + borrar las sesiones activas en ese hospital.
@@ -95,7 +95,7 @@ Ejemplo del cliente: 300 preguntas, inicio D0, límite D100, hoy D50 → `expect
 
 ## Ranking (M16, Q3)
 
-`studyPoints = studyWeight × Σ done_in_year / Σ total` sobre los módulos **obligatorios** activos del hospital cuyo plazo toque el año (o sin plazo y publicados); `done_in_year` = confirmaciones con `confirmed_year = año` de preguntas **no retiradas**. Total = Σ preguntas vigentes (no retiradas) de esos módulos. Puntos = `studyPoints + Σ validados del año × peso`. **Sin redondeo al calcular** (`numeric`); solo al mostrar, a 2 decimales con `formatPoints` (Q13, decidido). Ranking por hospital, solo membresías `resident` activas. Ejemplo: 225/300 → 15; +6 +5 +8 = 34.
+`studyPoints = studyWeight × Σ done_in_year / Σ total` sobre los módulos **obligatorios** activos del itinerario (#13) cuyo plazo toque el año (o sin plazo y publicados); `done_in_year` = confirmaciones con `confirmed_year = año` de preguntas **no retiradas**. Total = Σ preguntas vigentes (no retiradas) de esos módulos. Puntos = `studyPoints + Σ validados del año × peso`. **Sin redondeo al calcular** (`numeric`); solo al mostrar, a 2 decimales con `formatPoints` (Q13, decidido). Ranking por itinerario, con todos sus cursos; solo residentes inscritos con membresía activa (#13). Ejemplo: 225/300 → 15; +6 +5 +8 = 34.
 
 ## Ficheros (D8, ver `files`)
 
@@ -449,6 +449,8 @@ CREATE CONSTRAINT TRIGGER hospital_min_admin AFTER INSERT OR UPDATE OF status ON
 - Esa garantía **solo vale en `READ COMMITTED`** (el nivel por defecto): en `REPEATABLE READ`, la segunda transacción miraría una instantánea antigua y ambas podrían confirmar, dejando cero administradores. **Las transacciones que escriben en `membership` usan el nivel por defecto**; no se les pasa `isolationLevel`.
 - El disparador sobre `hospital` impide crear o reactivar un hospital sin administrador. Borrar un hospital con sus membresías en la misma transacción está permitido (lo usan las pruebas para limpiar lo suyo).
 
+> #13 añade las migraciones `0002`–`0004`, sustituye `role = 'admin'` por `is_admin` en los disparadores, da itinerario R1–R5 a cada alta de hospital y adapta el seed de pruebas: ver [courses/design](../courses/design.md).
+
 ### Aislamiento entre ejecuciones
 
 - **Esquema**: `DB_SCHEMA` (opcional; por defecto `public`; vacío o no válido → la configuración falla). `Config` añade `dbSchema`. La usan la aplicación, los CLI, los seeds y las pruebas. Producción y desarrollo normal no la definen. No se añade a las plantillas como clave.
@@ -608,6 +610,7 @@ El proyecto Vitest `integration` pasa a `include: ["{apps,packages}/**/*.int.tes
 
 ## Historial de cambios
 
+- 2026-12-29 — Autenticación sin solicitud de perfil, ranking por itinerario y remisión a `courses` para las migraciones `0002`–`0004` (#13)
 - 2026-12-29 — Autenticación: canje con `POST`, sin membresía al canjear, quién recibe enlace y `Secure` según `APP_URL`; claves `MAIL_FROM` y `SMTP_URL` obligatorias y `X-Real-IP` en nginx, detalladas en `auth` (#11)
 - 2026-12-29 — Declaración de rutas con `defineRoute` y `Actor` remitidos a `rules-engine` (#9)
 - 2026-12-29 — Decisión del responsable (cierra Q-F): el proxy de producción es el nginx del host; `docker-compose.prod.yml` publica `127.0.0.1:${HOST_PORT:-3000}`

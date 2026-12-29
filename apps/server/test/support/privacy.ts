@@ -18,8 +18,8 @@ export const PROBES: Record<string, (f: Fixture) => Probe> = {
   "POST /api/auth/redeem": () => ({ body: { token: "no-valido" } }),
   "POST /api/auth/logout": () => ({}),
   "POST /api/session/switch": (f) => ({ body: { hospitalId: f.hospitalId } }),
-  "POST /api/memberships/request": (f) => ({
-    body: { hospitalId: f.hospitalId, alias: "sonda", role: "tutor" },
+  "POST /api/memberships/accept": (f) => ({
+    body: { hospitalId: f.hospitalId, alias: "sonda" },
   }),
   "GET /api/me": () => ({}),
 };

@@ -12,6 +12,9 @@ const TABLES = [
   "hospital",
   "account",
   "membership",
+  "itinerary",
+  "course",
+  "enrollment",
   "platform_role_assignment",
   "module",
   "module_course",
@@ -91,25 +94,40 @@ describe("seed de pruebas", () => {
         expect(
           await rows(
             pool,
-            `select h.slug, a.email, m.role, m.course, m.alias from membership m
+            `select h.slug, a.email, m.is_admin, e.role, c.name as course, m.alias from membership m
              join hospital h on h.id = m.hospital_id join account a on a.id = m.account_id
-             where m.status = 'active' order by h.slug, a.email`,
+             left join enrollment e on e.membership_id = m.id
+             left join course c on c.id = e.course_id
+             where m.status = 'active' order by h.slug, a.email, c.position`,
           ),
-        ).toEqual([
-          { slug: "prueba", email: "admin@prueba.example", role: "admin", course: null, alias: "admin" },
-          { slug: "prueba", email: "multi@aeris.example", role: "resident", course: 1, alias: "Multi Prueba" },
-          { slug: "valme", email: "admin1@valme.example", role: "admin", course: null, alias: "admin1" },
-          { slug: "valme", email: "admin2@valme.example", role: "admin", course: null, alias: "admin2" },
-          { slug: "valme", email: "multi@aeris.example", role: "resident", course: 1, alias: "Multi Valme" },
-          ...[1, 2, 3, 4, 5].map((n) => ({
-            slug: "valme",
-            email: `residente${n}@valme.example`,
-            role: "resident",
-            course: n,
-            alias: `Residente ${n}`,
+        ).toEqual(
+          (
+            [
+              ["prueba", "admin@prueba.example", true, null, null, "admin"],
+              ["prueba", "multi@aeris.example", false, "resident", "R1", "Multi Prueba"],
+              ["valme", "admin1@valme.example", true, null, null, "admin1"],
+              ["valme", "admin2@valme.example", true, null, null, "admin2"],
+              ["valme", "multi@aeris.example", false, "resident", "R1", "Multi Valme"],
+              ...[1, 2, 3, 4, 5].map((n) => [
+                "valme",
+                `residente${n}@valme.example`,
+                false,
+                "resident",
+                `R${n}`,
+                `Residente ${n}`,
+              ]),
+              ["valme", "tutor@valme.example", false, "tutor", "R1", "tutor"],
+              ["valme", "tutor@valme.example", false, "tutor", "R2", "tutor"],
+            ] as const
+          ).map(([slug, email, is_admin, role, course, alias]) => ({
+            slug,
+            email,
+            is_admin,
+            role,
+            course,
+            alias,
           })),
-          { slug: "valme", email: "tutor@valme.example", role: "tutor", course: null, alias: "tutor" },
-        ]);
+        );
         expect(
           await rows(
             pool,

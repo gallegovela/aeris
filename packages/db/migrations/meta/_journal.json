@@ -15,6 +15,27 @@
       "when": 1798506973830,
       "tag": "0001_min_admin",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798586678103,
+      "tag": "0002_jittery_the_professor",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798586685555,
+      "tag": "0003_courses_data",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798586719967,
+      "tag": "0004_nice_liz_osborn",
+      "breakpoints": true
     }
   ]
 }

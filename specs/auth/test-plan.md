@@ -46,7 +46,7 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
   1. `npm run test:stack:run -- curl -s -o /dev/null -w "%{http_code}" -X POST -H "content-type: application/json" -d '{"email":"nadie@example.org"}' http://aeris-web:3000/api/auth/magic-link`
   2. `npm run test:stack:run -- curl -fsS "http://aeris-mailpit:8025/api/v1/search?query=to:nadie@example.org"`
 - **Resultado esperado**: `202`; la búsqueda (hecha 5 s después, `npm run test:stack:run -- sleep 5` entre los dos pasos) devuelve `"messages_count":0`.
-- **Además**: `npm run test:stack:run -- npx vitest run apps/server/test/auth.int.test.ts -t "sin acceso"` → salida 0 (incluye membresías rechazada y suspendida sin invitación activa).
+- **Además**: `npm run test:stack:run -- npx vitest run apps/server/test/auth.int.test.ts -t "sin acceso"` → salida 0 (incluye membresía suspendida e invitación usada o retirada).
 
 ### PP-AUT-03 — Administradores del hospital
 - **Cubre**: CA-AUT-03 · **Tipo**: Vitest + BD
@@ -56,7 +56,7 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
 ### PP-AUT-04 — Estados sin acceso
 - **Cubre**: CA-AUT-04 · **Tipo**: Vitest + BD
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/access-states.int.test.ts`
-- **Resultado esperado**: salida 0; pendiente, rechazado y suspendido → 403 en la ruta de prueba y 200 en `/api/me`.
+- **Resultado esperado**: salida 0; suspendido y sin membresía → 403 en la ruta de prueba y 200 en `/api/me` (#13).
 
 ### PP-AUT-05 — Promoción de curso
 - **Cubre**: CA-AUT-05 · **Tipo**: Vitest
@@ -105,26 +105,20 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
   7. Repetir el paso 5.
   8. `npm run test:stack:run -- curl -s -o /dev/null -w "%{http_code}" -X POST -H "cookie: aeris_session=<VALOR>" http://aeris-web:3000/api/auth/logout`
   9. Repetir el paso 6 sin `-f`, con `-s -o /dev/null -w "%{http_code}"`.
-- **Resultado esperado**: 1 → `202`; 4 → `200`; 5 → `204` con `Set-Cookie: aeris_session=…` que lleva `HttpOnly` y `SameSite=Lax`, y no lleva `Secure` (el stack usa `http`); 6 → `membership.role` `admin` y `hospital.name` «Hospital Universitario de Valme»; 7 → `400` `InvalidToken`; 8 → `204`; 9 → `401`.
+- **Resultado esperado**: 1 → `202`; 4 → `200`; 5 → `204` con `Set-Cookie: aeris_session=…` que lleva `HttpOnly` y `SameSite=Lax`, y no lleva `Secure` (el stack usa `http`); 6 → `membership.isAdmin` `true` y `hospital.name` «Hospital Universitario de Valme»; 7 → `400` `InvalidToken`; 8 → `204`; 9 → `401`.
 
-### PP-AUT-13 — Curso actual en la solicitud
-- **Cubre**: CA-AUT-13 · **Tipo**: Vitest + BD
-- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/membership-request.int.test.ts -t "curso actual"`
-- **Resultado esperado**: salida 0; R3 con dos años → R3 hoy, R4 en el siguiente aniversario; fecha incompatible → 422 `CourseMismatch`.
+### ~~PP-AUT-13~~ (retirado #13: sustituido por PP-CUR-03)
 
-### PP-AUT-14 — Nueva solicitud tras un rechazo
-- **Cubre**: CA-AUT-14 · **Tipo**: Vitest + BD
-- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/membership-request.int.test.ts -t "tras un rechazo"`
-- **Resultado esperado**: salida 0; una sola fila, en `pending`.
+### ~~PP-AUT-14~~ (retirado #13: no hay rechazo)
 
 ### PP-AUT-15 — Administrador sembrado, de principio a fin
 - **Cubre**: CA-AUT-15 · **Tipo**: Playwright
 - **Pasos**: `npm run test:stack:run -- npx playwright test e2e/login.spec.ts -g "administrador sembrado"`
 - **Resultado esperado**: salida 0.
 
-### PP-AUT-16 — Solicitud aprobada con la sesión abierta
+### PP-AUT-16 — Invitación aceptada con la sesión abierta
 - **Cubre**: CA-AUT-16 · **Tipo**: Vitest + BD
-- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/hospital-switch.int.test.ts -t "aprobada después"`
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/hospital-switch.int.test.ts -t "aceptada después"`
 - **Resultado esperado**: salida 0.
 
 ### PP-AUT-17 — Origen ajeno rechazado
@@ -155,7 +149,7 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
 ### PP-AUT-21 — Hospital archivado
 - **Cubre**: CA-AUT-19 · **Tipo**: Vitest + BD
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/auth.int.test.ts -t "hospital archivado"`
-- **Resultado esperado**: salida 0; sin correo, sesión previa 401, sin cambio ni solicitud; la cuenta de plataforma sigue entrando.
+- **Resultado esperado**: salida 0; sin correo, sesión previa 401, sin cambio ni aceptación; la cuenta de plataforma sigue entrando.
 
 ### PP-AUT-22 — Cuenta de plataforma
 - **Cubre**: CA-AUT-20 · **Tipo**: Vitest + BD
@@ -181,6 +175,7 @@ La hace el workflow.
 
 ## Historial de cambios
 
+- 2026-12-29 — Retirados PP-AUT-13 y 14; PP-AUT-02, 04, 12, 16 y 21 ajustados al modelo de inscripciones (#13)
 - 2026-12-29 — Revisión del arquitecto: PP-AUT-21..23; PP-AUT-02, 04, 08, 12 y 20 ajustados (#11)
 - 2026-12-29 — Plan de 1a: PP-AUT-G2..G5 y PP-AUT-12..20; PP-AUT-01, 03, 04, 07, 08 actualizados (#11)
 - 2026-12-29 — `db:seed:test` y URL `aeris-web`/`aeris-mailpit`; PP-AUT-03 verifica CA-AUT-03 redactado de nuevo (#6)

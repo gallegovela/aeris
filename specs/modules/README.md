@@ -8,7 +8,7 @@ Depende de: [profiles](../profiles/README.md), [files](../files/README.md)
 
 - RF-MOD-01 — Catálogo «Módulos formativos»: pestañas Todos/Publicados/Borradores con contador (docentes), buscador, conmutador tarjetas/lista. El residente solo ve módulos asignados y publicados.
 - RF-MOD-02 — Crear módulo: nace borrador.
-- RF-MOD-03 — Configurar módulo con los campos y límites de M05: nombre ≤ 90, portada (1–6), descripción ≤ 1.500, temario ≤ 15.000 (un tema por línea), cursos R1–R5, residentes concretos, inicio y límite (límite ≥ inicio; pueden quedar abiertas), obligatorio, simulacros, otras actividades, bibliografía (título y enlace HTTPS obligatorios), publicar, aviso piloto.
+- RF-MOD-03 — Configurar módulo con los campos y límites de M05: nombre ≤ 90, portada (1–6), descripción ≤ 1.500, temario ≤ 15.000 (un tema por línea), itinerario, cursos de ese itinerario, residentes concretos del mismo itinerario (#13), inicio y límite (límite ≥ inicio; pueden quedar abiertas), obligatorio, simulacros, otras actividades, bibliografía (título y enlace HTTPS obligatorios), publicar, aviso piloto.
 - RF-MOD-04 — Publicar exige ≥ 1 pregunta vigente y ≥ 1 destinatario (curso o residente).
 - RF-MOD-05 — Ficha del módulo (residente): portada, descripción, temario, calendario, aviso piloto, actividades (Continuar estudio, Generar simulacro si está permitido, Casos), bibliografía y avance propio.
 - RF-MOD-06 — Un residente que empezó el módulo y sigue publicado puede repasar tras el plazo o tras cambiar de curso.
@@ -25,7 +25,9 @@ Depende de: [profiles](../profiles/README.md), [files](../files/README.md)
 - CA-MOD-05 — Dado un residente con el módulo empezado, cuando pasa el plazo, entonces sigue accediendo al estudio.
 - CA-MOD-06 — Dado un residente no destinatario o un módulo borrador, cuando pide la ficha, entonces 404.
 - CA-MOD-07 — Dado el seed, entonces existen los 7 módulos del catálogo; solo «Urgencias básico» (R1) está publicado con 12 preguntas.
+- CA-MOD-08 — Dado un tutor, cuando crea o edita un módulo de un itinerario en el que no es tutor, entonces 404; un destinatario (curso o residente) de otro itinerario da 422 (#13).
 
 ## Historial de cambios
 
+- 2026-12-29 — El módulo pertenece a un itinerario: RF-MOD-03, CA-MOD-08 (#13)
 - 2026-12-25 — Creado (#2)

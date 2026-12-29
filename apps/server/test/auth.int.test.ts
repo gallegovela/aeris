@@ -3,6 +3,7 @@ import {
   account,
   ensureAccount,
   hospital,
+  invitation,
   membership,
   platformRoleAssignment,
   revokeHospitalAccess,
@@ -93,16 +94,22 @@ describe("enlace mágico", () => {
     await withAuth(async (h) => {
       const valme = await h.hospital("valme");
       const unknown = uniqueEmail("nadie");
-      const rejected = uniqueEmail("rechazado");
       const suspended = uniqueEmail("suspendido");
-      await h.addMember(valme.id, rejected, { status: "rejected" });
+      const used = uniqueEmail("usada");
+      const revoked = uniqueEmail("retirada");
       await h.addMember(valme.id, suspended, { status: "suspended" });
+      const usedId = await h.invite(valme.id, used);
+      const revokedId = await h.invite(valme.id, revoked);
+      await h.db.update(invitation).set({ usedAt: h.clock.now }).where(eq(invitation.id, usedId));
+      await h.db
+        .update(invitation)
+        .set({ revokedAt: h.clock.now })
+        .where(eq(invitation.id, revokedId));
 
-      for (const email of [unknown, rejected, suspended]) {
-        expect(await h.requestLink(email)).toBe(202);
-      }
+      const emails = [unknown, suspended, used, revoked];
+      for (const email of emails) expect(await h.requestLink(email)).toBe(202);
 
-      await expectNoMail(h, [unknown, rejected, suspended]);
+      await expectNoMail(h, emails);
     });
   });
 
@@ -116,7 +123,7 @@ describe("enlace mágico", () => {
       const cookie = await h.signIn(email.toUpperCase());
 
       expect((await accountOf(h, email))?.emailVerifiedAt).not.toBeNull();
-      expect((await h.me(cookie)).membership).toMatchObject({ role: "admin", status: "active" });
+      expect((await h.me(cookie)).membership).toMatchObject({ isAdmin: true, status: "active" });
     });
   });
 
@@ -189,13 +196,13 @@ describe("pérdida de acceso", () => {
         body: { hospitalId: archived.id },
       });
       expect(switched.body?.error).toBe("NotAMember");
-      const requested = await h.call("/api/memberships/request", {
+      const accepted = await h.call("/api/memberships/accept", {
         method: "POST",
         cookie: bothCookie,
-        body: { hospitalId: archived.id, alias: "Archivado", role: "tutor" },
+        body: { hospitalId: archived.id, alias: "Archivado" },
       });
-      expect(requested.body?.error).toBe("NotInvited");
-      expect((await h.me(bothCookie)).requestable).toEqual([]);
+      expect(accepted.body?.error).toBe("NotInvited");
+      expect((await h.me(bothCookie)).invitations).toEqual([]);
 
       // Solo llegó el enlace con el que entró antes de archivarlo.
       await expectNoMail(h, []);

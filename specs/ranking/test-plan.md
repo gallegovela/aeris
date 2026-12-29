@@ -55,6 +55,11 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 - **Pasos**: `npm run test:stack:run -- npx playwright test e2e/ranking.spec.ts`
 - **Resultado esperado**: salida 0.
 
+### PP-RNK-09 — Por itinerario
+- **Cubre**: CA-RNK-14 · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/ranking.itinerary.int.test.ts`
+- **Resultado esperado**: salida 0.
+
 ## Comprobaciones manuales
 
 Aspecto de la clasificación y del bloque de baremo.
@@ -65,6 +70,7 @@ La hace el workflow.
 
 ## Historial de cambios
 
+- 2026-12-29 — PP-RNK-09 (#13)
 - 2026-12-29 — La preparación usa el seed de pruebas `db:seed:test` (#6)
 
 - 2026-12-25 — Creado (#2)

@@ -5,14 +5,17 @@ import { setTimeout as sleep } from "node:timers/promises";
 import {
   createDb,
   createPool,
+  enrollment,
   ensureAccount,
+  findCourses,
   insertHospitalWithAdmins,
   invitation,
+  invitationCourse,
   membership,
   runMigrations,
   uuidv7,
 } from "@aeris/db";
-import type { MembershipStatus, MeResponse, Role } from "@aeris/shared";
+import type { MembershipStatus, MeResponse } from "@aeris/shared";
 import { z } from "@hono/zod-openapi";
 import { expect } from "vitest";
 import { withTempSchema } from "../../../../packages/db/src/testing/temp-schema.js";
@@ -27,6 +30,13 @@ type Database = ReturnType<typeof createDb>;
 
 export const uniqueEmail = (name: string) =>
   `${name}-${randomBytes(4).toString("hex")}@fixture.example`;
+
+/** Lo que concede una invitación o tiene un miembro, con los cursos por nombre. */
+export interface GrantByName {
+  admin?: boolean;
+  resident?: "R1" | "R2" | "R3" | "R4" | "R5";
+  tutor?: string[];
+}
 
 export interface Hospital {
   id: string;
@@ -152,15 +162,51 @@ function createHarness(db: Database) {
     return { id: hospitalId, adminEmails };
   }
 
-  async function invite(hospitalId: string, email: string, role: Role = "resident") {
-    await db.insert(invitation).values({ id: uuidv7(), hospitalId, email, role });
+  /** Curso del itinerario por defecto por su nombre. */
+  async function courseNamed(hospitalId: string, name: string) {
+    const found = (await findCourses(db, hospitalId)).find((c) => c.name === name);
+    if (!found) throw new Error(`No existe el curso ${name}`);
+    return { itineraryId: found.itineraryId, courseId: found.id };
   }
 
+  async function grantedCourses(hospitalId: string, grant: GrantByName) {
+    const names = [
+      ...(grant.resident ? [{ name: grant.resident, role: "resident" as const }] : []),
+      ...(grant.tutor ?? []).map((name) => ({ name, role: "tutor" as const })),
+    ];
+    const courses = [];
+    for (const { name, role } of names) {
+      courses.push({ ...(await courseNamed(hospitalId, name)), role });
+    }
+    return courses;
+  }
+
+  async function invite(
+    hospitalId: string,
+    email: string,
+    grant: GrantByName = { resident: "R1" },
+  ): Promise<string> {
+    const id = uuidv7();
+    const courses = await grantedCourses(hospitalId, grant);
+    await db
+      .insert(invitation)
+      .values({ id, hospitalId, email, isAdmin: grant.admin ?? false });
+    if (courses.length > 0) {
+      await db
+        .insert(invitationCourse)
+        .values(courses.map((c) => ({ ...c, hospitalId, invitationId: id })));
+    }
+    return id;
+  }
+
+  /** Sin concesión indicada, residente de R1. */
   async function addMember(
     hospitalId: string,
     email: string,
-    options: { role?: Role; status?: MembershipStatus } = {},
+    options: GrantByName & { status?: MembershipStatus } = {},
   ): Promise<{ accountId: string; membershipId: string }> {
+    const { status = "active", ...wanted } = options;
+    const grant = Object.keys(wanted).length > 0 ? wanted : { resident: "R1" as const };
     const accountId = await db.transaction((tx) => ensureAccount(tx, email));
     const membershipId = uuidv7();
     await db.insert(membership).values({
@@ -168,9 +214,15 @@ function createHarness(db: Database) {
       hospitalId,
       accountId,
       alias: email.slice(0, 30),
-      role: options.role ?? "resident",
-      status: options.status ?? "active",
+      isAdmin: grant.admin ?? false,
+      status,
     });
+    const courses = await grantedCourses(hospitalId, grant);
+    if (courses.length > 0) {
+      await db
+        .insert(enrollment)
+        .values(courses.map((c) => ({ ...c, id: uuidv7(), hospitalId, membershipId })));
+    }
     return { accountId, membershipId };
   }
 

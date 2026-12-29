@@ -40,6 +40,11 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 - **Pasos**: `npm run test:stack:run -- npx playwright test e2e/modules.spec.ts`
 - **Resultado esperado**: salida 0.
 
+### PP-MOD-06 — Alcance por itinerario
+- **Cubre**: CA-MOD-08 · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/modules.itinerary.int.test.ts`
+- **Resultado esperado**: salida 0.
+
 ## Comprobaciones manuales
 
 Ilustraciones de portada y aspecto frente a `diseño/`.
@@ -50,6 +55,7 @@ La hace el workflow.
 
 ## Historial de cambios
 
+- 2026-12-29 — PP-MOD-06 (#13)
 - 2026-12-29 — La preparación usa el seed de pruebas `db:seed:test` (#6)
 
 - 2026-12-25 — Creado (#2)

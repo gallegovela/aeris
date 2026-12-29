@@ -1,8 +1,8 @@
-// Acceso, sesión y solicitud de perfil. Son consultas sobre la propia cuenta
+// Acceso, sesión e invitaciones. Son consultas sobre la propia cuenta
 // (cruzan hospitales por definición) o sobre tablas sin hospital; ninguna toca
 // tablas privadas. Un hospital archivado no da acceso (RF-AUT-16).
-import type { MembershipStatus, Role } from "@aeris/shared";
-import { and, desc, eq, gt, inArray, isNull, lt, lte, or, sql, sum } from "drizzle-orm";
+import type { EnrollmentRole, MembershipStatus } from "@aeris/shared";
+import { and, asc, desc, eq, gt, isNull, lt, lte, or, sql, sum } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Tx } from "./hospitals.js";
 import { uuidv7 } from "./id.js";
@@ -16,6 +16,7 @@ import {
   rateLimit,
   session,
 } from "./schema/core.js";
+import { course, enrollment, invitationCourse, itinerary } from "./schema/courses.js";
 
 type Db = NodePgDatabase | Tx;
 
@@ -25,10 +26,17 @@ export interface MembershipRecord {
   hospitalName: string;
   hospitalSlug: string;
   alias: string;
-  role: Role;
+  isAdmin: boolean;
   status: MembershipStatus;
-  course: number | null;
-  joinDate: string | null;
+}
+
+export interface InvitationRecord {
+  id: string;
+  hospitalId: string;
+  hospitalName: string;
+  isAdmin: boolean;
+  /** Orden: itinerario y posición. */
+  courses: { itineraryId: string; courseId: string; role: EnrollmentRole }[];
 }
 
 export interface SessionRecord {
@@ -48,16 +56,16 @@ const sameEmail = (column: typeof account.email | typeof invitation.email, email
 const activeHospital = (hospitalId: typeof membership.hospitalId | typeof invitation.hospitalId) =>
   and(eq(hospital.id, hospitalId), eq(hospital.status, "active"));
 
-/** RF-AUT-01: invitación activa, membresía `pending`/`active` o rol de plataforma. */
+/** RF-AUT-01: invitación activa, membresía `active` o rol de plataforma. */
 export async function canReceiveLink(db: Db, email: string): Promise<boolean> {
-  if ((await findInvitedHospitals(db, email)).length > 0) return true;
+  if ((await findInvitations(db, email)).length > 0) return true;
 
   const [member] = await db
     .select({ id: membership.id })
     .from(membership)
     .innerJoin(account, eq(account.id, membership.accountId))
     .innerJoin(hospital, activeHospital(membership.hospitalId))
-    .where(and(sameEmail(account.email, email), inArray(membership.status, ["pending", "active"])))
+    .where(and(sameEmail(account.email, email), eq(membership.status, "active")))
     .limit(1);
   if (member) return true;
 
@@ -133,10 +141,8 @@ export async function findMemberships(db: Db, accountId: string): Promise<Member
       hospitalName: hospital.name,
       hospitalSlug: hospital.slug,
       alias: membership.alias,
-      role: membership.role,
+      isAdmin: membership.isAdmin,
       status: membership.status,
-      course: membership.course,
-      joinDate: membership.joinDate,
     })
     .from(membership)
     .innerJoin(hospital, activeHospital(membership.hospitalId))
@@ -155,16 +161,139 @@ export async function findPlatformRoles(db: Db, accountId: string): Promise<"pla
   return rows.map(() => "platform_admin" as const);
 }
 
-export async function findInvitedHospitals(
+/** Sin retirar ni usar. */
+const liveInvitation = (email: string) =>
+  and(
+    sameEmail(invitation.email, email),
+    isNull(invitation.revokedAt),
+    isNull(invitation.usedAt),
+  );
+
+const invitationColumns = {
+  id: invitation.id,
+  hospitalId: invitation.hospitalId,
+  hospitalName: hospital.name,
+  isAdmin: invitation.isAdmin,
+};
+
+async function withCourses(
   db: Db,
-  email: string,
-): Promise<{ hospitalId: string; hospitalName: string }[]> {
-  return db
-    .select({ hospitalId: invitation.hospitalId, hospitalName: hospital.name })
+  row: Omit<InvitationRecord, "courses">,
+): Promise<InvitationRecord> {
+  const courses = await db
+    .select({
+      itineraryId: invitationCourse.itineraryId,
+      courseId: invitationCourse.courseId,
+      role: invitationCourse.role,
+    })
+    .from(invitationCourse)
+    .innerJoin(
+      course,
+      and(
+        eq(course.hospitalId, invitationCourse.hospitalId),
+        eq(course.id, invitationCourse.courseId),
+      ),
+    )
+    .innerJoin(
+      itinerary,
+      and(eq(itinerary.hospitalId, course.hospitalId), eq(itinerary.id, course.itineraryId)),
+    )
+    .where(
+      and(
+        eq(invitationCourse.hospitalId, row.hospitalId),
+        eq(invitationCourse.invitationId, row.id),
+      ),
+    )
+    .orderBy(asc(itinerary.createdAt), asc(itinerary.id), asc(course.position));
+  // Los valores de `role` los garantiza la restricción de la tabla.
+  return { ...row, courses: courses as InvitationRecord["courses"] };
+}
+
+/** Invitaciones vigentes del correo, en hospitales activos. */
+export async function findInvitations(db: Db, email: string): Promise<InvitationRecord[]> {
+  const rows = await db
+    .select(invitationColumns)
     .from(invitation)
     .innerJoin(hospital, activeHospital(invitation.hospitalId))
-    .where(and(sameEmail(invitation.email, email), isNull(invitation.revokedAt)))
+    .where(liveInvitation(email))
     .orderBy(hospital.name);
+  const found: InvitationRecord[] = [];
+  // En serie: dentro de una transacción hay una sola conexión.
+  for (const row of rows) found.push(await withCourses(db, row));
+  return found;
+}
+
+/** La vigente en ese hospital, bloqueada hasta el final de la transacción. */
+export async function lockInvitation(
+  tx: Tx,
+  hospitalId: string,
+  email: string,
+): Promise<InvitationRecord | null> {
+  const [row] = await tx
+    .select(invitationColumns)
+    .from(invitation)
+    .innerJoin(hospital, activeHospital(invitation.hospitalId))
+    .where(and(eq(invitation.hospitalId, hospitalId), liveInvitation(email)))
+    .for("update", { of: invitation });
+  return row ? withCourses(tx, row) : null;
+}
+
+export async function markInvitationUsed(
+  tx: Tx,
+  hospitalId: string,
+  invitationId: string,
+  now: Date,
+): Promise<void> {
+  await tx
+    .update(invitation)
+    .set({ usedAt: now })
+    .where(and(eq(invitation.hospitalId, hospitalId), eq(invitation.id, invitationId)));
+}
+
+/** Con cualquier estado. */
+export async function findMembership(
+  db: Db,
+  hospitalId: string,
+  accountId: string,
+): Promise<{ id: string } | null> {
+  const [row] = await db
+    .select({ id: membership.id })
+    .from(membership)
+    .where(and(eq(membership.hospitalId, hospitalId), eq(membership.accountId, accountId)));
+  return row ?? null;
+}
+
+/** Membresía activa con sus inscripciones; lo concedido lo decide quien llama. */
+export async function createMember(
+  tx: Tx,
+  input: {
+    hospitalId: string;
+    accountId: string;
+    alias: string;
+    isAdmin: boolean;
+    enrollments: {
+      itineraryId: string;
+      /** El curso a guardar. */
+      courseId: string;
+      role: EnrollmentRole;
+      joinDate: string | null;
+    }[];
+  },
+): Promise<{ id: string }> {
+  const { enrollments, ...member } = input;
+  const id = uuidv7();
+  await tx.insert(membership).values({ ...member, id, status: "active" });
+  if (enrollments.length > 0) {
+    await tx.insert(enrollment).values(
+      enrollments.map((e) => ({
+        ...e,
+        id: uuidv7(),
+        hospitalId: input.hospitalId,
+        membershipId: id,
+      })),
+    );
+  }
+  return { id };
 }
 
 export async function createSession(
@@ -222,51 +351,8 @@ export async function deleteSession(db: Db, idHash: string): Promise<void> {
   await db.delete(session).where(eq(session.idHash, idHash));
 }
 
-/** Crea la solicitud o reabre la rechazada sobre la misma fila (RF-AUT-12). */
-export async function requestMembership(
-  tx: Tx,
-  input: {
-    hospitalId: string;
-    accountId: string;
-    alias: string;
-    role: "resident" | "tutor";
-    course: number | null;
-    joinDate: string | null;
-  },
-): Promise<{ outcome: "created" | "reopened"; id: string } | { outcome: "exists" }> {
-  const [existing] = await tx
-    .select({ id: membership.id, status: membership.status })
-    .from(membership)
-    .where(
-      and(
-        eq(membership.hospitalId, input.hospitalId),
-        eq(membership.accountId, input.accountId),
-      ),
-    )
-    .for("update");
-
-  if (!existing) {
-    const id = uuidv7();
-    await tx.insert(membership).values({ ...input, id, status: "pending" });
-    return { outcome: "created", id };
-  }
-  if (existing.status !== "rejected") return { outcome: "exists" };
-
-  await tx
-    .update(membership)
-    .set({
-      alias: input.alias,
-      role: input.role,
-      course: input.course,
-      joinDate: input.joinDate,
-      status: "pending",
-    })
-    .where(and(eq(membership.hospitalId, input.hospitalId), eq(membership.id, existing.id)));
-  return { outcome: "reopened", id: existing.id };
-}
-
 /**
- * Parte de la baja completa de un hospital (RF-AUT-07): revoca la invitación y
+ * Parte de la baja completa de un hospital (RF-AUT-07): revoca la invitación sin usar y
  * cierra las sesiones en él y las que no tienen hospital. La membresía la
  * suspende quien llama, en la misma transacción.
  */
@@ -283,8 +369,7 @@ export async function revokeHospitalAccess(
     .where(
       and(
         eq(invitation.hospitalId, input.hospitalId),
-        sameEmail(invitation.email, found.email),
-        isNull(invitation.revokedAt),
+        liveInvitation(found.email),
       ),
     );
   await tx

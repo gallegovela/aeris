@@ -17,6 +17,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { file, hospital, membership } from "./core.js";
+import { course, itinerary } from "./courses.js";
 
 const instant = (name: string) => timestamp(name, { withTimezone: true });
 const createdAt = () => instant("created_at").notNull().defaultNow();
@@ -39,9 +40,16 @@ export const studyModule = pgTable(
     pilotNotice: boolean("pilot_notice").notNull().default(false),
     createdAt: createdAt(),
     retiredAt: instant("retired_at"),
+    itineraryId: uuid("itinerary_id").notNull(),
   },
   (t) => [
+    foreignKey({
+      name: "module_itinerary_id_fk",
+      columns: [t.hospitalId, t.itineraryId],
+      foreignColumns: [itinerary.hospitalId, itinerary.id],
+    }),
     unique("module_hospital_id_id_uq").on(t.hospitalId, t.id),
+    unique("module_hospital_id_itinerary_id_id_uq").on(t.hospitalId, t.itineraryId, t.id),
     check("module_name_ck", sql`char_length(${t.name}) between 1 and 90`),
     check("module_cover_ck", sql`${t.cover} between 1 and 6`),
     check("module_description_ck", sql`char_length(${t.description}) <= 1500`),
@@ -60,20 +68,26 @@ export const moduleCourse = pgTable(
   {
     hospitalId: uuid("hospital_id").notNull(),
     moduleId: uuid("module_id").notNull(),
-    course: smallint("course").notNull(),
+    itineraryId: uuid("itinerary_id").notNull(),
+    courseId: uuid("course_id").notNull(),
   },
   (t) => [
-    primaryKey({ name: "module_course_pk", columns: [t.moduleId, t.course] }),
-    check("module_course_course_ck", sql`${t.course} between 1 and 5`),
+    primaryKey({ name: "module_course_pk", columns: [t.moduleId, t.courseId] }),
     foreignKey({
       name: "module_course_hospital_id_fk",
       columns: [t.hospitalId],
       foreignColumns: [hospital.id],
     }),
+    // Con `itinerary_id` en las dos: el destinatario es del itinerario del módulo.
     foreignKey({
       name: "module_course_module_id_fk",
-      columns: [t.hospitalId, t.moduleId],
-      foreignColumns: [studyModule.hospitalId, studyModule.id],
+      columns: [t.hospitalId, t.itineraryId, t.moduleId],
+      foreignColumns: [studyModule.hospitalId, studyModule.itineraryId, studyModule.id],
+    }),
+    foreignKey({
+      name: "module_course_course_id_fk",
+      columns: [t.hospitalId, t.itineraryId, t.courseId],
+      foreignColumns: [course.hospitalId, course.itineraryId, course.id],
     }),
   ],
 );

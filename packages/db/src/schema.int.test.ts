@@ -34,7 +34,7 @@ async function tablesOf(schema: string): Promise<string[]> {
 describe("migración inicial", () => {
   it("crea en un esquema vacío exactamente las tablas del modelo y se puede repetir", async () => {
     const documented = documentedTables();
-    expect(documented).toHaveLength(28);
+    expect(documented).toHaveLength(32);
 
     await withTempSchema(async (schema) => {
       await runMigrations(databaseUrl, schema);

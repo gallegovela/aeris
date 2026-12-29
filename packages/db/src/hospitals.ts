@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { defaultAlias } from "./alias.js";
+import { insertDefaultItinerary } from "./courses.js";
 import { uuidv7 } from "./id.js";
 import { account, hospital, membership } from "./schema/core.js";
 
@@ -41,6 +42,7 @@ export async function insertHospitalWithAdmins(
   await tx
     .insert(hospital)
     .values({ id: hospitalId, name: input.name, slug: input.slug, status: "active" });
+  await insertDefaultItinerary(tx, hospitalId);
 
   const taken = new Set<string>();
   const membershipIds: string[] = [];
@@ -51,7 +53,7 @@ export async function insertHospitalWithAdmins(
     const id = uuidv7();
     await tx
       .insert(membership)
-      .values({ id, hospitalId, accountId, alias, role: "admin", status: "active" });
+      .values({ id, hospitalId, accountId, alias, isAdmin: true, status: "active" });
     membershipIds.push(id);
   }
   return { hospitalId, membershipIds };

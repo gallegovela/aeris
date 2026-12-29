@@ -3,6 +3,7 @@ import { z } from "zod";
 export * from "./auth.schema.js";
 export * from "./course.js";
 export * from "./dates.js";
+export * from "./enrollment.js";
 export * from "./errors.js";
 export * from "./grading.js";
 export * from "./pace.js";

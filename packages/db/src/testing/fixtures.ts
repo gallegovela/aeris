@@ -30,18 +30,25 @@ export interface FixtureMember {
   email: string;
   role: "tutor" | "resident";
   alias: string;
-  course?: number;
+  /** Posiciones en el itinerario por defecto (1 = R1). */
+  courses: number[];
 }
 
 export const MEMBERS: readonly FixtureMember[] = [
-  { hospital: "valme", email: "tutor@valme.example", role: "tutor", alias: "tutor" },
+  {
+    hospital: "valme",
+    email: "tutor@valme.example",
+    role: "tutor",
+    alias: "tutor",
+    courses: [1, 2],
+  },
   ...[1, 2, 3, 4, 5].map(
     (course): FixtureMember => ({
       hospital: "valme",
       email: `residente${course}@valme.example`,
       role: "resident",
       alias: `Residente ${course}`,
-      course,
+      courses: [course],
     }),
   ),
   {
@@ -49,14 +56,14 @@ export const MEMBERS: readonly FixtureMember[] = [
     email: "multi@aeris.example",
     role: "resident",
     alias: "Multi Valme",
-    course: 1,
+    courses: [1],
   },
   {
     hospital: "prueba",
     email: "multi@aeris.example",
     role: "resident",
     alias: "Multi Prueba",
-    course: 1,
+    courses: [1],
   },
 ];
 

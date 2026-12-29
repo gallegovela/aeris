@@ -1,22 +1,47 @@
 import { describe, expect, it } from "vitest";
+import type { Enrollment, EnrollmentRole } from "./enrollment.js";
 import {
   type Action,
   type Actor,
   can,
+  canInvite,
   decide,
   type MembershipStatus,
   PERMISSIONS,
-  type Role,
+  tutorScope,
 } from "./permissions.js";
 
-const roles: Role[] = ["resident", "tutor", "admin"];
+/** Curso `n` del itinerario `it`. */
+const at = (n: number, role: EnrollmentRole, it = "a"): Enrollment => ({
+  itineraryId: it,
+  courseId: `${it}${n}`,
+  role,
+});
 
-const actor = (role: Role, status: MembershipStatus = "active"): Actor => ({
+const member = (
+  enrollments: Enrollment[],
+  options: { isAdmin?: boolean; status?: MembershipStatus } = {},
+): Actor => ({
   accountId: "account",
   platformRoles: [],
-  membership: { id: "me", hospitalId: "h1", role, status },
+  membership: {
+    id: "me",
+    hospitalId: "h1",
+    isAdmin: options.isAdmin ?? false,
+    status: options.status ?? "active",
+    enrollments,
+  },
   needsHospitalChoice: false,
 });
+
+const R = "resident";
+const T = "tutor";
+const A = "admin";
+type Kind = typeof R | typeof T | typeof A;
+const kinds: Kind[] = [R, T, A];
+
+const actor = (kind: Kind, status: MembershipStatus = "active"): Actor =>
+  member(kind === A ? [] : [at(1, kind)], { isAdmin: kind === A, status });
 
 const platformAdmin: Actor = {
   accountId: "platform",
@@ -25,20 +50,16 @@ const platformAdmin: Actor = {
   needsHospitalChoice: false,
 };
 
-// Matriz del diseño: [roles permitidos, roles limitados a lo propio].
-const R = "resident";
-const T = "tutor";
-const A = "admin";
-const MATRIX: Record<Action, { roles: Role[]; own: Role[] } | "platform"> = {
+// Matriz del diseño: [quién puede, quién queda limitado a lo propio].
+const MATRIX: Record<Action, { roles: Kind[]; own: Kind[] } | "platform"> = {
   "hospital.manage": "platform",
   "platform.roles": "platform",
   "profile.list": { roles: [A], own: [] },
-  "profile.approve": { roles: [A], own: [] },
-  "profile.reject": { roles: [A], own: [] },
   "profile.suspend": { roles: [A], own: [] },
   "profile.reactivate": { roles: [A], own: [] },
   "profile.updateRole": { roles: [A], own: [] },
   "profile.updateOwn": { roles: [R, T, A], own: [R, T, A] },
+  "invitation.create": { roles: [T, A], own: [] },
   "module.read": { roles: [R, T, A], own: [] },
   "module.write": { roles: [T, A], own: [] },
   "module.publish": { roles: [T, A], own: [] },
@@ -60,6 +81,9 @@ const MATRIX: Record<Action, { roles: Role[]; own: Role[] } | "platform"> = {
 const actions = Object.keys(PERMISSIONS) as Action[];
 const hospitalActions = actions.filter((action) => MATRIX[action] !== "platform");
 
+/** Recurso al alcance de `actor(kind)`: su itinerario y su curso. */
+const reachable = { itineraryId: "a", courseIds: ["a1"] };
+
 // Cubre: CA-REG-06, CA-REG-11
 describe("matriz de permisos", () => {
   it("cubre exactamente las acciones declaradas", () => {
@@ -68,31 +92,34 @@ describe("matriz de permisos", () => {
 
   it.each(actions)("%s", (action) => {
     const rule = MATRIX[action];
-    for (const role of roles) {
-      const who = actor(role);
+    for (const kind of kinds) {
+      const who = actor(kind);
       if (rule === "platform") {
         expect(decide(who, action)).toBe("forbidden");
         continue;
       }
-      const allowed = rule.roles.includes(role);
+      const allowed = rule.roles.includes(kind);
       expect(decide(who, action)).toBe(allowed ? "allow" : "forbidden");
       expect(can(who, action)).toBe(allowed);
-      expect(decide(who, action, { hospitalId: "h1", ownerMembershipId: "me" })).toBe(
-        allowed ? "allow" : "forbidden",
+      expect(
+        decide(who, action, { ...reachable, hospitalId: "h1", ownerMembershipId: "me" }),
+      ).toBe(
+        // Nadie revisa sus propios logros.
+        allowed && action !== "achievement.review" ? "allow" : "forbidden",
       );
       if (allowed) {
-        expect(decide(who, action, { ownerMembershipId: "other" })).toBe(
-          rule.own.includes(role) ? "not_found" : "allow",
+        expect(decide(who, action, { ...reachable, ownerMembershipId: "other" })).toBe(
+          rule.own.includes(kind) ? "not_found" : "allow",
         );
       }
     }
     expect(decide(platformAdmin, action)).toBe(rule === "platform" ? "allow" : "forbidden");
   });
 
-  it("pendiente, rechazado y suspendido no están activos", () => {
-    for (const status of ["pending", "rejected", "suspended"] as const) {
-      for (const action of hospitalActions) {
-        for (const role of roles) expect(decide(actor(role, status), action)).toBe("not_active");
+  it("un suspendido no está activo", () => {
+    for (const action of hospitalActions) {
+      for (const kind of kinds) {
+        expect(decide(actor(kind, "suspended"), action)).toBe("not_active");
       }
     }
   });
@@ -107,5 +134,110 @@ describe("matriz de permisos", () => {
     const nobody: Actor = { ...platformAdmin, platformRoles: [] };
     expect(decide(nobody, "module.read")).toBe("forbidden");
     expect(decide({ ...nobody, needsHospitalChoice: true }, "module.read")).toBe("no_hospital");
+  });
+
+  it("sin inscripciones ni marca de administrador solo queda lo de cualquier miembro", () => {
+    const bare = member([]);
+    expect(decide(bare, "profile.updateOwn")).toBe("allow");
+    for (const action of hospitalActions.filter((a) => a !== "profile.updateOwn")) {
+      expect(decide(bare, action)).toBe("forbidden");
+    }
+  });
+});
+
+// Cubre: CA-CUR-06
+describe("alcance del tutor", () => {
+  const tutor = member([at(1, T), at(2, T)]);
+  const data = ["tracking.read", "achievement.read", "achievement.review"] as const;
+  const of = (...courseIds: string[]) => ({
+    hospitalId: "h1",
+    ownerMembershipId: "other",
+    courseIds,
+  });
+
+  it("alcanza a los residentes de sus cursos y a nadie más", () => {
+    for (const action of data) {
+      expect(decide(tutor, action, of("a1"))).toBe("allow");
+      expect(decide(tutor, action, of("a2"))).toBe("allow");
+      expect(decide(tutor, action, of("a3"))).toBe("not_found");
+      // Tras el aniversario, el residente de R2 es de R3.
+      expect(decide(tutor, action, of("b1"))).toBe("not_found");
+      expect(decide(tutor, action, of())).toBe("not_found");
+      expect(decide(tutor, action, { ownerMembershipId: "other" })).toBe("not_found");
+      expect(decide(tutor, action, { ...of("a1"), hospitalId: "h2" })).toBe("not_found");
+    }
+    expect(tutorScope(tutor)).toEqual({ courseIds: ["a1", "a2"], itineraryIds: ["a"] });
+  });
+
+  it("el administrador alcanza todo su hospital", () => {
+    const admin = member([], { isAdmin: true });
+    for (const action of data) expect(decide(admin, action, of("b1"))).toBe("allow");
+  });
+
+  it("quien es hoy residente de un curso que tutoriza no alcanza a sus compañeros", () => {
+    const promoted = member([at(2, T), at(2, R)]);
+    for (const action of data) expect(decide(promoted, action, of("a2"))).toBe("not_found");
+    expect(tutorScope(promoted).courseIds).toEqual([]);
+    expect(canInvite(promoted, { admin: false, courses: [at(2, R)] })).toBe(false);
+    // Sigue editando el contenido del itinerario.
+    expect(decide(promoted, "module.write", { itineraryId: "a" })).toBe("allow");
+    expect(tutorScope(promoted).itineraryIds).toEqual(["a"]);
+    // Y ve lo suyo.
+    expect(decide(promoted, "achievement.read", { ownerMembershipId: "me" })).toBe("allow");
+  });
+});
+
+// Cubre: CA-CUR-07
+describe("contenido por itinerario", () => {
+  const writes = ["module.write", "module.publish", "question.write", "case.write"] as const;
+
+  it("el tutor edita el de sus itinerarios y no el de otros", () => {
+    const tutor = member([at(1, T)]);
+    for (const action of writes) {
+      expect(decide(tutor, action, { itineraryId: "a" })).toBe("allow");
+      expect(decide(tutor, action, { itineraryId: "b" })).toBe("not_found");
+      expect(decide(tutor, action, {})).toBe("not_found");
+    }
+  });
+
+  it("ser residente de un itinerario no da derecho a editarlo", () => {
+    const mixed = member([at(1, T), at(1, R, "b")]);
+    for (const action of writes) {
+      expect(decide(mixed, action, { itineraryId: "b" })).toBe("not_found");
+    }
+    expect(decide(mixed, "module.read", { itineraryId: "b" })).toBe("allow");
+    expect(decide(mixed, "ranking.read", { itineraryId: "c" })).toBe("not_found");
+  });
+});
+
+// Cubre: CA-CUR-08
+describe("quién invita", () => {
+  const grant = (courses: Enrollment[], admin = false) => ({ admin, courses });
+
+  it("el tutor solo concede residente en sus cursos", () => {
+    const tutor = member([at(1, T), at(2, T)]);
+    expect(canInvite(tutor, grant([at(1, R)]))).toBe(true);
+    expect(canInvite(tutor, grant([at(3, R)]))).toBe(false);
+    expect(canInvite(tutor, grant([at(1, T)]))).toBe(false);
+    expect(canInvite(tutor, grant([at(1, R)], true))).toBe(false);
+    expect(canInvite(tutor, grant([at(1, R), at(3, R, "b")]))).toBe(false);
+    expect(canInvite(tutor, grant([]))).toBe(false);
+  });
+
+  it("el administrador concede cualquier combinación válida", () => {
+    const admin = member([], { isAdmin: true });
+    expect(canInvite(admin, grant([], true))).toBe(true);
+    expect(canInvite(admin, grant([at(3, T)], true))).toBe(true);
+    expect(canInvite(admin, grant([at(3, R), at(1, T)]))).toBe(true);
+    expect(canInvite(admin, grant([at(3, R)], true))).toBe(false);
+    expect(canInvite(admin, grant([]))).toBe(false);
+  });
+
+  it("ni el residente, ni un suspendido, ni alguien sin membresía invitan", () => {
+    expect(canInvite(member([at(1, R)]), grant([at(1, R)]))).toBe(false);
+    expect(canInvite(member([], { isAdmin: true, status: "suspended" }), grant([], true))).toBe(
+      false,
+    );
+    expect(canInvite(platformAdmin, grant([], true))).toBe(false);
   });
 });

@@ -4,14 +4,16 @@ Requisitos: [README](README.md) · Visión general: [plataforma/design](../plata
 
 **Sin migraciones**: `account`, `invitation`, `magic_link`, `session`, `rate_limit`, `membership` y `platform_role_assignment` ya existen (#6). `SESSION_SECRET` no se usa: los tokens son aleatorios y en BD solo se guarda su SHA-256.
 
+> Desde #13 la invitación fija rol y cursos: el detalle del modelo, los contratos de membresía y la aceptación están en [courses/design](../courses/design.md).
+
 ## Ficheros
 
 | Acción | Ruta | Contenido |
 | --- | --- | --- |
 | crear | `packages/shared/src/auth.schema.ts` | esquemas Zod y tipos (§Contratos) |
-| modificar | `packages/shared/src/course.ts`, `errors.ts`, `index.ts` | `anniversariesSince`, `courseAtJoin`; errores nuevos; reexportar |
+| modificar | `packages/shared/src/course.ts`, `errors.ts`, `index.ts` | curso actual ([courses](../courses/design.md)); errores nuevos; reexportar |
 | crear | `packages/db/src/auth.ts` (y exportar en `index.ts`) | repositorio (§Repositorio) |
-| crear | `apps/server/src/auth/auth.routes.ts` | rutas de acceso, cambio de hospital y solicitud |
+| crear | `apps/server/src/auth/auth.routes.ts` | rutas de acceso, cambio de hospital y aceptación de invitación |
 | crear | `apps/server/src/auth/auth.service.ts` | lógica (§Servicio) |
 | crear | `apps/server/src/auth/session.ts` | `sessionResolver`, cookie |
 | crear | `apps/server/src/auth/tokens.ts` | `newToken(): { token: string; hash: string }` (32 B base64url; SHA-256 hex), `hashToken(token): string` |
@@ -35,42 +37,10 @@ Zod sin extensiones de OpenAPI; cada esquema exporta su tipo.
 export const magicLinkRequestSchema = z.object({ email: z.email().max(254) });
 export const redeemRequestSchema = z.object({ token: z.string().min(1).max(200) });
 export const switchHospitalRequestSchema = z.object({ hospitalId: z.uuid() });
-export const membershipRequestSchema = z.object({
-  hospitalId: z.uuid(),
-  alias: z.string().trim().refine((s) => [...s].length >= 2 && [...s].length <= 30), // como char_length
-  role: z.enum(["resident", "tutor"]),
-  course: z.number().int().min(1).max(5).optional(),
-  joinDate: z.iso.date().optional(),
-}).refine((v) => v.role !== "resident" || v.course !== undefined, { path: ["course"] });
-// tutor: `course` y `joinDate` se ignoran y se guardan nulos.
-
-export const membershipSchema = z.object({
-  id: z.uuid(), hospitalId: z.uuid(), alias: z.string(),
-  role: z.enum(["resident", "tutor", "admin"]),
-  status: z.enum(["pending", "active", "rejected", "suspended"]),
-  course: z.number().int().nullable(),   // curso ACTUAL (currentCourse), no el guardado
-  joinDate: z.string().nullable(),
-});
-export const meResponseSchema = z.object({
-  account: z.object({ email: z.string() }),
-  membership: membershipSchema.nullable(),          // la del actor (hospital activo), con cualquier estado
-  hospital: z.object({ id: z.uuid(), name: z.string(), slug: z.string() }).nullable(), // el de `membership`
-  memberships: z.array(z.object({ hospitalId: z.uuid(), hospitalName: z.string(),
-    role: membershipSchema.shape.role, status: membershipSchema.shape.status })),
-  requestable: z.array(z.object({ hospitalId: z.uuid(), hospitalName: z.string() })), // invitación activa y sin membresía, o `rejected`
-  platformRoles: z.array(z.literal("platform_admin")),
-});
+// acceptInvitationSchema, enrollmentSchema, membershipSchema y meResponseSchema: ver courses/design §Contratos (#13).
 ```
 
-### `course.ts`
-
-```ts
-export function anniversariesSince(joinDate: string, today: string): number; // ≥ 0, sin tope; 29-02 cuenta el 01-03
-export function courseAtJoin(current: number, joinDate: string | null, today: string): number | null;
-// sin fecha → current; si no, current − aniversarios; null si el resultado < 1
-```
-
-`currentCourse` pasa a usar `anniversariesSince`, con el mismo comportamiento. Una fecha futura da 0 aniversarios y se admite.
+El curso actual está en [courses/design](../courses/design.md) §Curso actual. Una fecha futura da 0 aniversarios y se admite.
 
 ### Errores (añadir a `ERRORS`)
 
@@ -78,11 +48,11 @@ export function courseAtJoin(current: number, joinDate: string | null, today: st
 | --- | --- | --- |
 | `RateLimited` | 429 | Demasiados intentos. Inténtalo más tarde. |
 | `InvalidToken` | 400 | El enlace no es válido o ha caducado. |
-| `NotInvited` | 403 | No tienes invitación para ese hospital. |
+| `NotInvited` | 403 | No tienes invitación para ese hospital (también si ya está usada o retirada). |
 | `NotAMember` | 403 | No perteneces a ese hospital. |
 | `AliasTaken` | 409 | Ese alias ya está en uso. |
 | `AlreadyMember` | 409 | Ya tienes un perfil o una solicitud en ese hospital. |
-| `CourseMismatch` | 422 | La fecha de incorporación no encaja con el curso indicado. |
+| `CourseMismatch` | 422 | La fecha de incorporación no encaja con el curso de la invitación. |
 
 `NoActiveHospital`, `Unauthenticated`, `Forbidden` y `ValidationError` ya existen.
 
@@ -94,13 +64,13 @@ export function courseAtJoin(current: number, joinDate: string | null, today: st
 | `POST /api/auth/redeem` | `public` · `public` | `redeemRequestSchema` | 204 con `Set-Cookie`; 400 `InvalidToken` |
 | `POST /api/auth/logout` | `session` · `self` | — | 204, borra la sesión y la cookie; 401 |
 | `POST /api/session/switch` | `session` · `self` | `switchHospitalRequestSchema` | 204 con cookie nueva; 403 `NotAMember`; 401 |
-| `POST /api/memberships/request` | `session` · `self` | `membershipRequestSchema` | 201 `membershipSchema`; 403 `NotInvited`; 409 `AliasTaken`/`AlreadyMember`; 422 `ValidationError`/`CourseMismatch`; 401 |
+| `POST /api/memberships/accept` (#13) | `session` · `self` | `acceptInvitationSchema` | 201 `membershipSchema`; 403 `NotInvited`; 409 `AliasTaken`/`AlreadyMember`; 422 `ValidationError`/`CourseMismatch`; 401 |
 | `GET /api/me` | `session` · `self` | — | 200 `meResponseSchema`; 401 |
 
 - Se declaran con `createRouter` + `defineRoute` y se montan con `app.route("/api", …)` en `routes.ts`. No se usa `router.use`.
 - `PUBLIC_ROUTES` añade `"POST /api/auth/magic-link"` y `"POST /api/auth/redeem"`.
 - No existe `GET /api/auth/callback`: lo sustituye `POST /api/auth/redeem`.
-- Cada operación nueva añade su sonda en `PROBES` (`apps/server/test/support/privacy.ts`): `magic-link` `{ body: { email: "nadie@fixture.example" } }`; `redeem` `{ body: { token: "no-valido" } }`; `logout` `{}`; `switch` `{ body: { hospitalId: f.hospitalId } }`; `request` `{ body: { hospitalId: f.hospitalId, alias: "sonda", role: "tutor" } }`; `GET /api/me` `{}`. Las operaciones que leen la cookie no pueden fallar con 500 cuando el actor llega sin ella (resolutor de pruebas), y `GET /api/me` responde 401 si la cuenta del actor no existe.
+- Cada operación nueva añade su sonda en `PROBES` (`apps/server/test/support/privacy.ts`): `magic-link` `{ body: { email: "nadie@fixture.example" } }`; `redeem` `{ body: { token: "no-valido" } }`; `logout` `{}`; `switch` `{ body: { hospitalId: f.hospitalId } }`; `accept` `{ body: { hospitalId: f.hospitalId, alias: "sonda" } }`; `GET /api/me` `{}`. Las operaciones que leen la cookie no pueden fallar con 500 cuando el actor llega sin ella (resolutor de pruebas), y `GET /api/me` responde 401 si la cuenta del actor no existe.
 
 ## Aplicación
 
@@ -138,7 +108,7 @@ export function allowMagicLink(db: AppDeps["db"], input: { email: string; ip: st
 
 `type Db = NodePgDatabase | Tx`. Los correos se comparan con `lower()`. Son consultas sobre la propia cuenta (cruzan hospitales por definición) o sobre tablas sin hospital; ninguna toca tablas privadas.
 
-**Hospitales archivados (RF-AUT-16):** `canReceiveLink`, `findMemberships` y `findInvitedHospitals` unen con `hospital` y exigen `hospital.status = 'active'`. El rol de plataforma no depende del hospital. De ellas salen el actor, `/api/me`, el canje, el cambio de hospital y la solicitud.
+**Hospitales archivados (RF-AUT-16):** `canReceiveLink`, `findMemberships`, `findInvitations` y `lockInvitation` unen con `hospital` y exigen `hospital.status = 'active'`. El rol de plataforma no depende del hospital. De ellas salen el actor, `/api/me`, el canje, el cambio de hospital y la aceptación.
 
 ```ts
 export function canReceiveLink(db: Db, email: string): Promise<boolean>; // RF-AUT-01
@@ -148,23 +118,20 @@ export function markEmailVerified(db: Db, accountId: string, now: Date): Promise
 export function findAccount(db: Db, accountId: string): Promise<{ id: string; email: string } | null>;
 export function findMemberships(db: Db, accountId: string): Promise<MembershipRecord[]>; // con nombre y slug del hospital; orden created_at desc
 export function findPlatformRoles(db: Db, accountId: string): Promise<"platform_admin"[]>;
-export function findInvitedHospitals(db: Db, email: string): Promise<{ hospitalId: string; hospitalName: string }[]>; // revoked_at IS NULL
+export function findInvitations(db: Db, email: string): Promise<InvitationRecord[]>; // revoked_at y used_at nulos
 export function createSession(db: Db, i: { idHash: string; accountId: string;
   active: { hospitalId: string; membershipId: string } | null; createdAt: Date; expiresAt: Date; lastSeenAt: Date }): Promise<void>;
 export function findSession(db: Db, idHash: string, now: Date): Promise<SessionRecord | null>; // expires_at > now
 export function updateSession(db: Db, idHash: string, set: Partial<{ activeHospitalId: string;
   activeMembershipId: string; lastSeenAt: Date; expiresAt: Date }>): Promise<void>;
 export function deleteSession(db: Db, idHash: string): Promise<void>;
-export function requestMembership(tx: Tx, i: { hospitalId: string; accountId: string; alias: string;
-  role: "resident" | "tutor"; course: number | null; joinDate: string | null }):
-  Promise<{ outcome: "created" | "reopened"; id: string } | { outcome: "exists" }>;
+// lockInvitation, createMember, markInvitationUsed, findMembership: firmas en courses/design §Repositorio
 export function revokeHospitalAccess(tx: Tx, i: { hospitalId: string; accountId: string; now: Date }): Promise<void>;
 export function countRateHit(db: Db, key: string, now: Date, windowMs: number): Promise<number>;
 export function isUniqueViolation(error: unknown, constraint: string): boolean; // "23505", en el error o su `cause`
 ```
 
-- `requestMembership`: `SELECT … FOR UPDATE` de la fila `(hospital_id, account_id)`. No existe → `INSERT` `pending`. `rejected` → `UPDATE` de la misma fila a `pending` con alias, rol, curso y fecha nuevos. Otro estado → `exists`. Transacción en `READ COMMITTED`.
-- `revokeHospitalAccess`: `invitation.revoked_at = now` para (hospital, correo de la cuenta) sin revocar, y borra las sesiones de la cuenta con `active_hospital_id = hospitalId` **o nulo**. No cambia la membresía: `profiles` la suspende en la misma transacción.
+- `revokeHospitalAccess`: `invitation.revoked_at = now` para (hospital, correo de la cuenta) sin revocar ni usar, y borra las sesiones de la cuenta con `active_hospital_id = hospitalId` **o nulo**. No cambia la membresía: `profiles` la suspende en la misma transacción.
 - `countRateHit`: cubos de un minuto en `rate_limit`. Borra los de esa clave anteriores a `now − windowMs`, hace `INSERT … ON CONFLICT (key, window_start) DO UPDATE SET count = count + 1` y devuelve la suma de la clave en la ventana (incluida la petición actual).
 
 ## Servicio
@@ -195,8 +162,8 @@ Devolver `null` significa **no hay actor** (401). En los demás casos devuelve u
 
 1. Sin cookie o sin sesión vigente → sin actor (`null`).
 2. Carga roles de plataforma y membresías de la cuenta (`findMemberships` ya excluye los hospitales archivados).
-3. Con hospital en la sesión → `actor.membership` es esa membresía, con cualquier estado. Si no está en la lista (hospital archivado) → sin actor (`null`): se trata como una baja.
-4. Sin hospital: una sola `active` → se usa **y se guarda** en la sesión (CA-AUT-16); dos o más → actor con `membership: null` y `needsHospitalChoice: true`; ninguna activa → la membresía más reciente, sin guardarla (así 403 `ProfileNotActive`); sin membresías → actor con `membership: null` y `needsHospitalChoice: false` (un invitado nuevo recibe 200 en `/api/me` y puede solicitar el perfil).
+3. Con hospital en la sesión → `actor.membership` es esa membresía (`isAdmin`, `status` e inscripciones con el curso **actual**, [courses](../courses/design.md) §Sesión y actor), con cualquier estado. Si no está en la lista (hospital archivado) → sin actor (`null`): se trata como una baja.
+4. Sin hospital: una sola `active` → se usa **y se guarda** en la sesión (CA-AUT-16); dos o más → actor con `membership: null` y `needsHospitalChoice: true`; ninguna activa → la membresía más reciente, sin guardarla (así 403 `ProfileNotActive`); sin membresías → actor con `membership: null` y `needsHospitalChoice: false` (un invitado nuevo recibe 200 en `/api/me` y puede aceptar su invitación).
 5. Renovación: si `now − last_seen_at > 5 min`, `last_seen_at = now` y `expires_at = min(now + 12 h, created_at + 30 días)`.
 
 Cookie: `Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000` y `Secure` solo si `APP_URL` empieza por `https:` (el stack de pruebas usa `http://aeris-web:3000`, donde el navegador descartaría una cookie `Secure`). La caducidad real la impone el servidor.
@@ -205,11 +172,9 @@ Cookie: `Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000` y `Secure` solo si `AP
 
 Membresía `active` de la cuenta en ese hospital; si no, `NotAMember` y la sesión no cambia. En una transacción: crea la sesión nueva **conservando el `created_at`** de la anterior (no alarga el tope de 30 días) y borra la anterior.
 
-### Solicitar perfil
+### Aceptar invitación (#13)
 
-1. El correo de la cuenta tiene invitación activa en `hospitalId`; si no, `NotInvited`. Es el único caso en que se acepta un `hospitalId` del cliente, y se valida contra la invitación.
-2. Residente: `courseAtJoin(course, joinDate ?? null, madridToday(now))`; `null` → `CourseMismatch`. Tutor: curso y fecha nulos.
-3. `requestMembership`; `exists` → `AlreadyMember`; violación de `membership_hospital_id_alias_uq` → `AliasTaken`; de `membership_hospital_id_account_id_uq` (dos envíos a la vez) → `AlreadyMember`.
+Ver [courses/design](../courses/design.md) §Aceptar invitación. Es el único caso en que se acepta un `hospitalId` del cliente, y se valida contra la invitación.
 
 ### IP del cliente
 
@@ -225,13 +190,13 @@ Sin esa directiva un cliente podría fijarla, o todos compartirían el límite d
 
 | Ruta | Contenido |
 | --- | --- |
-| `/` | Título «AERIS». Sin sesión: enlace «Entrar al campus» → `/acceso`. Con sesión: «Sesión iniciada», hospital y rol (Residente, Tutor, Administrador, Plataforma) o «Solicitud pendiente» / «Acceso no disponible»; «Elige un hospital» si `membership` es nulo y hay varias membresías activas; un botón por hospital activo (su texto es el nombre del hospital) si hay varios; «Crear mi perfil» → `/acceso/perfil` si `requestable` no está vacío; «Cerrar sesión» |
+| `/` | Título «AERIS». Sin sesión: enlace «Entrar al campus» → `/acceso`. Con sesión: «Sesión iniciada», hospital y una línea por concesión («Administrador», «Residente · R2 · Cirugía General y Digestiva», «Tutor · …»; sin ninguna, «Sin cursos asignados»; «Plataforma» para el rol de plataforma) o «Acceso no disponible» si está suspendida; «Elige un hospital» si `membership` es nulo y hay varias membresías activas; un botón por hospital activo (su texto es el nombre del hospital) si hay varios; «Crear mi perfil» → `/acceso/perfil` si `invitations` no está vacío; «Cerrar sesión» |
 | `/acceso` | campo «Correo» y botón «Enviar enlace»; después «Revisa tu correo» («Si tu correo tiene acceso, te hemos enviado un enlace. Caduca en 15 minutos.»). 429 → su mensaje |
 | `/acceso/entrar` | lee `#token=` al montar (estado inicial perezoso), lo quita con `history.replaceState` y muestra el botón **«Entrar»**. **No llama a la API hasta que se pulsa.** Éxito → `/`. Sin token o 400 → mensaje de `InvalidToken` y enlace a `/acceso` |
-| `/acceso/perfil` | requiere sesión (401 → `/acceso`); selector de hospital si `requestable` tiene más de uno; «Alias», «Rol» (Residente/Tutor), y solo para residente «Curso actual» (R1–R5) y «Fecha de incorporación (opcional)»; «Enviar solicitud» → `/` |
+| `/acceso/perfil` | requiere sesión (401 → `/acceso`); selector de hospital si hay varias `invitations`; «Te han invitado como» (solo lectura); «Alias»; «Fecha de incorporación (opcional)» solo si concede «residente»; «Crear mi perfil» → `/` ([courses](../courses/design.md) §Web) |
 
 - `lib/api.ts`: `apiFetch<T>(path, init?): Promise<T>`; mismo origen, JSON; lanza `ApiError { status, code, message }`.
-- `useMe()`: TanStack Query `["me"]`; 401 → `null` (sin reintentos). Entrar, salir, cambiar de hospital y solicitar invalidan la consulta.
+- `useMe()`: TanStack Query `["me"]`; 401 → `null` (sin reintentos). Entrar, salir, cambiar de hospital y aceptar la invitación invalidan la consulta.
 - Formularios con `react-hook-form` + `zodResolver` sobre los esquemas compartidos. Elementos nativos y `Button`; textos en español; utilizable a 390 px. Sin literales de color fuera de `tokens.css`.
 
 ## Configuración
@@ -257,31 +222,31 @@ Tokens y sesiones solo como hash; el token va en el fragmento y en el cuerpo del
 | CA | Test (nombre que debe contener) | Tipo |
 | --- | --- | --- |
 | CA-AUT-01 | `apps/server/test/auth.int.test.ts` («un solo uso», «caducado») | Vitest + BD + Mailpit |
-| CA-AUT-02 | `auth.int.test.ts` («sin acceso»: correo desconocido y membresías `rejected` y `suspended` sin invitación activa; 202 y ningún correo) | ídem |
-| CA-AUT-19 | `auth.int.test.ts` («hospital archivado»: sin correo, sesión previa 401, cambio `NotAMember`, solicitud `NotInvited`, y el rol de plataforma sigue entrando) | ídem |
+| CA-AUT-02 | `auth.int.test.ts` («sin acceso»: correo desconocido, membresía `suspended` sin invitación activa e invitación usada o retirada; 202 y ningún correo) | ídem |
+| CA-AUT-19 | `auth.int.test.ts` («hospital archivado»: sin correo, sesión previa 401, cambio `NotAMember`, aceptación `NotInvited`, y el rol de plataforma sigue entrando) | ídem |
 | CA-AUT-20 | `auth.int.test.ts` («cuenta de plataforma»: recibe enlace, entra, `/api/me` con `membership: null` y `platform_admin`) | ídem |
 | CA-AUT-21 | `apps/server/src/config.test.ts` («APP_URL»: ausente, no URL, `ftp:`; `http` y `https` válidas) | Vitest `unit` |
 | CA-AUT-03 | `auth.int.test.ts` («administradores del hospital») | ídem |
 | CA-AUT-06 | `auth.int.test.ts` («baja completa») | Vitest + BD |
 | CA-AUT-12 | `auth.int.test.ts` («no consume») y `e2e/login.spec.ts` | Vitest + Playwright |
-| CA-AUT-04 | `apps/server/test/access-states.int.test.ts` (pendiente, rechazada y suspendida) | Vitest + BD |
+| CA-AUT-04 | `apps/server/test/access-states.int.test.ts` (suspendida y sin membresía) | Vitest + BD |
 | CA-AUT-05 | `packages/shared/src/course.test.ts` | Vitest `unit` |
 | CA-AUT-07, 18 | `apps/server/test/rate-limit.int.test.ts` («por correo», «por IP») | Vitest + BD |
-| CA-AUT-08..11, 16 | `apps/server/test/hospital-switch.int.test.ts` («dos hospitales», «sesión nueva», «baja parcial», «aprobada después») | Vitest + BD |
-| CA-AUT-13, 14 | `apps/server/test/membership-request.int.test.ts` («curso actual», «tras un rechazo»; además 403, `AliasTaken`, `AlreadyMember`, `CourseMismatch`) y `course.test.ts` | Vitest + BD |
-| CA-AUT-15 | `e2e/login.spec.ts` («administrador sembrado»; además «solicitud de perfil») | Playwright |
+| CA-AUT-08..11, 16 | `apps/server/test/hospital-switch.int.test.ts` («dos hospitales», «sesión nueva», «baja parcial», «aceptada después») | Vitest + BD |
+| CA-AUT-15 | `e2e/login.spec.ts` («administrador sembrado»; además «invitado residente», CA-CUR-02) | Playwright |
 | CA-AUT-08 (pantalla) | `e2e/login.spec.ts` («elegir hospital»: `multi@aeris.example` ve «Elige un hospital», pulsa uno y ve su nombre y rol; pulsa el otro y cambia) | Playwright |
 | CA-AUT-17 | `apps/server/test/origin.test.ts` (origen y atributos de la cookie, con `http` y `https`) | Vitest `unit` |
 
 - Las pruebas de integración usan `withTempSchema`, `createApp` con `sessionResolver` real, un mailer real hacia `aeris-mailpit` (direcciones únicas) y reloj inyectado. Las invitaciones se insertan como dato.
 - Las rutas de prueba con acción de hospital viven en el test, no en la aplicación.
-- `e2e/login.spec.ts` lee el correo en `http://aeris-mailpit:8025` y, para la solicitud, inserta una invitación con correo único usando `pg` (`e2e/support/db.ts`, `search_path` = `DB_SCHEMA`); requiere `db:seed:test`. Envía un `X-Real-IP` propio de cada ejecución (`extraHTTPHeaders`) para no agotar el límite por IP.
-- El límite por correo (5/hora) no lo evita `X-Real-IP` y PP-AUT-08, 12, 15 y 20 comparten BD. Cuentas fijas: `admin1@valme.example` solo en «administrador sembrado»; `multi@aeris.example` solo en «elegir hospital»; `admin2@valme.example` reservada para PP-AUT-12 (ningún e2e la usa); los demás escenarios e2e (incluidos «no consume» y «solicitud de perfil») usan correos únicos con invitación insertada.
+- `e2e/login.spec.ts` lee el correo en `http://aeris-mailpit:8025` y, para el invitado, inserta una invitación (`invitation` e `invitation_course`) con correo único usando `pg` (`e2e/support/db.ts`, `search_path` = `DB_SCHEMA`); requiere `db:seed:test`. Envía un `X-Real-IP` propio de cada ejecución (`extraHTTPHeaders`) para no agotar el límite por IP.
+- El límite por correo (5/hora) no lo evita `X-Real-IP` y PP-AUT-08, 12, 15 y 20 comparten BD. Cuentas fijas: `admin1@valme.example` solo en «administrador sembrado»; `multi@aeris.example` solo en «elegir hospital»; `admin2@valme.example` reservada para PP-AUT-12 (ningún e2e la usa); los demás escenarios e2e (incluidos «no consume» e «invitado residente») usan correos únicos con invitación insertada.
 - Para no canjear un token antiguo, el e2e borra antes de pedir el enlace (`DELETE http://aeris-mailpit:8025/api/v1/search?query=to:<correo>`) y espera con `expect.poll` a que llegue el mensaje.
 - Los tests existentes que construyen `createApp` o llaman a `loadConfig` se adaptan a las dependencias y claves nuevas.
 
 ## Historial de cambios
 
+- 2026-12-29 — Aceptación de invitación en lugar de solicitud de perfil; actor con inscripciones; repositorio, sesión, web y tests reescritos tras la revisión del arquitecto (#13)
 - 2026-12-29 — Revisión del arquitecto: hospitales archivados, actor con `membership: null`, `APP_URL` obligatoria y validada, limpieza de enlaces caducados, cuentas fijas del e2e y tests añadidos (#11)
 - 2026-12-29 — Diseño de 1a: `POST /api/auth/redeem` sustituye al callback, contratos, repositorio, sesión y actor, origen, IP, correo, pantallas y configuración; sin migraciones (#11)
 - 2026-12-29 — `GET /api/me` pasa de `layout` a `auth`; resolutor de actor de 0b (#9)

@@ -37,6 +37,8 @@ export type CaseView = { id; versionId; title; body; options:string[]; imageUrl:
 | `GET /api/cases/:id` | ídem | `self` | 200 `CaseView`; 404 |
 | `POST /api/cases/:id/decision` `{selected}` | ídem | `self` | 200; 409 ya decidido; 404 |
 
+**Alcance por itinerario (#13)**: los endpoints docentes (`/cases/manage`, crear y editar) comprueban `case.write` con `resource.itineraryId` = itinerario del módulo guardado ([rules-engine](../rules-engine/design.md) §`permissions.ts`); sin él, un tutor alcanzaría casos de cualquier itinerario.
+
 ## Pantallas
 
 `/modulos/:id/casos` (lista), `/casos/:id` (caso, opciones, explicación), edición en el Banco de preguntas (pestaña «Casos»). Imagen con `ImageZoom` de [practice](../practice/design.md).
@@ -64,4 +66,5 @@ export type CaseView = { id; versionId; title; body; options:string[]; imageUrl:
 
 ## Historial de cambios
 
+- 2026-12-29 — Alcance del tutor por itinerario en los endpoints docentes (#13)
 - 2026-12-25 — Creado (#2)

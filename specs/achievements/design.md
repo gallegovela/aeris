@@ -16,7 +16,7 @@ export const ReviewInput = z.discriminatedUnion("decision", [
   z.object({ decision: z.literal("return"), comment: z.string().trim().min(1).max(1000) }),
 ]);
 export type AchievementRow = { id; category; title; doneOn:string; year:number; description:string|null; status:"pending"|"validated"|"returned"; reviewComment:string|null; proofFileId:string };
-export type AchievementStaffRow = AchievementRow & { alias:string; course:number };
+export type AchievementStaffRow = AchievementRow & { alias:string; courseName:string /* curso actual, #13 */ };
 ```
 
 ## Servicio y repositorio
@@ -33,7 +33,7 @@ export type AchievementStaffRow = AchievementRow & { alias:string; course:number
 | `GET /api/achievements/review?year=&status=&q=` | tutor, admin | 200 `{rows: AchievementStaffRow[], counts}` |
 | `POST /api/achievements/:id/review` | tutor, admin | 200; 409 ya validado; 422 sin comentario |
 
-Los logros **no son práctica privada**: el equipo docente del hospital puede leerlos. Todas las consultas filtran por `hospital_id` y `membership_id` de la sesión (hospital activo); `AchievementStaffRow` lleva solo `alias` (nunca correo ni nombre real, Q16). Reenvío de un logro devuelto (Q17): `PUT /api/achievements/:id` sobre `returned` lo deja en `pending` y borra `review_comment`.
+Los logros **no son práctica privada**: pueden leerlos el administrador del hospital y los tutores del curso actual del residente. `achievement.read`, `achievement.review` y el justificante se evalúan con `resource = { ownerMembershipId, courseIds }` y los listados se filtran con `tutorScope` (CA-LOG-10, #13). Todas las consultas filtran por `hospital_id` y `membership_id` de la sesión (hospital activo); `AchievementStaffRow` lleva solo `alias` (nunca correo ni nombre real, Q16). Reenvío de un logro devuelto (Q17): `PUT /api/achievements/:id` sobre `returned` lo deja en `pending` y borra `review_comment`.
 
 ## Pantallas
 
@@ -56,9 +56,11 @@ Los logros **no son práctica privada**: el equipo docente del hospital puede le
 | CA-LOG-05/06 | `achievements.authz.int.test.ts` | Vitest + BD |
 | CA-LOG-08 | `files.int.test.ts` (FIL) | Vitest |
 | CA-LOG-09 | `achievements.multi.int.test.ts` | Vitest + BD |
+| CA-LOG-10 | `achievements.scope.int.test.ts` | Vitest + BD |
 | UI | `e2e/achievements.spec.ts` | Playwright |
 
 ## Historial de cambios
 
+- 2026-12-29 — Alcance del tutor por curso (#13)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — Membresías, solo alias, reenvío de devueltos (Q9, Q16, Q17) (#2)

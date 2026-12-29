@@ -1,5 +1,12 @@
-// Promoción de curso por aniversario de incorporación (RF-REG-05).
-const LAST_COURSE = 5;
+// Promoción de curso por aniversario de incorporación (RF-REG-05, RF-CUR-03).
+import type { Enrollment, EnrollmentRole } from "./enrollment.js";
+
+export type CourseRef = { id: string; itineraryId: string; position: number };
+export type StoredEnrollment = {
+  courseId: string;
+  role: EnrollmentRole;
+  joinDate: string | null;
+};
 
 /**
  * Aniversarios cumplidos (≥ 0, sin tope). Un 29-02 cumple años el 01-03 en los
@@ -10,22 +17,64 @@ export function anniversariesSince(joinDate: string, today: string): number {
   return Math.max(0, today.slice(5) >= joinDate.slice(5) ? years : years - 1);
 }
 
-/** `course` es el curso en la fecha de incorporación. */
-export function currentCourse(course: number, joinDate: string | null, today: string): number {
-  if (joinDate === null) return course;
-  return Math.min(LAST_COURSE, course + anniversariesSince(joinDate, today));
+/** Cursos del itinerario de `courseId`, en orden, y el lugar que ocupa en él. */
+function itineraryOf(courseId: string, courses: readonly CourseRef[]) {
+  const course = courses.find((c) => c.id === courseId);
+  if (!course) throw new RangeError("Curso desconocido");
+  const ordered = courses
+    .filter((c) => c.itineraryId === course.itineraryId)
+    .sort((a, b) => a.position - b.position);
+  return { course, ordered, index: ordered.findIndex((c) => c.id === courseId) };
 }
 
 /**
- * Curso que había que tener al incorporarse para estar hoy en `current`
- * (RF-AUT-13); `null` si la fecha no encaja con ese curso.
+ * `courses`: cursos del hospital; avanza por `position` dentro del itinerario de
+ * `courseId`, con tope en el último.
  */
-export function courseAtJoin(
-  current: number,
+export function currentCourseId(
+  courseId: string,
   joinDate: string | null,
+  courses: readonly CourseRef[],
   today: string,
-): number | null {
-  if (joinDate === null) return current;
-  const course = current - anniversariesSince(joinDate, today);
-  return course < 1 ? null : course;
+): string {
+  const { ordered, index } = itineraryOf(courseId, courses);
+  if (joinDate === null) return courseId;
+  const target = Math.min(ordered.length - 1, index + anniversariesSince(joinDate, today));
+  return ordered[target]?.id ?? courseId;
+}
+
+/**
+ * Curso a guardar para estar hoy en `courseId`; `null` si la fecha no encaja
+ * (antes del primero).
+ */
+export function courseIdAtJoin(
+  courseId: string,
+  joinDate: string | null,
+  courses: readonly CourseRef[],
+  today: string,
+): string | null {
+  const { ordered, index } = itineraryOf(courseId, courses);
+  if (joinDate === null) return courseId;
+  const target = index - anniversariesSince(joinDate, today);
+  return ordered[target]?.id ?? null;
+}
+
+/**
+ * ÚNICA función de curso actual: la usan la sesión, `/api/me` y el alcance del
+ * tutor. Las inscripciones de tutor no avanzan.
+ */
+export function resolveEnrollments(
+  stored: readonly StoredEnrollment[],
+  courses: readonly CourseRef[],
+  today: string,
+): Enrollment[] {
+  return stored.map(({ courseId, role, joinDate }) => {
+    const { course } = itineraryOf(courseId, courses);
+    return {
+      itineraryId: course.itineraryId,
+      courseId:
+        role === "resident" ? currentCourseId(courseId, joinDate, courses, today) : courseId,
+      role,
+    };
+  });
 }

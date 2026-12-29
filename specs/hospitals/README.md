@@ -12,7 +12,7 @@ El hospital es una entidad de primer nivel: todo dato de negocio pertenece a uno
 
 - RF-HOS-01 — CRUD de hospitales (crear, listar, editar nombre, archivar) por el rol de plataforma `platform_admin`.
 - RF-HOS-02 — El seed crea el hospital «Hospital Universitario de Valme» (`slug: valme`) con sus administradores iniciales.
-- RF-HOS-03 — **Mínimo un administrador activo por hospital** (Q11). Al crear un hospital hay que indicar **al menos un** correo de administrador; en la misma transacción se crean el hospital, la cuenta de cada correo (sin verificar, si no existe) y su membresía `admin` activa. El correo se verifica en el primer enlace mágico (#6).
+- RF-HOS-03 — **Mínimo un administrador activo por hospital** (Q11). Al crear un hospital hay que indicar **al menos un** correo de administrador; en la misma transacción se crean el hospital, la cuenta de cada correo (sin verificar, si no existe) y su membresía de administrador activa, además del itinerario «Cirugía General y Digestiva» con R1–R5 (#13). El correo se verifica en el primer enlace mágico (#6).
 - RF-HOS-04 — Alias único por hospital, sin distinguir mayúsculas (Q15); la cuenta (correo) es global y puede tener membresía en varios hospitales (Q9).
 - RF-HOS-05 — Los administradores no entran en el ranking de su hospital.
 - RF-HOS-06 — Un hospital archivado no permite acceso a sus membresías (se trata como baja) y conserva los datos.
@@ -21,7 +21,7 @@ El hospital es una entidad de primer nivel: todo dato de negocio pertenece a uno
 
 ## Criterios de aceptación
 
-- CA-HOS-01 — Dado un `platform_admin`, cuando crea un hospital con uno o más correos de administrador, entonces queda activo y cada admin tiene ya su cuenta (sin verificar) y su membresía `admin` activa; en su primer acceso se verifica el correo (#6).
+- CA-HOS-01 — Dado un `platform_admin`, cuando crea un hospital con uno o más correos de administrador, entonces queda activo, con su itinerario R1–R5, y cada admin tiene ya su cuenta (sin verificar) y su membresía de administrador activa; en su primer acceso se verifica el correo (#6, #13).
 - CA-HOS-02 — Dado un hospital sin ningún correo de administrador, cuando se intenta crear, entonces 422.
 - CA-HOS-03 — Dados dos hospitales, cuando un admin del hospital A pide un recurso del B, entonces 404.
 - CA-HOS-04 — Dado el alias «Ana» en el hospital A, cuando se registra «ana» en el B, entonces se permite; en el A, 409.
@@ -39,6 +39,7 @@ Resueltos: Q9, Q10, Q11 (ver [plataforma](../plataforma/README.md)). Sin pendien
 
 ## Historial de cambios
 
+- 2026-12-29 — El alta crea el itinerario R1–R5: RF-HOS-03, CA-HOS-01 (se prueba en PP-CUR-01 y PP-HOS al implementar el alta) (#13)
 - 2026-12-29 — El alta crea la cuenta y la membresía del admin en la misma transacción: RF-HOS-03, CA-HOS-01 (#6)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — Q9–Q11: cuenta global, RBAC de plataforma, mínimo un administrador; CA-HOS-06..11 (#2)

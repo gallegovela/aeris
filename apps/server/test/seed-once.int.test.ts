@@ -27,7 +27,8 @@ async function contents(schema: string) {
     return {
       hospitals: await rows("select slug, name from hospital"),
       accounts: (await rows("select email from account order by email")).map((row) => row.email),
-      memberships: await rows("select role, status from membership"),
+      memberships: await rows("select is_admin, status from membership"),
+      courses: (await rows("select name from course order by position")).map((row) => row.name),
       platform: await rows("select role from platform_role_assignment"),
       modules: (await rows("select id from module")).length,
       questions: (await rows("select id from question")).length,
@@ -56,9 +57,10 @@ describe("seed de producción en la imagen runtime", () => {
         hospitals: [{ slug: "valme", name: "Hospital Universitario de Valme" }],
         accounts: ["dos@valme.example", "plataforma@aeris.example", "uno@valme.example"],
         memberships: [
-          { role: "admin", status: "active" },
-          { role: "admin", status: "active" },
+          { is_admin: true, status: "active" },
+          { is_admin: true, status: "active" },
         ],
+        courses: ["R1", "R2", "R3", "R4", "R5"],
         platform: [{ role: "platform_admin" }],
         modules: 0,
         questions: 0,

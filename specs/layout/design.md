@@ -8,7 +8,7 @@ Requisitos: [README](README.md)
 | --- | --- |
 | `apps/web/src/styles/tokens.css` | `@theme` de Tailwind 4: `--color-ink:#122f45; --color-nav:#112f45; --color-teal:#086f69; --color-gold:#ab813b; --color-error:#a03e35; --color-bg:#f6f8f9; --color-line:#dce3e6; --color-text:#344b5d; --color-muted:#607384; --color-pale-green:#eaf4f1; --font-serif: Lora; --font-sans: Inter` |
 | `apps/web/src/components/layout/AppShell.tsx` | Sidebar + Header + `<Outlet/>` + Footer |
-| `apps/web/src/components/layout/nav-items.ts` | `navFor(role: Role, viewAs: "staff"\|"resident"): NavSection[]` (función pura) |
+| `apps/web/src/components/layout/nav-items.ts` | `navFor(roles: readonly Role[], viewAs: "staff"\|"resident"): NavSection[]` (función pura; unión de secciones) |
 | `apps/web/src/components/layout/Sidebar.tsx`, `Header.tsx`, `Breadcrumbs.tsx`, `UserMenu.tsx` | UI |
 | `apps/web/src/hooks/use-me.ts` | `useMe()` → `GET /api/me` (TanStack Query, `staleTime` 5 min) |
 | `apps/web/src/hooks/use-view-mode.ts` | `useViewMode(): { mode: "staff"\|"resident"; toggle() }`, estado en `sessionStorage` |
@@ -17,7 +17,7 @@ Requisitos: [README](README.md)
 
 ## Vista de residente
 
-Solo en cliente: `mode="resident"` cambia `navFor` y las rutas de práctica (`/estudio`, `/simulacros`, `/casos`) se sirven con el **mismo perfil** del docente. El servidor no tiene modo suplantación: las rutas de práctica aceptan cualquier rol activo y operan sobre `session.membershipId`. La exclusión de seguimiento/ranking se garantiza porque ambos filtran `role='resident'` ([data-model](../plataforma/data-model.md)). La barra muestra «Volver a tutoría» y una banda «Vista de residente: tu actividad de prueba no cuenta».
+Solo en cliente: `mode="resident"` cambia `navFor` y las rutas de práctica (`/estudio`, `/simulacros`, `/casos`) se sirven con el **mismo perfil** del docente. El servidor no tiene modo suplantación: las rutas de práctica aceptan cualquier rol activo y operan sobre `session.membershipId`. La exclusión de seguimiento/ranking se garantiza porque ambos parten de inscripciones `resident` ([courses](../courses/design.md), #13). Quien es residente y además tutor tiene las dos navegaciones; `navFor` recibe `rolesOf(membership)`. La barra muestra «Volver a tutoría» y una banda «Vista de residente: tu actividad de prueba no cuenta».
 
 ## Pantallas
 
@@ -45,6 +45,7 @@ Campana de notificaciones.
 
 ## Historial de cambios
 
+- 2026-12-29 — `navFor` recibe la lista de roles (#13)
 - 2026-12-29 — `GET /api/me` pasa a `auth` (#9)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — `/api/me` con `memberships` y `platformRoles`, selector de hospital (Q9, Q10) (#2)

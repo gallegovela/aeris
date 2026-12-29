@@ -10,7 +10,8 @@ export const ModuleInput = z.object({
   cover: z.number().int().min(1).max(6),
   description: z.string().max(1500).default(""),
   syllabus: z.string().max(15000).default(""),
-  courses: z.array(z.number().int().min(1).max(5)),
+  itineraryId: z.string().uuid(),      // #13: no cambia después de crear
+  courseIds: z.array(z.string().uuid()), // del itinerario; si no, 422 RecipientOutsideItinerary
   residentIds: z.array(z.string().uuid()),
   startDate: z.string().date().nullable(),
   dueDate: z.string().date().nullable(),
@@ -21,13 +22,13 @@ export const ModuleInput = z.object({
   activities: z.array(LinkInput),      // { title, url https }
   bibliography: z.array(BibInput),     // { title, source?, url https }
 }).refine(v => !v.startDate || !v.dueDate || v.dueDate >= v.startDate);
-export type ModuleCard = { id; name; cover; published; courses:number[]; questionCount:number; progress?: { done:number; total:number } };
+export type ModuleCard = { id; name; cover; published; itineraryId; courses:{ id; name }[]; questionCount:number; progress?: { done:number; total:number } };
 export type ModuleDetail = ModuleInput & { id; topics: string[]; questionCount:number };
 ```
 
 ## Servicio y repositorio
 
-`apps/server/src/modules/modules.service.ts`: `listModules(scope, filter): ModuleCard[]` (residente: `published AND (course IN module_course OR id IN module_resident)`, más los que ya empezó), `getModule(scope,id): ModuleDetail`, `createModule(scope,input)` (siempre `published=false`), `updateModule(scope,id,input)`, `setPublished(scope,id,value)` (valida ≥1 pregunta y ≥1 destinatario). `topics` se deriva del temario (una línea = un tema). `packages/db/src/modules.ts`: `selectModules(hospitalId, …)`, etc.
+`apps/server/src/modules/modules.service.ts`: `listModules(scope, filter): ModuleCard[]` (residente: `published AND (curso actual IN module_course OR id IN module_resident)`, más los que ya empezó; tutor: módulos de sus itinerarios, con `tutorScope`; `module.*` pasa `itineraryId` como recurso, #13), `getModule(scope,id): ModuleDetail`, `createModule(scope,input)` (siempre `published=false`), `updateModule(scope,id,input)`, `setPublished(scope,id,value)` (valida ≥1 pregunta y ≥1 destinatario). `topics` se deriva del temario (una línea = un tema). `packages/db/src/modules.ts`: `selectModules(hospitalId, …)`, etc.
 
 ## Endpoints
 
@@ -50,6 +51,7 @@ export type ModuleDetail = ModuleInput & { id; topics: string[]; questionCount:n
 | `NoQuestions` | 422 | Para publicar hace falta al menos una pregunta. |
 | `NoRecipients` | 422 | Para publicar hace falta al menos un destinatario. |
 | `InvalidRange` | 422 | La fecha límite no puede ser anterior al inicio. |
+| `RecipientOutsideItinerary` | 422 | Los destinatarios deben ser del itinerario del módulo. |
 
 ## Seguridad
 
@@ -67,8 +69,10 @@ Archivado, duplicado, cierre de convocatoria, «otras actividades» con más de 
 | CA-MOD-03/04 | `modules.schema.test.ts`, `modules.publish.int.test.ts` | Vitest |
 | CA-MOD-05 | `modules.review.int.test.ts` | Vitest + BD |
 | CA-MOD-07 | `seed.int.test.ts` | Vitest + BD |
+| CA-MOD-08 | `modules.itinerary.int.test.ts` | Vitest + BD |
 | UI | `e2e/modules.spec.ts` | Playwright |
 
 ## Historial de cambios
 
+- 2026-12-29 — Itinerario y destinatarios por curso (#13)
 - 2026-12-25 — Creado (#2)

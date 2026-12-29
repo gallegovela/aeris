@@ -42,6 +42,8 @@ Utilidades: `packages/shared/src/csv.ts` → `parseQuestionCsv(text): { rows: Qu
 | `GET /api/modules/:id/questions/export` | tutor, admin | 200 `text/csv; charset=utf-8` |
 | `GET /api/questions/csv-template` | tutor, admin | 200 CSV de ejemplo con datos ficticios |
 
+**Alcance por itinerario (#13)**: todos estos endpoints sobre un módulo o una pregunta (también las lecturas) comprueban `question.write` con `resource.itineraryId` = itinerario del módulo guardado ([rules-engine](../rules-engine/design.md) §`permissions.ts`); sin él, un tutor alcanzaría preguntas de cualquier itinerario. La plantilla CSV no tiene recurso.
+
 El docente **ve la solución y comentario**, pero estos endpoints jamás devuelven datos de confirmación de residentes.
 
 ## Errores
@@ -75,4 +77,5 @@ Reordenación manual de preguntas.
 ## Historial de cambios
 
 - 2026-12-29 — `QuestionInput` rechaza `imageFileId` e `imageUrl` a la vez (422) (#6)
+- 2026-12-29 — Alcance del tutor por itinerario en todos los endpoints (#13)
 - 2026-12-25 — Creado (#2)
