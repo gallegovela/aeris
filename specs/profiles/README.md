@@ -28,9 +28,16 @@ Depende de: [auth](../auth/README.md), [rules-engine](../rules-engine/README.md)
 
 ## [PENDIENTE]
 
-Q11, Q15, Q16 y Q17 están resueltas (#1/#2). Queda abierto el significado de `course` ([auth](../auth/README.md), #9), que afecta a RF-PER-06: el administrador también corrige curso y fecha (Q17). Propuesta por defecto: `course` es el curso en la fecha de incorporación, y el formulario de edición lo rotula «Curso al incorporarse».
+Q11, Q15, Q16 y Q17 están resueltas (#1/#2). El significado de `course` está resuelto ([auth](../auth/README.md) RF-AUT-13, #11): se guarda el curso en la fecha de incorporación; al corregirlo (RF-PER-06) el formulario pide el curso **actual** y se convierte con `courseAtJoin`, como en la solicitud.
+
+## Condiciones heredadas de `auth` (#11)
+
+- Rechazar una solicitud **revoca la invitación** de ese hospital: con una invitación activa, la persona puede volver a solicitar (RF-AUT-12).
+- Suspender usa `revokeHospitalAccess` en la misma transacción que el cambio de estado ([auth/design](../auth/design.md)).
 
 ## Historial de cambios
+
+- 2026-12-29 — Resuelto el significado de `course`; condiciones de rechazo y suspensión heredadas de `auth` (#11)
 
 - 2026-12-25 — Creado (#2)
 - 2026-12-29 — Referencia al [PENDIENTE] de `course` (#9)

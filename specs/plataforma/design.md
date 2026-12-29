@@ -44,8 +44,8 @@ Nombres de host en `gvinfra`: PostgreSQL es `shared-postgres` (decisión del res
 
 ## Autenticación y sesiones (RF-PLAT-05)
 
-1. `POST /api/auth/magic-link {email}` responde siempre 202 (no revela si está invitado). Si el correo tiene una `invitation` activa en algún hospital, una `membership` o una `platform_role_assignment`, se crea `magic_link` (token 32 bytes aleatorios, SHA-256, TTL 15 min, un uso) y se envía el enlace.
-2. `GET /api/auth/callback?token=` canjea, marca el correo verificado, crea la `account` si no existe, convierte las invitaciones en `membership` (`pending`/`active` según el flujo de `auth`) y crea `session` (cookie `aeris_session`, `HttpOnly; Secure; SameSite=Lax`, 12 h con renovación deslizante, máximo 30 días).
+1. `POST /api/auth/magic-link {email}` responde siempre 202 (no revela si está invitado). Si el correo tiene una `invitation` activa en algún hospital, una `membership` `pending` o `active`, o una `platform_role_assignment`, se crea `magic_link` (token 32 bytes aleatorios, SHA-256, TTL 15 min, un uso) y se envía el enlace.
+2. El enlace abre una pantalla con el botón «Entrar» (el token va en el fragmento de la URL); `POST /api/auth/redeem` canjea, crea la `account` si no existe, marca el correo verificado y crea `session` (cookie `aeris_session`, `HttpOnly; SameSite=Lax` y `Secure` si `APP_URL` es `https`, 12 h con renovación deslizante, máximo 30 días). **No crea membresías**: se crean al enviar la solicitud de perfil (ver [`auth`](../auth/design.md), #11).
 3. **Hospital activo (Q9)**: si la cuenta tiene **una** membresía activa, la sesión nace con ese hospital; si tiene **varias**, nace sin hospital y la interfaz muestra el selector (no se recuerda el último usado; propuesta por defecto); si solo tiene rol de plataforma, no necesita hospital. `POST /api/session/switch {hospitalId}` valida la membresía activa y **emite una sesión nueva** (cookie nueva, la anterior se invalida): ninguna consulta usa un `hospital_id` enviado por el cliente. Sin hospital activo, los endpoints de negocio responden 409 `NoActiveHospital`.
 4. Límite de 5 solicitudes/hora por correo y 20/hora por IP (tabla en BD; sin dependencia extra).
 5. **Baja completa** = `membership.status='suspended'` + `invitation.revoked_at` de ese hospital + borrar las sesiones activas en ese hospital.
@@ -608,6 +608,7 @@ El proyecto Vitest `integration` pasa a `include: ["{apps,packages}/**/*.int.tes
 
 ## Historial de cambios
 
+- 2026-12-29 — Autenticación: canje con `POST`, sin membresía al canjear, quién recibe enlace y `Secure` según `APP_URL`; claves `MAIL_FROM` y `SMTP_URL` obligatorias y `X-Real-IP` en nginx, detalladas en `auth` (#11)
 - 2026-12-29 — Declaración de rutas con `defineRoute` y `Actor` remitidos a `rules-engine` (#9)
 - 2026-12-29 — Decisión del responsable (cierra Q-F): el proxy de producción es el nginx del host; `docker-compose.prod.yml` publica `127.0.0.1:${HOST_PORT:-3000}`
 - 2026-12-29 — Revisión del arquitecto: estado tras una migración fallida, permisos antes de fusionar y `docker exec` para el seed, `current_version_id` en el seed de pruebas, nivel de aislamiento del disparador e importación de `testing/` desde `apps/server` (#6)
