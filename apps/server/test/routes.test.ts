@@ -9,6 +9,8 @@ const fakes: AppDeps = {
   db: {} as AppDeps["db"],
   checkDb: async () => true,
   checkStorage: async () => true,
+  mailer: { sendMagicLink: async () => {} },
+  appUrl: "http://localhost:3000",
 };
 
 const responses = {

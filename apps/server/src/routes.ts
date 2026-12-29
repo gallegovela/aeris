@@ -2,14 +2,16 @@ import { fileURLToPath } from "node:url";
 import { serveStatic } from "@hono/node-server/serve-static";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppDeps } from "./app.js";
+import { authRoutes } from "./auth/auth.routes.js";
+import { meRoutes } from "./me/me.routes.js";
 
 // Vale tanto desde `src/` como desde `dist/`.
 const webDist = fileURLToPath(new URL("../../web/dist", import.meta.url));
 
 export function registerRoutes(app: OpenAPIHono, deps: AppDeps): void {
-  // Routers de módulo: una línea por módulo, p. ej. app.route("/api/<modulo>", router),
-  // con rutas de `defineRoute`. Aún no hay ninguno que use `deps`.
-  void deps;
+  // Routers de módulo: una línea por módulo, con rutas de `defineRoute`.
+  app.route("/api", authRoutes(deps));
+  app.route("/api", meRoutes(deps));
 
   const assets = serveStatic({ root: webDist });
   const index = serveStatic({ root: webDist, path: "index.html" });

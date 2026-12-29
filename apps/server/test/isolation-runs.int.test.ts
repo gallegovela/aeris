@@ -119,7 +119,12 @@ describe("ejecuciones simultáneas", () => {
   });
 
   it("la configuración usa public por defecto y rechaza un DB_SCHEMA vacío o no válido", () => {
-    const env = { ...process.env };
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      APP_URL: "http://aeris-web:3000",
+      SMTP_URL: "smtp://aeris-mailpit:1025",
+      MAIL_FROM: "AERIS <no-responder@aeris.example>",
+    };
     delete env.DB_SCHEMA;
 
     expect(loadConfig(env).dbSchema).toBe("public");

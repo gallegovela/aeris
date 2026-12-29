@@ -13,7 +13,16 @@ export type Probe = {
 };
 
 /** Sondas por operación (`"GET /api/x/{id}"`): cada módulo añade las suyas. */
-export const PROBES: Record<string, (f: Fixture) => Probe> = {};
+export const PROBES: Record<string, (f: Fixture) => Probe> = {
+  "POST /api/auth/magic-link": () => ({ body: { email: "nadie@fixture.example" } }),
+  "POST /api/auth/redeem": () => ({ body: { token: "no-valido" } }),
+  "POST /api/auth/logout": () => ({}),
+  "POST /api/session/switch": (f) => ({ body: { hospitalId: f.hospitalId } }),
+  "POST /api/memberships/request": (f) => ({
+    body: { hospitalId: f.hospitalId, alias: "sonda", role: "tutor" },
+  }),
+  "GET /api/me": () => ({}),
+};
 
 /** Excepciones a las claves prohibidas, cada una con su motivo en un comentario. */
 export const ALLOWED_KEYS: Record<string, string[]> = {};

@@ -9,8 +9,11 @@ const down = async (): Promise<boolean> => {
   throw new Error("detalle interno que no debe salir");
 };
 
+const access = { mailer: { sendMagicLink: async () => {} }, appUrl: "http://localhost:3000" };
+
 async function health(checkDb: () => Promise<boolean>, checkStorage: () => Promise<boolean>) {
-  const response = await createApp({ db, checkDb, checkStorage }).request("/api/health");
+  const app = createApp({ db, checkDb, checkStorage, ...access });
+  const response = await app.request("/api/health");
   return { response, body: healthResponseSchema.parse(await response.json()) };
 }
 
@@ -39,7 +42,7 @@ describe("GET /api/health", () => {
   });
 
   it("no sirve la SPA en rutas desconocidas de la API", async () => {
-    const app = createApp({ db, checkDb: up, checkStorage: up });
+    const app = createApp({ db, checkDb: up, checkStorage: up, ...access });
 
     const response = await app.request("/api/no-existe");
 

@@ -2,6 +2,8 @@ import { createDb, createPool, describeError, runMigrations } from "@aeris/db";
 import { HeadBucketCommand, S3Client } from "@aws-sdk/client-s3";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.js";
+import { createMailer } from "./auth/mailer.js";
+import { sessionResolver } from "./auth/session.js";
 import { loadConfig } from "./config.js";
 import { logger } from "./logger.js";
 
@@ -30,8 +32,13 @@ const s3 = new S3Client({
   },
 });
 
+const db = createDb(pool);
+
 const app = createApp({
-  db: createDb(pool),
+  db,
+  resolveActor: sessionResolver({ db }),
+  mailer: createMailer({ smtpUrl: config.smtpUrl, from: config.mailFrom }),
+  appUrl: config.appUrl,
   checkDb: async () => {
     await pool.query("select 1");
     return true;

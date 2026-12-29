@@ -10,7 +10,12 @@ import { errorResponse } from "./errors.js";
  */
 export type Audience = "public" | "self" | "staff" | "platform";
 
-export const PUBLIC_ROUTES = ["GET /api/health", "GET /api/openapi.json"] as const;
+export const PUBLIC_ROUTES = [
+  "GET /api/health",
+  "GET /api/openapi.json",
+  "POST /api/auth/magic-link",
+  "POST /api/auth/redeem",
+] as const;
 
 export function createRouter(): OpenAPIHono {
   return new OpenAPIHono({
