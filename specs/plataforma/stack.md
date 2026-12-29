@@ -83,8 +83,8 @@ Los scripts del spike viven en `scripts/spike/sp-0N.sh` (ver [`design.md`](desig
 | --- | --- | --- |
 | R-SP-01 | OK | `npm ci` y `npm ls --all` salen 0 |
 | R-SP-02 | OK | `npm run typecheck` y `npm run build` salen 0 |
-| R-SP-03 | OK | `unit` 22/22, integración 1/1 (sin omitidos) y e2e 1/1 |
-| R-SP-04 | PENDIENTE | `/api/health` ok. La sonda se detiene: `PROD_DB_PROBE_URL` no usa el mismo usuario que `DATABASE_URL`. Diagnóstico aparte con ese usuario contra la BD de producción: `ISOLATION OK` |
+| R-SP-03 | OK | `unit` 22/22, integración 2/2 (sin omitidos) y e2e 1/1 |
+| R-SP-04 | OK | `/api/health` ok; la sonda da `permission denied` en la BD de producción, `AccessDenied` en su bucket e `ISOLATION OK` |
 | R-SP-05 | OK | App 89704 kB de `VmRSS` (máximo 153600 kB). PostgreSQL: no disponible |
 | R-SP-06 | OK | EXIF eliminado, DICOM rechazado, objeto idéntico y correo en Mailpit |
 
@@ -101,6 +101,7 @@ Notas de SP-01:
 
 ## Historial de cambios
 
+- 2026-12-29 — Resultado R-SP-04 y recuento de integración de R-SP-03 (#4)
 - 2026-12-29 — PostgreSQL 18 (probada 18.7) y Garage 2.5.0; `pg_dump`/`pg_restore` 18 o superior (#4)
 - 2026-12-28 — Resultados R-SP-03, 05 y 06 y versión de PostgreSQL (#4)
 - 2026-12-28 — SP-04 y SP-06 usan la BD y el bucket del `.env` del entorno (#4)
