@@ -1,0 +1,165 @@
+// Comprobador de privacidad: llama a todas las operaciones declaradas como quien
+// no es el titular de los datos privados.
+import { isDeepStrictEqual } from "node:util";
+import { type Action, type PermissionRule, PERMISSIONS } from "@aeris/shared";
+import type { OpenAPIHono } from "@hono/zod-openapi";
+import type { Fixture } from "./fixtures.js";
+import { listOperations, type Operation } from "./inventory.js";
+
+export type Probe = {
+  params?: Record<string, string>;
+  query?: Record<string, string>;
+  body?: unknown;
+};
+
+/** Sondas por operación (`"GET /api/x/{id}"`): cada módulo añade las suyas. */
+export const PROBES: Record<string, (f: Fixture) => Probe> = {};
+
+/** Excepciones a las claves prohibidas, cada una con su motivo en un comentario. */
+export const ALLOWED_KEYS: Record<string, string[]> = {};
+
+const PRIVATE_KEYS = [
+  "selected",
+  "isCorrect",
+  "correct",
+  "favorite",
+  "doubtful",
+  "score",
+  "decision",
+  "answers",
+];
+const PRIVATE_NUMBERS = [7.3, 4.1];
+const CALLERS = ["tutor", "admin", "resident2", "platform"] as const;
+const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
+const MARGIN_MS = 5000;
+
+type Caller = (typeof CALLERS)[number];
+type Reply = { status: number; text: string };
+
+const keyOf = (op: Operation) => `${op.method} ${op.path}`;
+
+function parse(text: string): { value: unknown } | null {
+  try {
+    return { value: JSON.parse(text) as unknown };
+  } catch {
+    return null;
+  }
+}
+
+function hasPrivateData(value: unknown, allowed: readonly string[]): boolean {
+  if (typeof value === "number") return PRIVATE_NUMBERS.includes(value);
+  if (Array.isArray(value)) return value.some((item) => hasPrivateData(item, allowed));
+  if (typeof value !== "object" || value === null) return false;
+  return Object.entries(value).some(
+    ([key, item]) =>
+      (!allowed.includes(key) && (PRIVATE_KEYS.includes(key) || key.startsWith("attempt"))) ||
+      hasPrivateData(item, allowed),
+  );
+}
+
+/** Sustituye los instantes generados durante el recorrido. */
+function normalize(value: unknown, from: number, to: number): unknown {
+  if (typeof value === "string" && ISO_INSTANT.test(value)) {
+    const time = Date.parse(value);
+    return time >= from - MARGIN_MS && time <= to + MARGIN_MS ? "<now>" : value;
+  }
+  if (Array.isArray(value)) return value.map((item) => normalize(item, from, to));
+  if (typeof value !== "object" || value === null) return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, item]) => [key, normalize(item, from, to)]),
+  );
+}
+
+async function call(app: OpenAPIHono, op: Operation, probe: Probe, who: Caller): Promise<Reply> {
+  const path = op.path.replaceAll(/\{([^}]+)\}/g, (_, name: string) =>
+    encodeURIComponent(probe.params?.[name] ?? ""),
+  );
+  const query = new URLSearchParams(probe.query).toString();
+  const hasBody = probe.body !== undefined;
+  const response = await app.request(query ? `${path}?${query}` : path, {
+    method: op.method,
+    headers: {
+      "x-test-actor": who,
+      ...(hasBody ? { "content-type": "application/json" } : {}),
+    },
+    ...(hasBody ? { body: JSON.stringify(probe.body) } : {}),
+  });
+  return { status: response.status, text: await response.text() };
+}
+
+export async function checkPrivacy(
+  app: OpenAPIHono,
+  i: { fixture: Fixture; probes: typeof PROBES; allowedKeys: typeof ALLOWED_KEYS },
+): Promise<string[]> {
+  const faults = new Set<string>();
+  const fault = (rule: string, who: string, op: Operation) =>
+    faults.add(`${rule} ${who} ${keyOf(op)}`);
+
+  const targets: { op: Operation; probe: Probe }[] = [];
+  for (const op of listOperations(app)) {
+    const factory = i.probes[keyOf(op)];
+    const needsProbe = op.method !== "GET" || op.hasBody || op.path.includes("{");
+    if (!factory && needsProbe) fault("no-probe", "-", op);
+    else targets.push({ op, probe: factory?.(i.fixture) ?? {} });
+  }
+
+  async function sweep(selected: typeof targets): Promise<Map<string, Reply>> {
+    const replies = new Map<string, Reply>();
+    for (const { op, probe } of selected) {
+      let staffSucceeded = false;
+      for (const who of CALLERS) {
+        const reply = await call(app, op, probe, who);
+        replies.set(`${who} ${keyOf(op)}`, reply);
+        const ok = reply.status >= 200 && reply.status < 300;
+        if (ok && (who === "tutor" || who === "admin")) staffSucceeded = true;
+
+        if (reply.text.includes("SENTINEL_")) fault("sentinel", who, op);
+        const json = parse(reply.text);
+        const allowed = i.allowedKeys[keyOf(op)] ?? [];
+        if (op.audience !== "self" && json && hasPrivateData(json.value, allowed)) {
+          fault("private-key", who, op);
+        }
+        const rule: PermissionRule | undefined = PERMISSIONS[op.auth as Action];
+        if (who === "platform" && rule?.scope === "hospital") {
+          if (reply.status !== 403 && reply.status !== 404) fault("platform", who, op);
+        }
+      }
+      if (op.audience === "staff" && !staffSucceeded) fault("ineffective-probe", "-", op);
+    }
+    return replies;
+  }
+
+  const reads = targets.filter(({ op }) => op.method === "GET");
+  const writes = targets.filter(({ op }) => op.method !== "GET");
+
+  // Prueba diferencial: solo cambian los datos privados del titular.
+  const from = Date.now();
+  await i.fixture.setPrivateState("a");
+  const before = await sweep(reads);
+  await i.fixture.setPrivateState("b");
+  const after = await sweep(reads);
+  const to = Date.now();
+
+  const comparable = (reply: Reply | undefined) => {
+    if (!reply) return undefined;
+    const json = parse(reply.text);
+    return { status: reply.status, body: json ? normalize(json.value, from, to) : reply.text };
+  };
+  for (const { op } of reads) {
+    for (const who of CALLERS) {
+      const id = `${who} ${keyOf(op)}`;
+      if (!isDeepStrictEqual(comparable(before.get(id)), comparable(after.get(id)))) {
+        fault("differential", who, op);
+      }
+    }
+  }
+
+  // Las escrituras, después: podrían alterar la comparación anterior.
+  for (const state of ["a", "b"] as const) {
+    await i.fixture.setPrivateState(state);
+    await sweep(writes);
+  }
+  await i.fixture.setPrivateState("a");
+
+  return [...faults];
+}
