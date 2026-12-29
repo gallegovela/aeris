@@ -24,7 +24,12 @@
     "test:stack:run": "sh scripts/test-stack.sh run",
     "test:stack:logs": "sh scripts/test-stack.sh logs",
     "test:stack:down": "sh scripts/test-stack.sh down",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "db:generate": "tsx scripts/db-generate.ts",
+    "db:check": "tsx scripts/db-generate.ts --check",
+    "db:migrate": "node packages/db/dist/cli/migrate.js",
+    "db:seed": "node packages/db/dist/cli/seed.js",
+    "db:seed:test": "tsx packages/db/src/testing/seed-test.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.59.1",

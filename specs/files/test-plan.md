@@ -5,7 +5,7 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 ## Preparación
 
 1. `npm run test:stack:up` (workflow).
-2. `npm run test:stack:run -- npm run db:seed`
+2. `npm run test:stack:run -- npm run db:seed:test`
 
 ## Comprobaciones generales
 
@@ -47,7 +47,7 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 
 ### PP-FIL-07 — Almacén real y salud
 - **Cubre**: CA-FIL-08 · **Tipo**: Vitest + curl
-- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/files.storage.int.test.ts -t "roundtrip"` y `npm run test:stack:run -- curl -fsS http://web:3000/api/health`
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/files.storage.int.test.ts -t "roundtrip"` y `npm run test:stack:run -- curl -fsS http://aeris-web:3000/api/health`
 - **Resultado esperado**: salida 0; el JSON contiene `"storage":"up"`.
 
 ## Comprobaciones manuales
@@ -59,6 +59,8 @@ Zoom de imágenes y aviso de anonimización en móvil.
 La hace el workflow.
 
 ## Historial de cambios
+
+- 2026-12-29 — `db:seed:test` y URL `aeris-web` (#6)
 
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — PP-FIL-05..07 (Garage, aislamiento) (#2)

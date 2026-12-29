@@ -5,7 +5,7 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 ## Preparación
 
 1. `npm run test:stack:up` (workflow).
-2. `npm run test:stack:run -- npm run db:seed`
+2. `npm run test:stack:run -- npm run db:seed:test`
 
 ## Comprobaciones generales
 
@@ -27,7 +27,7 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 
 ### PP-NAV-03 — noindex
 - **Cubre**: CA-NAV-04 · **Tipo**: curl
-- **Pasos**: `npm run test:stack:run -- curl -fsSI http://web:3000/`
+- **Pasos**: `npm run test:stack:run -- curl -fsSI http://aeris-web:3000/`
 - **Resultado esperado**: la salida incluye `x-robots-tag: noindex, nofollow`.
 
 ### PP-NAV-04 — Vista de residente no cuenta
@@ -59,6 +59,8 @@ Aspecto visual frente a `diseño/` (administrador); vistas de residente y móvil
 La hace el workflow.
 
 ## Historial de cambios
+
+- 2026-12-29 — `db:seed:test` y URL `aeris-web` (#6)
 
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — PP-NAV-06/07 (Q9, Q10) (#2)

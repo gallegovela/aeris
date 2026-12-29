@@ -5,7 +5,7 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 ## Preparación
 
 1. `npm run test:stack:up` (workflow).
-2. `npm run test:stack:run -- npm run db:seed`
+2. `npm run test:stack:run -- npm run db:seed:test`
 
 ## Comprobaciones generales
 
@@ -64,6 +64,8 @@ Aspecto de la clasificación y del bloque de baremo.
 La hace el workflow.
 
 ## Historial de cambios
+
+- 2026-12-29 — La preparación usa el seed de pruebas `db:seed:test` (#6)
 
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — PP-RNK-07/08 (Q9, Q13, Q14) (#2)

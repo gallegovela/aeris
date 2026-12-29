@@ -4,7 +4,7 @@
 set -eu
 cd "$(dirname "$0")/../.."
 
-body=$(curl -fs --max-time 5 http://web:3000/api/health) || {
+body=$(curl -fs --max-time 5 http://aeris-web:3000/api/health) || {
   echo "La comprobación de salud ha fallado" >&2
   exit 1
 }

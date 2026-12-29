@@ -18,14 +18,25 @@ export default defineConfig({
         test: {
           name: "unit",
           include: ["{apps,packages,scripts}/**/*.test.ts"],
-          exclude: ["**/node_modules/**", "**/dist/**", "packages/db/src/client.test.ts"],
+          exclude: [
+            "**/node_modules/**",
+            "**/dist/**",
+            "**/*.int.test.ts",
+            "packages/db/src/client.test.ts",
+          ],
+          // `migrations.test.ts` lanza drizzle-kit.
+          testTimeout: 60000,
         },
       },
       {
         extends: true,
         test: {
           name: "integration",
-          include: ["packages/db/src/client.test.ts"],
+          include: ["{apps,packages}/**/*.int.test.ts", "packages/db/src/client.test.ts"],
+          exclude: ["**/node_modules/**", "**/dist/**"],
+          // Migran esquemas y lanzan procesos contra la base de datos real.
+          testTimeout: 90000,
+          hookTimeout: 90000,
         },
       },
     ],

@@ -10,7 +10,7 @@ Depende de: [hospitals](../hospitals/README.md), [rules-engine](../rules-engine/
 - RF-AUT-02 — Respuesta idéntica (202) exista o no la invitación.
 - RF-AUT-03 — Solicitud de membresía en un hospital invitado: alias (único en ese hospital, Q15), rol (`tutor`/`resident`), curso R1–R5 y fecha de incorporación opcional (residentes). La membresía nace `pending`.
 - RF-AUT-04 — Promoción automática de curso por aniversario (cálculo en `currentCourse`, no se reescribe el dato).
-- RF-AUT-05 — Al primer acceso con un correo invitado como `admin` se crea la membresía `admin` `active` con alias provisional (Q11: hay al menos uno por hospital).
+- RF-AUT-05 — Los administradores iniciales de un hospital ya tienen cuenta (sin verificar) y membresía `admin` `active` con alias provisional desde el alta del hospital (RF-HOS-03, #6); su primer acceso verifica el correo.
 - RF-AUT-06 — Pendiente, rechazado o suspendido: sesión válida pero sin acceso a contenidos de ese hospital.
 - RF-AUT-07 — Baja completa de un hospital = suspender la membresía + revocar la invitación de ese hospital + cerrar sus sesiones en él.
 - RF-AUT-08 — Límite de solicitudes de enlace (5/hora/correo, 20/hora/IP).
@@ -21,7 +21,7 @@ Depende de: [hospitals](../hospitals/README.md), [rules-engine](../rules-engine/
 
 - CA-AUT-01 — Dado un correo invitado, cuando pide el enlace y lo abre, entonces tiene sesión; el token no sirve una segunda vez ni pasados 15 min.
 - CA-AUT-02 — Dado un correo no invitado, cuando pide enlace, entonces recibe 202 y no se envía correo.
-- CA-AUT-03 — Dados los correos invitados como administrador de un hospital, cuando acceden por primera vez, entonces son `admin` activos de ese hospital.
+- CA-AUT-03 — Dados los administradores creados con un hospital, cuando acceden por primera vez, entonces su correo queda verificado y entran como `admin` activos de ese hospital (#6).
 - CA-AUT-04 — Dada una solicitud pendiente o una cuenta suspendida, cuando pide `/api/modules`, entonces 403.
 - CA-AUT-05 — Dado un residente con incorporación 2025-10-01 y curso R1, cuando la fecha es 2026-10-01, entonces el curso es R2.
 - CA-AUT-06 — Dada una baja completa, cuando pide un enlace nuevo, entonces 202 sin correo y sus sesiones antiguas dan 401.
@@ -38,5 +38,6 @@ SSO institucional (fuera de alcance). Q9 resuelta (cuenta global y membresías).
 
 ## Historial de cambios
 
+- 2026-12-29 — Los administradores iniciales ya son miembros desde el alta: RF-AUT-05, CA-AUT-03 (#6)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — Q9/Q11/Q15: cuenta global, hospital activo, invitaciones por hospital, baja por membresía; CA-AUT-08..11 (#2)

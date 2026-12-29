@@ -9,7 +9,7 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 ## Comprobaciones generales
 
 ### PP-POR-G1 — Portada responde
-- **Pasos**: `npm run test:stack:run -- curl -fsS http://web:3000/`
+- **Pasos**: `npm run test:stack:run -- curl -fsS http://aeris-web:3000/`
 - **Resultado esperado**: HTML con `AERIS`.
 
 ## Casos
@@ -38,5 +38,7 @@ Fotografía y logos definitivos; texto «Quiénes somos» validado por el client
 La hace el workflow.
 
 ## Historial de cambios
+
+- 2026-12-29 — URL `aeris-web` (#6)
 
 - 2026-12-25 — Creado (#2)

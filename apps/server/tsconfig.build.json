@@ -6,6 +6,7 @@
     "tsBuildInfoFile": "dist/.tsbuildinfo",
     "customConditions": []
   },
+  "include": ["src"],
   "exclude": ["src/**/*.test.ts"],
   "references": [
     { "path": "../../packages/shared/tsconfig.build.json" },

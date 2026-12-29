@@ -55,12 +55,23 @@ flowchart TD
 - **Condición antes de abrir líneas en paralelo**: 0a-2 aísla las ejecuciones simultáneas del stack de pruebas (alias `web` en `gvinfra`, y BD y bucket del entorno compartidos; ver [`design.md`](design.md) §Riesgo: ejecuciones simultáneas). 0a-2 aplica además las reglas de §Datos del entorno compartidos al seed y a los tests.
 - **Condiciones para 0a-2** ([`design.md`](design.md) §Condiciones para 0a-2): (1) decidir cómo aislar las migraciones de ramas sin fusionar, que se quedan en la BD del entorno aunque la PR se rechace (opción: un esquema por ejecución dentro de la BD configurada); (2) revisar, antes de abrir las líneas, los casos de prueba que suponen una BD vacía (p. ej. `seed-once` de `hospitals`).
 
+## Migraciones entre líneas (#6)
+
+- `0000_init` y `0001_min_admin` no se editan nunca; cada cambio es una migración nueva (`npm run db:generate`).
+- Numeración y registro (`migrations/meta/`) son compartidos. **Antes de fusionar**, la rama incorpora `main`; si `main` trae migraciones nuevas, borra las suyas (`.sql`, instantánea y entrada del journal), restaura `meta/` de `main` y **las vuelve a generar** (una migración manual se vuelve a crear con `--custom` y el mismo SQL). Así su número y su `when` son posteriores; si no, Drizzle la omitiría en silencio. No se resuelven conflictos de `meta/` a mano.
+- `packages/db/src/migrations.test.ts` exige `idx` consecutivos y `when` estrictamente creciente.
+
+## Pieza 0f · copias y restauración (#6)
+
+Línea L0, `module:plataforma`, depende de 0a-2: scripts de copia y restauración, `test:backup`, PP-PLAT-07 (RF-PLAT-22, CA-PLAT-16). Requiere que el responsable aprovisione una BD y un bucket vacíos para restaurar. **Antes de cargar datos reales en producción.**
+
 ## División de 0a (Q21, #4)
 
 0a se divide en dos hijos secuenciales: **0a-1** (#4: esqueleto, spike SP-01..06, tokens, CI, `check:specs`, `check:versions`, `test:stack`) y **0a-2** (esquema de BD completo, migración, seed; se crea cuando 0a-1 esté fusionado). Los criterios de entrada y salida de 0a se aplican a 0a-1. El resto de L0 depende de 0a-2 salvo lo que solo necesite el esqueleto.
 
 ## Historial de cambios
 
+- 2026-12-29 — Regla de migraciones entre líneas y pieza 0f de copias (#6)
 - 2026-12-28 — Condiciones para 0a-2: migraciones sin fusionar y planes que suponen una BD vacía (#4)
 - 2026-12-28 — Sin nombres fijos de BD ni bucket: cada entorno usa los de su `.env` (#4)
 - 2026-12-28 — Aislar ejecuciones simultáneas es condición del paralelismo (#4)
