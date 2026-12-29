@@ -8,7 +8,7 @@ Monolito modular: **un proceso Node** (`apps/server`, Hono) que sirve `/api/*` y
 
 ```mermaid
 flowchart LR
-  B[Navegador SPA] -->|HTTPS cookie de sesión| P[Caddy]
+  B[Navegador SPA] -->|HTTPS cookie de sesión| P[nginx del host]
   subgraph gvinfra [red Docker externa gvinfra]
     P --> A[app: apps/server Hono]
     A --> D[(PostgreSQL del servidor)]
@@ -28,7 +28,7 @@ Servidor único Linux/Ubuntu en la UE. **Decisión del responsable (#2, 2026-12-
 | Servicio | Dónde | Memoria objetivo |
 | --- | --- | --- |
 | `app` | contenedor de este repo (Node 22 slim, `CMD ["node","apps/server/dist/index.js"]`), red `gvinfra` | ≤ 150 MB RSS (criterio de SP-05) |
-| `caddy` | contenedor de este repo (o el proxy existente de `gvinfra`, [PENDIENTE] Q-F), TLS y cabeceras (`X-Robots-Tag: noindex, nofollow`, HSTS) | ≤ 30 MB |
+| nginx | instalado en el host, fuera de este repo; TLS y HSTS (`X-Robots-Tag` la pone la app); proxy a `127.0.0.1:<HOST_PORT>` | informativo |
 | PostgreSQL 18 | `shared-postgres`, instancia compartida del servidor, accesible en `gvinfra`; este repo no la configura | informativo (sin objetivo; se anota en SP-05) |
 | Garage | servicio del servidor, accesible en `gvinfra`; nodo único, replicación 1 | ligero |
 | copias | `cron` del host (03:00 Europe/Madrid) | puntual |
@@ -153,7 +153,7 @@ Los entornos comparten el PostgreSQL y el Garage del servidor con producción. P
 
 ### Criterios de entrada y salida de 0a
 
-- **Entrada**: el runner de CI tiene acceso a la red `gvinfra` (y, por tanto, a PostgreSQL y Garage). Si no lo tiene, 0a se **bloquea** y se pregunta al responsable; no se vuelve a añadir `postgres` ni `minio` al compose para esquivarlo. Quedan además confirmados Q-E (nombres de host) y Q-F (proxy).
+- **Entrada**: el runner de CI tiene acceso a la red `gvinfra` (y, por tanto, a PostgreSQL y Garage). Si no lo tiene, 0a se **bloquea** y se pregunta al responsable; no se vuelve a añadir `postgres` ni `minio` al compose para esquivarlo. Quedan además confirmados Q-E (nombres de host) y Q-F (proxy: nginx del host, 2026-12-29).
 - **Salida**: SP-01..06 superados y `grep -cE "^\| [^|]+\| [^|]+\| SP-01 \|" specs/plataforma/stack.md` devuelve `0` (columna «Exacta» rellena con versiones reales), y lo mismo para `grep -c "se anota en SP-04" specs/plataforma/stack.md`.
 
 ## Esqueleto del monorepo (0a-1, issue #4)
@@ -173,7 +173,7 @@ eslint.config.js          flat config: typescript-eslint + prettier (sin reglas 
 .env.template             plantilla del .env de DESARROLLO Y PRUEBAS (el que se guarda en SOURCE_APP_PATH)
 .gitignore, .dockerignore excluyen .env y .env.* salvo las dos plantillas
 Dockerfile                multi-stage: etapas `runtime` (Node 22 slim, usuario no root) y `test`
-docker-compose.yml        servicio app (y caddy solo si Q-F lo decide); red gvinfra externa
+docker-compose.yml        servicio app; red gvinfra externa
 docker-compose.prod.yml   override de producción que usa deploy.yml
 docker-compose.test.yml   servicios web, mailpit, tests; red gvinfra externa
 scripts/ci/ci.yml         workflow de CI; el responsable lo copia a .github/workflows/ci.yml
@@ -307,8 +307,8 @@ Vitest con dos proyectos en la config raíz (patrones en §Playwright): `unit` (
 
 ### Compose
 
-- `docker-compose.yml`: `app` (build del `Dockerfile`, target `runtime`, `env_file: .env`, `networks: [gvinfra]`, `healthcheck` con `GET /api/health` usando `node -e` con `fetch`); `networks: { gvinfra: { external: true } }`. **Sin** `postgres`, `garage` ni `minio`. Caddy solo si Q-F lo requiere.
-- `docker-compose.prod.yml`: `services: { app: { restart: unless-stopped } }`, sin publicar puertos (el proxy accede por `gvinfra`). `deploy.yml` ejecuta `docker compose` con `COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml`; sin este fichero el despliegue falla al fusionar en `main`. No usar `name:` ni `!reset` (el nombre del proyecto lo fija `deploy.yml`).
+- `docker-compose.yml`: `app` (build del `Dockerfile`, target `runtime`, `env_file: .env`, `networks: [gvinfra]`, `healthcheck` con `GET /api/health` usando `node -e` con `fetch`); `networks: { gvinfra: { external: true } }`. **Sin** `postgres`, `garage` ni `minio`.
+- `docker-compose.prod.yml`: servicio `app` con `restart: unless-stopped` y `ports: ["127.0.0.1:${HOST_PORT:-3000}:3000"]`: solo loopback, para el nginx del host (Q-F). `HOST_PORT` (opcional) sale del `.env`; no se usa `PORT`, que cambiaría el puerto dentro del contenedor y rompería el mapeo y el `healthcheck`. `deploy.yml` ejecuta `docker compose` con `COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml`; sin este fichero el despliegue falla al fusionar en `main`. No usar `name:` ni `!reset` (el nombre del proyecto lo fija `deploy.yml`).
 - `docker-compose.test.yml`: `web` (target `runtime`, puerto 3000 solo en la red, `env_file: .env`), `mailpit` (imagen oficial con versión exacta, 1025/8025) y `tests` (target `test`, `command: sleep infinity`, `env_file: .env`); `web` y `tests` llevan además `environment: { APP_URL: "http://aeris-web:3000", SMTP_URL: "smtp://aeris-mailpit:1025" }`, que prevalece sobre `env_file`; redes y alias según §Aislamiento entre ejecuciones (#6). **Sin** `postgres` ni `minio`.
 - `Dockerfile`, etapa `test`: parte de la etapa de build, con todo el árbol (incluidos `specs/`, `scripts/` y los compose), `curl` y `npx playwright install --with-deps chromium`. `.dockerignore` excluye `node_modules`, `.git`, `.env` y `.env.*` salvo las dos plantillas: **ningún `.env` real entra en una imagen**.
 - `scripts/test-stack.sh up`: (1) hace `cd` a la raíz (`dirname "$0"/..`); si falta `.env`, sale 1 con `Falta .env (plantilla .env.template)`; (2) **antes de llamar a Docker**, lee `DATABASE_URL` y `S3_BUCKET` **del fichero `.env`** (no usa `source`): de la **última** línea que casa con `^[[:space:]]*(export[[:space:]]+)?<CLAVE>[[:space:]]*=` toma el texto tras `=`, sin `\r`, espacios en los extremos ni comillas; si no hay línea o el valor queda vacío, sale 1 con `Falta <CLAVE> en .env`. **No comprueba el valor** (ni nombre de BD ni de bucket) **ni las claves duplicadas** (la guarda de nombres desaparece en #4). Las variables del shell no cuentan: los contenedores reciben las del fichero (`env_file`); (3) `docker compose -f docker-compose.test.yml up -d --build`; (4) espera hasta 60 s a que `docker compose -f docker-compose.test.yml exec -T tests curl -fsS http://aeris-web:3000/api/health` devuelva `"status":"ok"`; si no, sale 1 con los logs de `web`. El alias `aeris-web` solo se resuelve dentro de la red privada del stack, así que **todo `curl` a `http://aeris-web:3000` se ejecuta dentro de `tests`**, nunca desde el host (también en PP-PLAT-17).
@@ -343,7 +343,7 @@ SOURCE_APP_PATH/.env ──load-env.sh──▶ <checkout>/.env ──env_file�
 | `.env.example` (versionado) | programador | copiar y rellenar como el `.env` de producción (`SOURCE_APP_PATH` del environment `prod`, que lee `deploy.yml`) |
 | `.env` (nunca versionado) | responsable / pipeline | valores reales |
 
-- Claves de `.env.example`: `DATABASE_URL`, `SESSION_SECRET`, `FILE_ENC_KEY`, `SMTP_URL`, `APP_URL`, `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `PLATFORM_BOOTSTRAP_EMAIL`.
+- Claves de `.env.example`: `DATABASE_URL`, `SESSION_SECRET`, `FILE_ENC_KEY`, `SMTP_URL`, `APP_URL`, `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `PLATFORM_BOOTSTRAP_EMAIL` y, opcional, `HOST_PORT` (3000 por defecto).
 - `.env.template`: las mismas, con `DATABASE_URL=postgres://<usuario>:<contraseña>@shared-postgres:5432/<base de datos del entorno>`, `S3_ENDPOINT=http://garage:3900`, `S3_BUCKET=<bucket del entorno>`, `SMTP_URL=smtp://aeris-mailpit:1025`, `APP_URL=http://aeris-web:3000`, `SEED_HOSPITAL_ADMINS` (#6), y además `PROD_DB_PROBE_URL=postgres://<usuario>:<contraseña>@shared-postgres:5432/<bd de producción>` (mismo usuario que `DATABASE_URL`) y `PROD_S3_BUCKET` (solo SP-04).
 - `scripts/env-templates.test.ts`: toda clave que exige `loadConfig` está en las dos plantillas; en `.env.template`, `DATABASE_URL` casa con `^postgres://<usuario>:<contraseña>@shared-postgres:5432/<[^>]+>$` y `S3_BUCKET` con `^<[^>]+>$` (sin nombres fijos), y existen `PROD_DB_PROBE_URL` y `PROD_S3_BUCKET`.
 - El `.env` de desarrollo y pruebas es distinto del de producción: son environments de GitHub distintos (`ionosL1` e `ionosS1` frente a `prod`), cada uno con su `SOURCE_APP_PATH`.
@@ -572,7 +572,7 @@ Cerradas: Q9–Q17 y las respuestas del responsable del 2026-12-26 (cuenta de pl
 
 Cerrada en #4: Q-E (`shared-postgres` y `garage`; las credenciales van en el `.env` de `SOURCE_APP_PATH`).
 
-Abiertas, con propuesta por defecto: Q-A versiones exactas sin acceso al registro (se fijan en SP-01); Q-C plan de pruebas de #2 documental; Q-F proxy: Caddy propio en el compose del repo o el proxy ya existente en `gvinfra` (propuesta: el del repo, solo si `gvinfra` no tiene uno); Q-G la app corre en contenedor de este repo (propuesta, sustituye a la hipótesis «systemd» anterior).
+Abiertas, con propuesta por defecto: Q-A versiones exactas sin acceso al registro (se fijan en SP-01); Q-C plan de pruebas de #2 documental; Q-G la app corre en contenedor de este repo (propuesta, sustituye a la hipótesis «systemd» anterior).
 
 ## Tests por criterio
 
@@ -608,6 +608,7 @@ El proyecto Vitest `integration` pasa a `include: ["{apps,packages}/**/*.int.tes
 
 ## Historial de cambios
 
+- 2026-12-29 — Decisión del responsable (cierra Q-F): el proxy de producción es el nginx del host; `docker-compose.prod.yml` publica `127.0.0.1:${HOST_PORT:-3000}`
 - 2026-12-29 — Revisión del arquitecto: estado tras una migración fallida, permisos antes de fusionar y `docker exec` para el seed, `current_version_id` en el seed de pruebas, nivel de aislamiento del disparador e importación de `testing/` desde `apps/server` (#6)
 - 2026-12-29 — 0a-2: esquema, migraciones y disparadores, un esquema por ejecución, alias de red `aeris-web`/`aeris-mailpit`, migración al arrancar, seeds de producción y de pruebas; copias a 0f; resuelve el riesgo de ejecuciones simultáneas y las condiciones para 0a-2 (#6)
 - 2026-12-29 — PostgreSQL 18 y Garage 2.5.0; `pg_dump`/`pg_restore` 18 o superior; test de la versión mayor y migraciones en la 18 para 0a-2 (#4)

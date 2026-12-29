@@ -176,7 +176,7 @@ El contenedor `tests` no monta el repositorio: copia el árbol al construirse. T
   3. `npm run test:stack:run -- npx playwright test` (usa `playwright.config.ts` y `e2e/smoke.spec.ts` de la raíz, con `baseURL` = `APP_URL`)
   4. `npm run test:stack:run -- grep -nE "^  [a-z-]+:" docker-compose.test.yml docker-compose.yml`
   5. `npm run test:stack:run -- grep -n "external: true" docker-compose.yml docker-compose.test.yml`
-- **Resultado esperado**: (1) `{"status":"ok","db":"up","storage":"up"}`; (2) HTML con `<title>AERIS</title>` y la cabecera `X-Robots-Tag: noindex, nofollow`; (3) sale 0 (smoke: `/` y `/api/health`); (4) en el de pruebas los servicios son solo `web`, `mailpit` y `tests`, y la única red externa es `gvinfra` (se admiten las claves de red `default` y `gvinfra`); en el otro solo `app` (y `caddy` si se decidió) y `gvinfra`; en ninguno `postgres`, `garage` ni `minio`; (5) una línea por fichero.
+- **Resultado esperado**: (1) `{"status":"ok","db":"up","storage":"up"}`; (2) HTML con `<title>AERIS</title>` y la cabecera `X-Robots-Tag: noindex, nofollow`; (3) sale 0 (smoke: `/` y `/api/health`); (4) en el de pruebas los servicios son solo `web`, `mailpit` y `tests`, y la única red externa es `gvinfra` (se admiten las claves de red `default` y `gvinfra`); en el otro solo `app` y `gvinfra`; en ninguno `postgres`, `garage` ni `minio`; (5) una línea por fichero.
 
 ### PP-PLAT-18 — Workflow de CI (CA-PLAT-11, #4)
 
@@ -216,7 +216,7 @@ El contenedor `tests` no monta el repositorio: copia el árbol al construirse. T
 - **Cubre**: CA-PLAT-14
 - **Tipo**: automático (estático)
 - **Pasos**: `npm run test:stack:run -- cat docker-compose.prod.yml`
-- **Resultado esperado**: el fichero existe, define solo el servicio `app` con `restart: unless-stopped`, sin `ports`, `postgres`, `garage` ni claves `name:`/`!reset`. La validación con `docker compose config` es manual (abajo).
+- **Resultado esperado**: el fichero existe, define solo el servicio `app` con `restart: unless-stopped` y un único puerto publicado, `127.0.0.1:${HOST_PORT:-3000}:3000` (solo loopback), sin `postgres`, `garage` ni claves `name:`/`!reset`. La validación con `docker compose config` es manual (abajo).
 
 ### PP-PLAT-22 — PostgreSQL 18 y versiones anotadas (CA-PLAT-15, #4)
 
@@ -343,6 +343,7 @@ Ninguna a mano: `test:stack:down` (workflow) borra el esquema de la ejecución; 
 
 - 2026-12-29 — Revisión del arquitecto: PP-PLAT-32 (b), PP-PLAT-31 (redes por servicio), PP-PLAT-14 en la regresión y permisos de producción antes de fusionar (#6)
 - 2026-12-29 — PP-PLAT-24..33 (CA-PLAT-17..23); URL `aeris-web`/`aeris-mailpit` en PP-PLAT-17 y 19; PP-PLAT-07 pasa a 0f (#6)
+- 2026-12-29 — PP-PLAT-21: producción publica el puerto solo en loopback, para el nginx del host
 - 2026-12-29 — Revisión del arquitecto: reconstruir el stack tras editar ficheros; PP-PLAT-07 comprueba también `pg_restore` 17 (#4)
 - 2026-12-29 — PostgreSQL 18: PP-PLAT-22 y 23 (CA-PLAT-15 y 16); PP-PLAT-07 exige `pg_dump`/`pg_restore` 18 (#4)
 - 2026-12-28 — Revisión del arquitecto: PP-PLAT-19 comprueba que `APP_URL` y `SMTP_URL` las fija el compose de pruebas (#4)
