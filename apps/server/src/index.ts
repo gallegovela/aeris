@@ -1,4 +1,4 @@
-import { createPool, describeError, runMigrations } from "@aeris/db";
+import { createDb, createPool, describeError, runMigrations } from "@aeris/db";
 import { HeadBucketCommand, S3Client } from "@aws-sdk/client-s3";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.js";
@@ -31,6 +31,7 @@ const s3 = new S3Client({
 });
 
 const app = createApp({
+  db: createDb(pool),
   checkDb: async () => {
     await pool.query("select 1");
     return true;

@@ -1,14 +1,16 @@
 import { healthResponseSchema } from "@aeris/shared";
 import { describe, expect, it } from "vitest";
-import { createApp } from "./app.js";
+import { type AppDeps, createApp } from "./app.js";
 
+// Estas rutas no consultan la base de datos.
+const db = {} as AppDeps["db"];
 const up = async () => true;
 const down = async (): Promise<boolean> => {
   throw new Error("detalle interno que no debe salir");
 };
 
 async function health(checkDb: () => Promise<boolean>, checkStorage: () => Promise<boolean>) {
-  const response = await createApp({ checkDb, checkStorage }).request("/api/health");
+  const response = await createApp({ db, checkDb, checkStorage }).request("/api/health");
   return { response, body: healthResponseSchema.parse(await response.json()) };
 }
 
@@ -37,7 +39,7 @@ describe("GET /api/health", () => {
   });
 
   it("no sirve la SPA en rutas desconocidas de la API", async () => {
-    const app = createApp({ checkDb: up, checkStorage: up });
+    const app = createApp({ db, checkDb: up, checkStorage: up });
 
     const response = await app.request("/api/no-existe");
 
