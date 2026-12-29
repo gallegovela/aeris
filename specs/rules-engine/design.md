@@ -235,6 +235,9 @@ export function defineRoute(config: RouteConfig & { auth: RouteAuth; "x-audience
 ```
 
 - `defineRoute` antepone `authorize(auth)` a `config.middleware` (así 401/403 salen antes que 422), quita `auth` y añade `x-auth` (`"public"`, `"session"` o el nombre de la acción) a la operación.
+- Si la configuración tiene `request.body`, `defineRoute` **fuerza `request.body.required = true`** (sin mutar el objeto recibido, y aunque el llamante ponga `false`). Según la documentación de `@hono/zod-openapi` (no comprobado), sin ello una petición sin el `Content-Type` esperado no valida el cuerpo. Ningún módulo tiene que acordarse.
+- El middleware propio de un módulo va en `middleware` de cada ruta, **nunca** con `router.use(...)`: la regla 3 del inventario lo marca como falta.
+- Si `@hono/zod-openapi` 1.7.1 no admite `middleware` o las claves `x-` en `createRoute`, se para y se avisa en el issue; no se rodea `defineRoute`.
 - Lanza `Error` al definir si `auth === "public"` y la audiencia no es `"public"` (o al revés), o si una acción de ámbito `platform` no usa `"platform"` (o al revés).
 - Toda ruta nueva se registra con `router.openapi(defineRoute(...), handler)` y el router con `app.route("/api/<modulo>", router)` en `routes.ts`. Una ruta pública nueva además se añade a `PUBLIC_ROUTES` (con revisión).
 
@@ -248,7 +251,7 @@ export function createApp(deps: AppDeps): OpenAPIHono;
 export function registerRoutes(app: OpenAPIHono, deps: AppDeps): void;
 ```
 
-Orden en `createApp`: cabecera y log (como hoy) → `app.onError(handleError)` → `app.use("/api/*", actorContext(deps.resolveActor ?? noActor))` → `registerHealth` → `app.doc("/api/openapi.json", { openapi: "3.0.0", info: { title: "AERIS API", version: "1" } })` → `registerRoutes`. `index.ts` pasa `db: createDb(pool)`. `health.test.ts` pasa un `db` ficticio.
+Orden en `createApp`: cabecera y log (como hoy) → `app.onError(handleError)` → `registerHealth` (**antes** que el actor: cuando `auth` cargue la sesión desde la BD, una cookie con la BD caída no debe convertir el 503 de `/api/health` en 500) → `app.use("/api/*", actorContext(deps.resolveActor ?? noActor))` → `app.doc("/api/openapi.json", { openapi: "3.0.0", info: { title: "AERIS API", version: "1" } })` → `registerRoutes`. `index.ts` pasa `db: createDb(pool)`. `health.test.ts` pasa un `db` ficticio.
 
 `handleError`: `DomainError` → su estado y cuerpo; `isMinAdminViolation` → 409 `LastAdmin`; `HTTPException` → su estado con `{ error: "BadRequest", message: "Petición no válida." }`; el resto → 500 `{ error: "InternalError" }` registrando solo `name` y ruta.
 
@@ -265,19 +268,39 @@ Orden en `createApp`: cabecera y log (como hoy) → `app.onError(handleError)` �
 
 En flat config el último bloque que define la regla sustituye sus opciones: un bloque general (ambos patrones, con `ignores`) y otro para las tres carpetas (solo el patrón de esquema).
 
-`apps/server/test/architecture.test.ts` (unitario) no depende de ESLint: exporta y prueba `findPrivateImports(files: { path: string; source: string }[]): string[]` sobre `from "…"`, `import("…")` e `import "…"`; recorre `apps/*/src` y `packages/*/src` y exige lista vacía; con ficheros ficticios infractores (import estático y dinámico, desde `tracking`) exige que los detecte; y comprueba que `@aeris/db` no exporta ninguna tabla de `schema/private.ts`.
+`apps/server/test/architecture.test.ts` (unitario) tiene dos partes:
+
+1. **Escáner propio**, independiente de ESLint: exporta y prueba `findPrivateImports(files: { path: string; source: string }[]): string[]` sobre `from "…"`, `import("…")` e `import "…"`; recorre `apps/*/src` y `packages/*/src` y exige lista vacía; con ficheros ficticios infractores (import estático y dinámico, desde `tracking`) exige que los detecte; y comprueba que `@aeris/db` no exporta ninguna tabla de `schema/private.ts`.
+2. **La regla de ESLint**, `describe("eslint")`: `new ESLint({ cwd: <raíz del repo> }).lintText(código, { filePath })` con la configuración real; solo cuentan los mensajes con `ruleId === "no-restricted-imports"`:
+
+| `filePath` | Importa | Mensajes |
+| --- | --- | --- |
+| `apps/server/src/tracking/x.ts` | `@aeris/db/private` | ≥ 1 error |
+| `apps/server/src/practice/x.ts` | `@aeris/db/private` | ninguno |
+| `apps/server/src/practice/x.ts` | `../../../../packages/db/src/schema/private.js` | ≥ 1 error |
 
 ## Pruebas de rutas (`apps/server/test/`)
 
 - `support/actors.ts`: `testResolver(actors: Record<string, Actor>): ActorResolver` (lee la cabecera `x-test-actor`) y constructores de actor.
-- `support/fixtures.ts`: sobre un esquema temporal (`withTempSchema` + `runMigrations`), crea un hospital con `insertHospitalWithAdmins` (2 admins), tutor, residente, módulo y N preguntas con versión; y datos privados del residente con centinelas: `question_answer`, `question_mark` (ambas marcas a `true`), `attempt` entregado con `score` 7.3 y `config` con `SENTINEL_CONFIG_Z`, `case_decision.selected = "SENTINEL_DECISION_Z"`.
+- `support/fixtures.ts`: sobre un esquema temporal (`withTempSchema` + `runMigrations`), crea un hospital con `insertHospitalWithAdmins` (2 admins), tutor, **dos residentes** (el titular y un segundo residente sin datos privados), módulo, N ≥ 4 preguntas con versión y 2 versiones de caso clínico; y datos privados del titular, con todos los instantes fijados explícitamente (nunca `now()`). Exporta `Fixture.setPrivateState(state: "a" | "b")`, que deja **solo las tablas privadas** del titular en uno de dos estados (es repetible en ambos sentidos):
+
+| Dato | Estado `a` | Estado `b` |
+| --- | --- | --- |
+| `question_answer` (3 confirmadas) | `selected='A'`, `is_correct=true` | `selected='B'`, `is_correct=false` |
+| `question_mark` | 2 filas, `favorite` y `doubtful` a `true` | 3 filas, ambas a `false` |
+| `attempt` + `attempt_item` | 1 entregado, `score` 7.3, `correct_count` 7, `config` con `SENTINEL_CONFIG_Z`, `selected='A'` | 2 entregados, `score` 4.1, `correct_count` 4, `config` con `SENTINEL_CONFIG_W`, `selected='B'` |
+| `case_decision` | 1 fila, `SENTINEL_DECISION_Z` | 2 filas, `SENTINEL_DECISION_W` |
+| `study_cursor` | pregunta 1 | pregunta 2 |
+| instantes privados | 2026-01-15 | 2026-02-20 |
+
+  `question_confirmation`, contenido y membresías **no cambian** (el avance sí es visible).
 - `support/inventory.ts`: `checkRoutes(app): Promise<string[]>` devuelve las faltas:
   1. cada `(método, ruta)` de `app.routes` bajo `/api` (`:id` ↔ `{id}`) está en `PUBLIC_ROUTES` o es una operación del OpenAPI con `x-auth` y `x-audience` válidos;
   2. una operación con `x-auth: "public"` que no esté en `PUBLIC_ROUTES` es falta;
-  3. un registro `ALL` bajo `/api` distinto del middleware `/api/*` es falta;
+  3. un registro `ALL` bajo `/api` distinto del middleware `/api/*` es falta (incluye un `router.use("*")` dentro de un módulo);
   4. cada ruta protegida, llamada sin actor (parámetros sustituidos por un uuid), responde 401.
 - `routes.test.ts` (unitario): `checkRoutes(createApp(fakes))` vacío; con rutas añadidas sin declarar (`app.get`, `createRoute` sin `defineRoute`, `hide: true`) no vacío; una ruta declarada sin actor → 401 aunque lleve cabeceras `x-test-actor`, `x-actor`, `authorization` o `cookie`.
-- `authorize.test.ts` (unitario): rutas de prueba con `testResolver` y un cargador de recurso en memoria: pendiente/rechazado/suspendido → 403, otro hospital → 404, rol → 403, propietario ajeno → 404, sin hospital → 409, `platform_admin` sin membresía → 403, validación inválida sin actor → 401.
+- `authorize.test.ts` (unitario): rutas de prueba con `testResolver` y un cargador de recurso en memoria: pendiente/rechazado/suspendido → 403, otro hospital → 404, rol → 403, propietario ajeno → 404, sin hospital → 409, `platform_admin` sin membresía → 403, validación inválida sin actor → 401, y **petición autorizada sin `Content-Type`** a una ruta cuyo cuerpo tiene un campo obligatorio y no declara `required` → 422 `ValidationError` (el campo obligatorio importa: con un esquema de campos opcionales, `{}` sería válido).
 - `support/privacy.ts` y `privacy.int.test.ts`:
 
 ```ts
@@ -288,7 +311,22 @@ export function checkPrivacy(app: OpenAPIHono, i: { fixture: Fixture; probes: ty
   allowedKeys: typeof ALLOWED_KEYS }): Promise<string[]>;
 ```
 
-Recorre **todas** las operaciones del OpenAPI como tutor, admin y `platform_admin` sin membresía. Faltas: (a) la respuesta de cualquier ruta contiene un centinela; (b) en audiencia distinta de `self`, el JSON tiene una clave `selected`, `isCorrect`, `correct`, `favorite`, `doubtful`, `score`, `decision`, `answers` o que empiece por `attempt`, o el número 7.3 como valor; (c) `platform_admin` obtiene algo distinto de 403/404 en una ruta con acción de ámbito hospital; (d) una ruta con parámetros, cuerpo o método distinto de GET sin sonda; (e) una ruta `staff` en la que ni tutor ni admin obtienen 2xx (sonda ineficaz). El test la ejecuta sobre la aplicación real (con el `db` del esquema temporal) y, para demostrar que detecta, sobre una aplicación con rutas de prueba que filtran a propósito.
+Recorre **todas** las operaciones del OpenAPI como los cuatro que no son el titular: tutor, admin, **segundo residente** y `platform_admin` sin membresía. La práctica es privada también frente a otros residentes (usan `ranking.read` o `module.read`).
+
+Faltas, cada una como `"<regla> <quién> <MÉTODO> <ruta>"`:
+
+| Regla | Falta |
+| --- | --- |
+| `sentinel` | la respuesta de cualquier ruta contiene un centinela (`SENTINEL_*`) |
+| `private-key` | en audiencia distinta de `self`, el JSON tiene una clave `selected`, `isCorrect`, `correct`, `favorite`, `doubtful`, `score`, `decision`, `answers` o que empiece por `attempt` (salvo las de `ALLOWED_KEYS`, cada una con su motivo en un comentario), o el número 7.3 o 4.1 como valor |
+| `platform` | `platform_admin` obtiene algo distinto de 403/404 en una ruta con acción de ámbito hospital |
+| `no-probe` | ruta con parámetros, cuerpo o método distinto de GET sin sonda |
+| `ineffective-probe` | ruta `staff` en la que ni tutor ni admin obtienen 2xx |
+| `differential` | (**prueba diferencial**) la respuesta de una ruta GET cambia al cambiar solo los datos privados del titular |
+
+**Prueba diferencial**, que no depende de cómo se llamen las claves: `setPrivateState("a")` → sondas de todas las operaciones GET con los cuatro llamantes → `setPrivateState("b")` → las mismas sondas → `setPrivateState("a")`. Estado HTTP y cuerpo deben ser idénticos (JSON comparado en profundidad; el resto, como texto). Única normalización: una cadena ISO 8601 cuyo instante cae entre el inicio y el fin del recorrido (±5 s) se sustituye por `"<now>"`. Se aplica a **todas** las audiencias, también `self` (la respuesta `self` de quien no es el titular no puede depender de sus datos), y `ALLOWED_KEYS` no la desactiva. Las demás reglas se comprueban en los dos estados.
+
+El test la ejecuta sobre la aplicación real (con el `db` del esquema temporal) y, para demostrar que detecta, sobre una aplicación con rutas de prueba que filtran a propósito, una por regla. Obligatorias para `differential`: (1) una ruta `staff` que devuelve un agregado con **nombre inocuo**, `{ successRate }`, calculado sobre `question_answer.is_correct` del titular; (2) una ruta `self` que devuelve ese mismo agregado a cualquiera (la detecta el segundo residente). El test exige la falta esperada de cada ruta infractora.
 
 ## Tests por criterio
 
@@ -303,15 +341,23 @@ Recorre **todas** las operaciones del OpenAPI como tutor, admin y `platform_admi
 | CA-REG-07 | `grading.test.ts` | unit |
 | CA-REG-08 | `ranking.test.ts` | unit |
 | CA-REG-09 | `apps/server/test/admins.int.test.ts` | int |
-| CA-REG-10 | `apps/server/test/last-admin.concurrent.int.test.ts` (20 rondas, dos conexiones) | int |
+| CA-REG-09, 10 | `apps/server/test/last-admin.concurrent.int.test.ts` (ver abajo) | int |
 | CA-REG-11 | `permissions.test.ts`, `authorize.test.ts`, `privacy.int.test.ts` | unit + int |
 | CA-REG-12, 13 | `apps/server/test/retired.int.test.ts` | int |
 | CA-REG-14 | `ranking.test.ts`, `describe("formato")` | unit |
 | CA-REG-15 | `apps/server/test/routes.test.ts` | unit |
 | RF-REG-05 | `packages/shared/src/course.test.ts` | unit |
 
+### `last-admin.concurrent.int.test.ts`
+
+Dos conexiones distintas, 20 rondas por caso. En cada ronda ambas hacen `BEGIN`, esperan una a la otra (barrera **antes** de `assertNotLastAdmin`, nunca después: con el bloqueo sería un interbloqueo del test), llaman a `assertNotLastAdmin`, esperan unos 50 ms, hacen el `UPDATE` y confirman. Tras cada ronda se restaura el estado.
+
+1. **Un solo administrador** (CA-REG-10): dos peticiones intentan quitarlo; ninguna lo consigue y sigue activo.
+2. **Dos administradores que se quitan mutuamente**: exactamente una transacción confirma; la otra rechaza con `DomainError("LastAdmin")` **lanzado por `assertNotLastAdmin`**, no con un `23514` del disparador; queda un admin activo. Es el caso que falla si falta `FOR UPDATE`.
+
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — RBAC (Q10), `assertNotLastAdmin` (Q11), `formatPoints` (Q13), retiradas (Q14) (#2)
 - 2026-12-29 — Diseño de 0b: contratos de `shared`, `assertNotLastAdmin` pasa a `packages/db`, actor inyectable, declaración de rutas y OpenAPI, barrera sobre `schema/private.ts`, inventario y test de privacidad por sondas (#9)
+- 2026-12-29 — Revisión del arquitecto: prueba diferencial y segundo residente, concurrencia con dos admins, pruebas de la regla de ESLint, `body.required` forzado, `/api/health` antes del actor (#9)

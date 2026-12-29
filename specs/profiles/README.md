@@ -28,9 +28,10 @@ Depende de: [auth](../auth/README.md), [rules-engine](../rules-engine/README.md)
 
 ## [PENDIENTE]
 
-Ninguno (Q11, Q15, Q16, Q17 resueltas en #1/#2).
+Q11, Q15, Q16 y Q17 están resueltas (#1/#2). Queda abierto el significado de `course` ([auth](../auth/README.md), #9), que afecta a RF-PER-06: el administrador también corrige curso y fecha (Q17). Propuesta por defecto: `course` es el curso en la fecha de incorporación, y el formulario de edición lo rotula «Curso al incorporarse».
 
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2026-12-29 — Referencia al [PENDIENTE] de `course` (#9)
 - 2026-12-26 — Q11, Q15–Q17: administradores se suspenden entre sí con mínimo uno, edición de rol, nombre real solo en Perfiles; CA-PER-07..09 (#2)

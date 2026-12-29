@@ -14,7 +14,7 @@ No se crean issues desde #2. El arquitecto decide el reparto.
 | Línea | Issues propuestos | Módulos | Depende de |
 | --- | --- | --- | --- |
 | L0 Base | 0a `module:plataforma`: esqueleto monorepo + spike SP-01..06 (criterio de salida: columna «Exacta» rellena) + design tokens + CI + `test:stack` (sin `postgres`/`garage` en el compose; red `gvinfra`) + esquema BD completo (`account`, `membership`, RBAC de asignación, disparador de administradores) + migración + seed (hospitales Valme y `prueba`, cuenta de plataforma, `multi@aeris.example`) (un solo hijo; ver nota); 0b `module:rules-engine` (RBAC `PERMISSIONS`, `assertNotLastAdmin`, fechas, ritmo, declaración de rutas y barrera de privacidad; **debe cerrarse antes de 1a**); 0c `module:files` (Garage); 0d `module:hospitals`; 0e `module:layout` (0c, 0d y 0e necesitan sesión: van después de 1a) | PLAT, REG, FIL, HOS, NAV | — |
-| L1 Identidad | 1a `module:auth` (incluye `GET /api/me`; depende de 0b, no de 0d); 1b `module:profiles`; 1c `module:landing` | M02, M17, M18, M01 | 0a, 0b |
+| L1 Identidad | 1a `module:auth` (incluye `GET /api/me`; depende de 0b, no de 0d); 1b `module:profiles` (depende además de 0e: necesita la barra lateral); 1c `module:landing` | M02, M17, M18, M01 | 0a, 0b (1b: además 0e) |
 | L2 Contenido | 2a `module:modules` (M04–M06); 2b `module:question-bank` (M10, con M05 bibliografía como recurso compartido); 2c `module:library` | M04, M05, M06, M10, M11 | L1 |
 | L3 Residente | 3a `module:practice` (motor + estudio M07 + simulacros M08, un solo hijo); 3b `module:clinical-cases` (M09) | M07, M08, M09, M19 | L2 |
 | L4 Seguimiento y logros | 4a `tracking`; 4b `achievements`; 4c `ranking` (tras 4a y 4b) | M12–M16 | L3 (4a), L1+`files` (4b) |
@@ -28,6 +28,7 @@ flowchart TD
   L1a --> L0c[0c files]
   L1a --> L0d[0d hospitals]
   L1a --> L0e[0e layout]
+  L0e --> L1b
   L1a --> L1c[1c landing]
   L1b --> L2a[2a modules]
   L2a --> L2b[2b question-bank]
@@ -73,6 +74,7 @@ Línea L0, `module:plataforma`, depende de 0a-2: scripts de copia y restauració
 ## Historial de cambios
 
 - 2026-12-29 — Orden de L0 y L1: `auth` depende de 0b y no de `hospitals`; 0c, 0d y 0e tras 1a; `GET /api/me` pasa a `auth`; definición de hecho de las piezas con endpoints (#9)
+- 2026-12-29 — 1b `profiles` depende de 0e `layout` (#9, revisión del arquitecto)
 - 2026-12-29 — Regla de migraciones entre líneas y pieza 0f de copias (#6)
 - 2026-12-28 — Condiciones para 0a-2: migraciones sin fusionar y planes que suponen una BD vacía (#4)
 - 2026-12-28 — Sin nombres fijos de BD ni bucket: cada entorno usa los de su `.env` (#4)

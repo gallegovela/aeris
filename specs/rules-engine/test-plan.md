@@ -57,17 +57,17 @@ En los casos con `-t`, Vitest sale con 0 aunque ningún nombre coincida: el resu
 ### PP-REG-05 — Barrera de importaciones privadas
 - **Cubre**: CA-REG-05 · **Tipo**: Vitest
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/architecture.test.ts packages/db/src/private/index.test.ts`
-- **Resultado esperado**: salida 0; no hay imports de `schema/private` ni de `private/` fuera de lo permitido, los infractores ficticios se detectan y `asOwner` rechaza actores sin membresía activa.
+- **Resultado esperado**: salida 0; no hay imports de `schema/private` ni de `private/` fuera de lo permitido, los infractores ficticios se detectan y `asOwner` rechaza actores sin membresía activa. La regla de ESLint configurada da error a `tracking` al importar `@aeris/db/private`, no se lo da a `practice`, y sí se lo da a `practice` al importar `schema/private`.
 
 ### PP-REG-06 — Privacidad de las respuestas
 - **Cubre**: CA-REG-05, CA-REG-11 · **Tipo**: Vitest + BD
-- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/privacy.int.test.ts`
-- **Resultado esperado**: salida 0; sobre la aplicación real, ninguna falta; sobre la aplicación con rutas de prueba que filtran (centinela, clave privada, `platform_admin` con 200, ruta sin sonda), el comprobador informa de cada una.
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/privacy.int.test.ts --reporter=verbose`
+- **Resultado esperado**: salida 0; se llama como tutor, admin, segundo residente y `platform_admin`; sobre la aplicación real, ninguna falta; sobre la aplicación con rutas de prueba que filtran, el comprobador informa de cada una: centinela, clave privada, `platform_admin` con 200, ruta sin sonda, sonda ineficaz y, en la prueba diferencial (cambian solo los datos privados del titular), el agregado `successRate` en una ruta `staff` y en una ruta `self` vista por el segundo residente.
 
 ### PP-REG-07 — Matriz de permisos y estados
 - **Cubre**: CA-REG-06, CA-REG-11 · **Tipo**: Vitest
 - **Pasos**: `npm run test:stack:run -- npx vitest run packages/shared/src/permissions.test.ts apps/server/test/authorize.test.ts`
-- **Resultado esperado**: salida 0; pendiente/rechazado/suspendido → 403; recurso de otro hospital → 404; `platform_admin` sin membresía → 403 en toda acción de hospital.
+- **Resultado esperado**: salida 0; pendiente/rechazado/suspendido → 403; recurso de otro hospital → 404; `platform_admin` sin membresía → 403 en toda acción de hospital; petición autorizada sin `Content-Type` a una ruta con cuerpo → 422.
 
 ### PP-REG-08 — Nota de simulacro
 - **Cubre**: CA-REG-07 · **Tipo**: Vitest
@@ -82,7 +82,7 @@ En los casos con `-t`, Vitest sale con 0 aunque ningún nombre coincida: el resu
 ### PP-REG-10 — Mínimo un administrador (función y disparador)
 - **Cubre**: CA-REG-09, CA-REG-10, CA-PLAT-09 · **Tipo**: Vitest + BD
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/admins.int.test.ts apps/server/test/last-admin.concurrent.int.test.ts apps/server/test/last-admin.trigger.int.test.ts`
-- **Resultado esperado**: salida 0; con dos admins se puede suspender a uno; quitar al último (suspender, rol, baja) lanza `LastAdmin` (estado 409); en 20 rondas concurrentes queda siempre un admin activo. Los endpoints se prueban en `profiles` (PP-PER-07).
+- **Resultado esperado**: salida 0; con dos admins se puede suspender a uno; quitar al último (suspender, rol, baja) lanza `LastAdmin` (estado 409); en 20 rondas concurrentes con un solo admin ninguna petición lo quita; en 20 rondas con dos admins que se quitan mutuamente a la vez, exactamente uno lo consigue y el otro recibe `DomainError("LastAdmin")` de `assertNotLastAdmin` (no un `23514` del disparador). Los endpoints se prueban en `profiles` (PP-PER-07).
 
 ### PP-REG-11 — Preguntas retiradas y versiones usadas
 - **Cubre**: CA-REG-12, CA-REG-13 · **Tipo**: Vitest + BD
@@ -126,3 +126,4 @@ La hace el workflow.
 - 2026-12-26 — PP-REG-06/10 reescritos; PP-REG-11/12 nuevos (Q10, Q11, Q13, Q14) (#2)
 - 2026-12-29 — La preparación usa el seed de pruebas `db:seed:test` (#6)
 - 2026-12-29 — Plan reescrito para 0b: sin endpoints ni sesiones (PP-REG-06, 07, 10), PP-REG-G1..G5, PP-REG-13..15; ya no necesita seed (#9)
+- 2026-12-29 — Revisión del arquitecto: PP-REG-05 (ESLint), 06 (diferencial y segundo residente), 07 (sin `Content-Type`), 10 (dos admins) (#9)
