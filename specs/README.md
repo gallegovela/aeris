@@ -40,6 +40,7 @@ La carpeta de un módulo se resuelve por la etiqueta del issue: `module:platafor
 
 ## Historial de cambios
 
+- 2026-12-29 — `plataforma`: diseño de 0a-2 (modelo cerrado, aislamiento, seeds; RF-PLAT-23..28, CA-PLAT-17..23, PP-PLAT-24..33); ajustes en `hospitals`, `auth` y en la preparación de los planes de prueba (#6)
 - 2026-12-26 — `plataforma`: diseño del esqueleto 0a-1 (RF-PLAT-12..17, CA-PLAT-10/11, PP-PLAT-11..18) (#4)
 - 2026-12-26 — Q9–Q17 aplicadas a todos los módulos (cuenta global y `membership`, RBAC, mínimo un administrador, retiradas, Garage); PostgreSQL y Garage fuera del compose en la red `gvinfra` (#2). Los hijos de L0 deben leer `plataforma/data-model.md` antes de empezar.
 - 2026-12-25 — Creado el índice con los 16 módulos (#2)

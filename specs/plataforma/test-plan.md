@@ -6,6 +6,8 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 >
 > **No ejecutables en esta PR** (se marcan ⏭️ «no ejecutable en esta PR»; no cuentan como superado ni como fallo): SP-01..06 de [stack.md](stack.md) y PP-PLAT-07. Se ejecutan en L0a.
 
+> **Issue #6 (0a-2)**: a su PR se le aplican **PP-PLAT-G1, PP-PLAT-24..33** y, como regresión, **PP-PLAT-11, 12, 15, 17, 19, 20 y 22**. PP-PLAT-07 pasa a la pieza 0f (⏭️).
+
 > **Issue #4 (0a-1)**: a la PR del esqueleto se le aplican **PP-PLAT-G1, PP-PLAT-11..23**. Los casos documentales PP-PLAT-01..06 y 08..10 eran de la PR de #2 y **no aplican**; PP-PLAT-07 tampoco (⏭️).
 
 ## Preparación
@@ -80,8 +82,8 @@ El contenedor `tests` no monta el repositorio: copia el árbol al construirse. T
 
 - **Cubre**: RF-PLAT-03
 - **Tipo**: ejecución
-- **Estado en esta PR**: ⏭️ no ejecutable en esta PR (necesita código; se ejecuta en L0a).
-- **Pasos (en L0a)**: `npm run test:stack:run -- npm run test:backup` (carga el seed en la BD del entorno; comprueba que `pg_dump` y `pg_restore` son 18 o superior; hace `pg_dump` y `rclone sync` del bucket del entorno; restaura en una BD vacía y un bucket vacío, **distintos de los configurados y de los de producción**, cuyo aprovisionamiento diseña 0a-2; compara recuentos de `membership` y `question_confirmation` y las sumas de comprobación de los objetos).
+- **Estado**: ⏭️ no ejecutable hasta la pieza **0f · copias y restauración** (#6; antes se asignaba a L0a/0a-2): necesita una BD y un bucket vacíos aprovisionados y las herramientas de copia en la imagen ([`design.md`](design.md) §Copias).
+- **Pasos (en 0f)**: `npm run test:stack:run -- npm run test:backup` (carga el seed de pruebas; comprueba que `pg_dump` y `pg_restore` son 18 o superior; hace `pg_dump` y `rclone sync` del bucket del entorno; restaura en una BD vacía y un bucket vacío, **distintos de los configurados y de los de producción**, cuyo aprovisionamiento diseña 0f; compara recuentos de `membership` y `question_confirmation` y las sumas de comprobación de los objetos).
 - **Resultado esperado**: salida 0, recuentos iguales y mismos objetos. Con un `pg_dump` 17 delante en el `PATH` (falso, que solo imprime `pg_dump (PostgreSQL) 17.0`), la copia sale ≠ 0 antes de volcar. Con un `pg_restore` 17 delante en el `PATH` (falso, que solo imprime `pg_restore (PostgreSQL) 17.0`), la restauración sale ≠ 0 antes de restaurar.
 
 ### PP-PLAT-09 — Administradores mínimos (CA-PLAT-09)
@@ -169,12 +171,12 @@ El contenedor `tests` no monta el repositorio: copia el árbol al construirse. T
 - **Cubre**: CA-PLAT-11
 - **Tipo**: automático / curl
 - **Pasos**:
-  1. `npm run test:stack:run -- curl -fsS http://web:3000/api/health` (se ejecuta dentro de `tests`: `web` solo se resuelve en la red `gvinfra`)
-  2. `npm run test:stack:run -- curl -fsSI http://web:3000/` y `npm run test:stack:run -- curl -fsS http://web:3000/`
+  1. `npm run test:stack:run -- curl -fsS http://aeris-web:3000/api/health` (se ejecuta dentro de `tests`: `aeris-web` solo se resuelve en la red privada del stack, #6)
+  2. `npm run test:stack:run -- curl -fsSI http://aeris-web:3000/` y `npm run test:stack:run -- curl -fsS http://aeris-web:3000/`
   3. `npm run test:stack:run -- npx playwright test` (usa `playwright.config.ts` y `e2e/smoke.spec.ts` de la raíz, con `baseURL` = `APP_URL`)
   4. `npm run test:stack:run -- grep -nE "^  [a-z-]+:" docker-compose.test.yml docker-compose.yml`
   5. `npm run test:stack:run -- grep -n "external: true" docker-compose.yml docker-compose.test.yml`
-- **Resultado esperado**: (1) `{"status":"ok","db":"up","storage":"up"}`; (2) HTML con `<title>AERIS</title>` y la cabecera `X-Robots-Tag: noindex, nofollow`; (3) sale 0 (smoke: `/` y `/api/health`); (4) en el de pruebas solo `web`, `mailpit`, `tests` y la red `gvinfra`; en el otro solo `app` (y `caddy` si se decidió) y `gvinfra`; en ninguno `postgres`, `garage` ni `minio`; (5) una línea por fichero.
+- **Resultado esperado**: (1) `{"status":"ok","db":"up","storage":"up"}`; (2) HTML con `<title>AERIS</title>` y la cabecera `X-Robots-Tag: noindex, nofollow`; (3) sale 0 (smoke: `/` y `/api/health`); (4) en el de pruebas los servicios son solo `web`, `mailpit` y `tests`, y la única red externa es `gvinfra` (se admiten las claves de red `default` y `gvinfra`); en el otro solo `app` (y `caddy` si se decidió) y `gvinfra`; en ninguno `postgres`, `garage` ni `minio`; (5) una línea por fichero.
 
 ### PP-PLAT-18 — Workflow de CI (CA-PLAT-11, #4)
 
@@ -196,7 +198,7 @@ El contenedor `tests` no monta el repositorio: copia el árbol al construirse. T
   4. `npm run test:stack:run -- grep -rnE "aeris[_-]test" scripts apps/server/src packages/db/src .env.template docker-compose.test.yml`
   5. `npm run test:stack:run -- grep -nE "APP_URL|SMTP_URL" docker-compose.test.yml`
   6. `npm run test:stack:run -- sh -c 'echo "$APP_URL $SMTP_URL"'`
-- **Resultado esperado**: (5) muestra dos veces (en `environment` de `web` y de `tests`, escritas en cada servicio) `APP_URL` con `http://web:3000` y `SMTP_URL` con `smtp://mailpit:1025`; (6) imprime `http://web:3000 smtp://mailpit:1025`, sea cual sea el valor del `.env`. (1) sale 0, sin omitidos, con los casos: sin `.env`; `DATABASE_URL` ausente o vacía; `S3_BUCKET` ausente o `""`; ambas solo en el shell (todos salen 1 sin llamar a Docker); y `.env` con nombres de BD y bucket arbitrarios, que llama a Docker; (2) `web` y `tests` usan `.env`; (3) y (4) no imprimen nada (salida 1 de `grep`).
+- **Resultado esperado**: (5) muestra dos veces (en `environment` de `web` y de `tests`, escritas en cada servicio) `APP_URL` con `http://aeris-web:3000` y `SMTP_URL` con `smtp://aeris-mailpit:1025`; (6) imprime `http://aeris-web:3000 smtp://aeris-mailpit:1025`, sea cual sea el valor del `.env`. (1) sale 0, sin omitidos, con los casos: sin `.env`; `DATABASE_URL` ausente o vacía; `S3_BUCKET` ausente o `""`; ambas solo en el shell (todos salen 1 sin llamar a Docker); y `.env` con nombres de BD y bucket arbitrarios, que llama a Docker; (2) `web` y `tests` usan `.env`; (3) y (4) no imprimen nada (salida 1 de `grep`).
 
 ### PP-PLAT-20 — Plantillas y ningún `.env` real (CA-PLAT-13, #4)
 
@@ -233,8 +235,99 @@ El contenedor `tests` no monta el repositorio: copia el árbol al construirse. T
 - **Pasos**: `npm run test:stack:run -- grep -n "Herramientas de copia" specs/plataforma/design.md`
 - **Resultado esperado**: una línea que exige `pg_dump` y `pg_restore` de la versión **18 o superior** y que el script salga ≠ 0 con una versión anterior.
 
+### PP-PLAT-24 — Migración de un esquema vacío (CA-PLAT-17, #6)
+
+- **Cubre**: CA-PLAT-17
+- **Tipo**: automático
+- **Precondiciones**: stack levantado (la aplicación ya ha migrado el esquema de la ejecución).
+- **Pasos**:
+  1. `npm run test:stack:run -- npm run db:migrate`
+  2. `npm run test:stack:run -- npx vitest run packages/db/src/schema.int.test.ts`
+- **Resultado esperado**: (1) sale 0 e imprime `OK: …` (segunda aplicación sin cambios); (2) sale 0, sin omitidos: en un esquema nuevo existen exactamente las tablas de las secciones «Entidades» y «Datos privados» de `data-model.md` más `__drizzle_migrations`.
+
+### PP-PLAT-25 — Migraciones sin cambios pendientes ni `public.` (CA-PLAT-17, #6)
+
+- **Cubre**: CA-PLAT-17
+- **Tipo**: automático
+- **Pasos**:
+  1. `npm run test:stack:run -- npm run db:check`
+  2. `npm run test:stack:run -- npx vitest run packages/db/src/migrations.test.ts`
+  3. `npm run test:stack:run -- grep -rnE "\"public\"\.|citext|CREATE EXTENSION" packages/db/migrations --include=*.sql`
+  4. `npm run test:stack:run -- ls packages/db/migrations`
+- **Resultado esperado**: (1) sale 0 e imprime `Sin cambios`; (2) sale 0; (3) no imprime nada (salida 1); (4) `0000_init.sql`, `0001_min_admin.sql` y `meta`.
+
+### PP-PLAT-26 — `hospital_id` y aislamiento entre hospitales (CA-PLAT-18, #6)
+
+- **Cubre**: CA-PLAT-18
+- **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run packages/db/src/isolation-hospital.int.test.ts`
+- **Resultado esperado**: sale 0, sin omitidos. Comprueba sobre el catálogo que las tablas sin `hospital_id NOT NULL` son solo `account`, `audit_event`, `hospital`, `magic_link`, `platform_role_assignment`, `rate_limit`, `session` y `__drizzle_migrations`; que toda FK entre dos tablas con `hospital_id NOT NULL` lo incluye; y que enlazar con otro hospital (`module_resident`, `question_version`, `question_confirmation`, `attempt_item`, `question_answer`) falla con `23503`.
+
+### PP-PLAT-27 — Hospital sin administrador (CA-PLAT-19, #6)
+
+- **Cubre**: CA-PLAT-19
+- **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/last-admin.trigger.int.test.ts`
+- **Resultado esperado**: sale 0, sin omitidos, con los casos: `UPDATE` de estado y de rol y `DELETE` del único admin fallan al confirmar (`23514`, `hospital_min_admin`); insertar un hospital activo sin admin y reactivar uno archivado sin admin fallan; con dos admins, dos transacciones concurrentes que suspenden cada una a uno: confirma exactamente una (20 repeticiones); archivar, y borrar un hospital con sus membresías en la misma transacción, se permiten.
+
+### PP-PLAT-28 — Seed de pruebas idempotente (CA-PLAT-20, #6)
+
+- **Cubre**: CA-PLAT-20
+- **Tipo**: automático
+- **Pasos**:
+  1. `npm run test:stack:run -- npm run db:seed:test`
+  2. `npm run test:stack:run -- npm run db:seed:test`
+  3. `npm run test:stack:run -- npx vitest run apps/server/test/seed.int.test.ts`
+  4. `npm run test:stack:run -- env NODE_ENV=production npm run db:seed:test`
+- **Resultado esperado**: (1) y (2) salen 0; (3) sale 0, sin omitidos: en un esquema temporal ejecuta el seed dos veces con los mismos recuentos, no sobrescribe una fila modificada entre ambas, y hay 2 hospitales, los administradores, tutor, R1–R5, `multi@aeris.example` en ambos, `plataforma@aeris.example` sin membresía, 7 módulos (solo «Urgencias básico» publicado), 12 preguntas (3 por tema), 4 referencias y 2 casos publicados; (4) sale distinto de 0.
+
+### PP-PLAT-29 — Seed de producción en los ficheros de `runtime` (CA-PLAT-21, #6)
+
+- **Cubre**: CA-PLAT-21
+- **Tipo**: automático
+- **Pasos**:
+  1. `npm run test:stack:run -- npx vitest run apps/server/test/seed-once.int.test.ts`
+  2. `npm run test:stack:run -- sh -c 'ls $AERIS_RUNTIME_DIR/packages/db/dist/cli/seed.js'`
+  3. `npm run test:stack:run -- sh -c 'test ! -e $AERIS_RUNTIME_DIR/packages/db/dist/testing && test ! -e $AERIS_RUNTIME_DIR/node_modules/tsx'`
+- **Resultado esperado**: (1) sale 0, sin omitidos: ejecutando `node` sobre `AERIS_RUNTIME_DIR` en un esquema temporal migrado se crean solo 1 hospital (`valme`), sus cuentas y membresías `admin` y la cuenta de plataforma, y ninguna fila en `module` ni `question`; una segunda ejecución con otros valores no crea nada; sin `SEED_HOSPITAL_ADMINS` en un esquema vacío sale 1 con `Falta SEED_HOSPITAL_ADMINS` y no escribe nada; (2) sale 0; (3) sale 0 (ni seed de pruebas ni `tsx` en `runtime`).
+
+### PP-PLAT-30 — Dos ejecuciones con migraciones distintas (CA-PLAT-22, #6)
+
+- **Cubre**: CA-PLAT-22
+- **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/isolation-runs.int.test.ts`
+- **Resultado esperado**: sale 0, sin omitidos: dos `runMigrations` simultáneos en dos esquemas `t_…`, uno con una migración adicional, dejan cada tabla, función, disparador y `__drizzle_migrations` en su esquema; la tabla adicional existe solo en uno; una fila escrita en uno no se ve en el otro; el disparador actúa en cada esquema; tras borrarlos no queda ninguno de los dos en `pg_namespace`; `drop-schema` rechaza `public`.
+
+### PP-PLAT-31 — Stack con esquema y alias propios (CA-PLAT-22, #6)
+
+- **Cubre**: CA-PLAT-22
+- **Tipo**: automático
+- **Pasos**:
+  1. `npm run test:stack:run -- npx vitest run scripts/test-stack.test.ts`
+  2. `npm run test:stack:run -- sh -c 'echo "$DB_SCHEMA" | grep -E "^t_[0-9]{14}_[0-9a-f]{6}$"'`
+  3. `npm run test:stack:run -- grep -nE "DB_SCHEMA|aeris-web|aeris-mailpit|gvinfra|default" docker-compose.test.yml`
+  4. `npm run test:stack:run -- curl -fsS http://aeris-web:3000/api/health`
+  5. `npm run test:stack:run -- curl -fsS http://aeris-mailpit:8025/api/v1/messages`
+- **Resultado esperado**: (1) sale 0, con los casos (con `docker` falso): dos `up` en directorios distintos generan esquemas distintos; un segundo `up` borra el anterior antes de crear otro; `down` borra el esquema y el fichero; si el borrado falla, `down` sale 1 y conserva el fichero; `run` sin `up` sale 1; (2) sale 0 e imprime el esquema; (3) `web` y `tests` tienen `DB_SCHEMA`, los alias `aeris-web` y `aeris-mailpit` están en `default` y `mailpit` no está en `gvinfra`; (4) `"status":"ok"`; (5) sale 0 y devuelve JSON.
+
+### PP-PLAT-32 — Migración al arrancar (CA-PLAT-23, #6)
+
+- **Cubre**: CA-PLAT-23
+- **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/startup-migrations.int.test.ts`
+- **Resultado esperado**: sale 0, sin omitidos, lanzando `node $AERIS_RUNTIME_DIR/apps/server/dist/index.js` sobre esquemas temporales: (a) con el bloqueo de migración tomado por el test, el puerto no responde; al soltarlo, `/api/health` da 200 y las tablas existen; (b) con una tabla `hospital` creada de antemano, el proceso sale distinto de 0, nunca abre el puerto y no queda ninguna otra tabla.
+
+### PP-PLAT-33 — Lint, tipos y pruebas con las piezas nuevas (RF-PLAT-23..27, #6)
+
+- **Cubre**: regresión de CA-PLAT-17..23
+- **Tipo**: automático
+- **Pasos**: `npm run test:stack:run -- npm run lint`; `npm run test:stack:run -- npm run typecheck`; `npm run test:stack:run -- npm test`; `npm run test:stack:run -- npm run test:integration`; `npm run test:stack:run -- npm run check:versions`
+- **Resultado esperado**: los cinco salen 0; `test:integration` sin omitidos.
+
 ## Comprobaciones manuales
 
+- (#6) Dos stacks a la vez en el mismo servidor (dos *worktrees* con `COMPOSE_PROJECT_NAME` distinto, uno con una migración de más): ambos pasan `test:integration` y, tras los dos `down`, no queda ninguno de sus esquemas `t_…`. Lo ejecuta el programador y lo anota en la PR.
+- (#6) Antes del despliegue: permisos `CREATE` del usuario de producción sobre la BD y sobre `public`. Después: ejecutar una vez `db:seed` en el contenedor `app`.
 - PostgreSQL de producción es la versión 18 (`SHOW server_version` en la BD de producción, por el responsable) y el host de copias tiene `pg_dump` y `pg_restore` 18 o superior.
 - `docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q` sale 0 (lo ejecuta el programador y lo anota en la PR).
 - **Después de fusionar**: copiar `scripts/ci/ci.yml` a `.github/workflows/ci.yml` en `main` y ver la CI en verde (confirma las versiones de las acciones).
@@ -244,10 +337,11 @@ El contenedor `tests` no monta el repositorio: copia el árbol al construirse. T
 
 ## Limpieza
 
-Ninguna.
+Ninguna a mano: `test:stack:down` (workflow) borra el esquema de la ejecución; los tests borran los esquemas temporales que crean.
 
 ## Historial de cambios
 
+- 2026-12-29 — PP-PLAT-24..33 (CA-PLAT-17..23); URL `aeris-web`/`aeris-mailpit` en PP-PLAT-17 y 19; PP-PLAT-07 pasa a 0f (#6)
 - 2026-12-29 — Revisión del arquitecto: reconstruir el stack tras editar ficheros; PP-PLAT-07 comprueba también `pg_restore` 17 (#4)
 - 2026-12-29 — PostgreSQL 18: PP-PLAT-22 y 23 (CA-PLAT-15 y 16); PP-PLAT-07 exige `pg_dump`/`pg_restore` 18 (#4)
 - 2026-12-28 — Revisión del arquitecto: PP-PLAT-19 comprueba que `APP_URL` y `SMTP_URL` las fija el compose de pruebas (#4)
