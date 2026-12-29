@@ -45,7 +45,8 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
 - **Pasos**:
   1. `npm run test:stack:run -- curl -s -o /dev/null -w "%{http_code}" -X POST -H "content-type: application/json" -d '{"email":"nadie@example.org"}' http://aeris-web:3000/api/auth/magic-link`
   2. `npm run test:stack:run -- curl -fsS "http://aeris-mailpit:8025/api/v1/search?query=to:nadie@example.org"`
-- **Resultado esperado**: `202`; la búsqueda devuelve `"messages_count":0`.
+- **Resultado esperado**: `202`; la búsqueda (hecha 5 s después, `npm run test:stack:run -- sleep 5` entre los dos pasos) devuelve `"messages_count":0`.
+- **Además**: `npm run test:stack:run -- npx vitest run apps/server/test/auth.int.test.ts -t "sin acceso"` → salida 0 (incluye membresías rechazada y suspendida sin invitación activa).
 
 ### PP-AUT-03 — Administradores del hospital
 - **Cubre**: CA-AUT-03 · **Tipo**: Vitest + BD
@@ -55,7 +56,7 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
 ### PP-AUT-04 — Estados sin acceso
 - **Cubre**: CA-AUT-04 · **Tipo**: Vitest + BD
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/access-states.int.test.ts`
-- **Resultado esperado**: salida 0; pendiente y suspendido → 403 en la ruta de prueba y 200 en `/api/me`.
+- **Resultado esperado**: salida 0; pendiente, rechazado y suspendido → 403 en la ruta de prueba y 200 en `/api/me`.
 
 ### PP-AUT-05 — Promoción de curso
 - **Cubre**: CA-AUT-05 · **Tipo**: Vitest
@@ -73,9 +74,9 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
 - **Resultado esperado**: salida 0; la sexta da 429.
 
 ### PP-AUT-08 — Flujo e2e de acceso
-- **Cubre**: CA-AUT-01, CA-AUT-12, CA-AUT-15 · **Tipo**: Playwright
+- **Cubre**: CA-AUT-01, CA-AUT-08, CA-AUT-12, CA-AUT-15 · **Tipo**: Playwright
 - **Pasos**: `npm run test:stack:run -- npx playwright test e2e/login.spec.ts`
-- **Resultado esperado**: salida 0.
+- **Resultado esperado**: salida 0; incluye «elegir hospital» con `multi@aeris.example`.
 
 ### PP-AUT-09 — Usuario con dos hospitales
 - **Cubre**: CA-AUT-08 · **Tipo**: Vitest + BD
@@ -96,7 +97,7 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
 - **Cubre**: CA-AUT-12, CA-AUT-01 · **Tipo**: curl
 - **Pasos**:
   1. `npm run test:stack:run -- curl -s -o /dev/null -w "%{http_code}" -X POST -H "content-type: application/json" -d '{"email":"admin2@valme.example"}' http://aeris-web:3000/api/auth/magic-link`
-  2. `npm run test:stack:run -- curl -fsS "http://aeris-mailpit:8025/api/v1/search?query=to:admin2@valme.example"` (tomar el `ID` del primer mensaje)
+  2. `npm run test:stack:run -- curl -fsS "http://aeris-mailpit:8025/api/v1/search?query=to:admin2@valme.example"` (tomar el `ID` del primer mensaje; el envío no es inmediato: si `messages_count` es 0, repetir cada 2 s hasta 20 s antes de darlo por fallido. La cuenta `admin2` es solo de este caso)
   3. `npm run test:stack:run -- curl -fsS http://aeris-mailpit:8025/api/v1/message/<ID>` (tomar de `Text` la URL `http://aeris-web:3000/acceso/entrar#token=<TOKEN>`)
   4. Dos veces: `npm run test:stack:run -- curl -s -o /dev/null -w "%{http_code}" http://aeris-web:3000/acceso/entrar`
   5. `npm run test:stack:run -- curl -s -D - -o /dev/null -X POST -H "content-type: application/json" -d '{"token":"<TOKEN>"}' http://aeris-web:3000/api/auth/redeem`
@@ -144,9 +145,26 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/routes.test.ts apps/server/test/authorize.test.ts apps/server/test/architecture.test.ts apps/server/test/privacy.int.test.ts`
 - **Resultado esperado**: salida 0, sin tests omitidos.
 
-### PP-AUT-20 — Regresión de integración
-- **Cubre**: CA-AUT-01..18 (configuración y arranque) · **Tipo**: Vitest + BD
-- **Pasos**: `npm run test:stack:run -- npm run test:integration`
+### PP-AUT-20 — Regresión de integración y de extremo a extremo
+- **Cubre**: CA-AUT-01..21 (configuración, arranque y portada) · **Tipo**: Vitest + BD + Playwright
+- **Pasos**:
+  1. `npm run test:stack:run -- npm run test:integration`
+  2. `npm run test:stack:run -- npx playwright test` (todo, incluido `e2e/smoke.spec.ts`)
+- **Resultado esperado**: salida 0 en ambos.
+
+### PP-AUT-21 — Hospital archivado
+- **Cubre**: CA-AUT-19 · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/auth.int.test.ts -t "hospital archivado"`
+- **Resultado esperado**: salida 0; sin correo, sesión previa 401, sin cambio ni solicitud; la cuenta de plataforma sigue entrando.
+
+### PP-AUT-22 — Cuenta de plataforma
+- **Cubre**: CA-AUT-20 · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/auth.int.test.ts -t "cuenta de plataforma"`
+- **Resultado esperado**: salida 0.
+
+### PP-AUT-23 — `APP_URL` obligatoria y válida
+- **Cubre**: CA-AUT-21 · **Tipo**: Vitest
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/src/config.test.ts scripts/env-templates.test.ts`
 - **Resultado esperado**: salida 0.
 
 ## Pruebas globales del módulo
@@ -163,6 +181,7 @@ La hace el workflow.
 
 ## Historial de cambios
 
+- 2026-12-29 — Revisión del arquitecto: PP-AUT-21..23; PP-AUT-02, 04, 08, 12 y 20 ajustados (#11)
 - 2026-12-29 — Plan de 1a: PP-AUT-G2..G5 y PP-AUT-12..20; PP-AUT-01, 03, 04, 07, 08 actualizados (#11)
 - 2026-12-29 — `db:seed:test` y URL `aeris-web`/`aeris-mailpit`; PP-AUT-03 verifica CA-AUT-03 redactado de nuevo (#6)
 - 2026-12-25 — Creado (#2)

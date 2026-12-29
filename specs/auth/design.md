@@ -22,6 +22,7 @@ Requisitos: [README](README.md) · Visión general: [plataforma/design](../plata
 | crear | `apps/server/src/me/me.routes.ts`, `me.service.ts` | `GET /api/me` |
 | modificar | `apps/server/src/app.ts`, `routes.ts`, `index.ts`, `config.ts`, `http/route.ts` | dependencias, registro, `PUBLIC_ROUTES` |
 | modificar | `.env.example`, `.env.template`, `docker-compose.test.yml` | `MAIL_FROM` (§Configuración) |
+| crear | `apps/server/src/config.test.ts` | validación de `APP_URL` |
 | modificar | `apps/web/src/main.tsx`, `routes/home.tsx` | `QueryClientProvider`, rutas nuevas, pantalla provisional |
 | crear | `apps/web/src/routes/acceso/{email,enter,profile}.tsx` | pantallas (§Web) |
 | crear | `apps/web/src/lib/api.ts`, `hooks/use-me.ts`, `components/ui/{input,label}.tsx` | cliente `fetch`, `useMe`, campos de formulario (sin dependencias nuevas) |
@@ -137,9 +138,11 @@ export function allowMagicLink(db: AppDeps["db"], input: { email: string; ip: st
 
 `type Db = NodePgDatabase | Tx`. Los correos se comparan con `lower()`. Son consultas sobre la propia cuenta (cruzan hospitales por definición) o sobre tablas sin hospital; ninguna toca tablas privadas.
 
+**Hospitales archivados (RF-AUT-16):** `canReceiveLink`, `findMemberships` y `findInvitedHospitals` unen con `hospital` y exigen `hospital.status = 'active'`. El rol de plataforma no depende del hospital. De ellas salen el actor, `/api/me`, el canje, el cambio de hospital y la solicitud.
+
 ```ts
 export function canReceiveLink(db: Db, email: string): Promise<boolean>; // RF-AUT-01
-export function insertMagicLink(db: Db, i: { tokenHash: string; email: string; expiresAt: Date }): Promise<void>;
+export function insertMagicLink(db: Db, i: { tokenHash: string; email: string; expiresAt: Date; now: Date }): Promise<void>; // borra además las filas con expires_at <= now (minimización de datos)
 export function consumeMagicLink(db: Db, tokenHash: string, now: Date): Promise<string | null>; // UPDATE … SET used_at WHERE used_at IS NULL AND expires_at > now RETURNING email
 export function markEmailVerified(db: Db, accountId: string, now: Date): Promise<void>; // solo si es nulo
 export function findAccount(db: Db, accountId: string): Promise<{ id: string; email: string } | null>;
@@ -188,10 +191,12 @@ No crea ninguna membresía.
 
 ### Sesión y actor (`sessionResolver`)
 
-1. Sin cookie o sin sesión vigente → `null`.
-2. Carga roles de plataforma y membresías de la cuenta.
-3. Con hospital en la sesión → `actor.membership` es esa membresía, con cualquier estado.
-4. Sin hospital: una sola `active` → se usa **y se guarda** en la sesión (CA-AUT-16); dos o más → `membership: null`, `needsHospitalChoice: true`; ninguna activa → la membresía más reciente, sin guardarla (así 403 `ProfileNotActive`); sin membresías → `null`.
+Devolver `null` significa **no hay actor** (401). En los demás casos devuelve un `Actor`, aunque `actor.membership` sea `null`.
+
+1. Sin cookie o sin sesión vigente → sin actor (`null`).
+2. Carga roles de plataforma y membresías de la cuenta (`findMemberships` ya excluye los hospitales archivados).
+3. Con hospital en la sesión → `actor.membership` es esa membresía, con cualquier estado. Si no está en la lista (hospital archivado) → sin actor (`null`): se trata como una baja.
+4. Sin hospital: una sola `active` → se usa **y se guarda** en la sesión (CA-AUT-16); dos o más → actor con `membership: null` y `needsHospitalChoice: true`; ninguna activa → la membresía más reciente, sin guardarla (así 403 `ProfileNotActive`); sin membresías → actor con `membership: null` y `needsHospitalChoice: false` (un invitado nuevo recibe 200 en `/api/me` y puede solicitar el perfil).
 5. Renovación: si `now − last_seen_at > 5 min`, `last_seen_at = now` y `expires_at = min(now + 12 h, created_at + 30 días)`.
 
 Cookie: `Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000` y `Secure` solo si `APP_URL` empieza por `https:` (el stack de pruebas usa `http://aeris-web:3000`, donde el navegador descartaría una cookie `Secure`). La caducidad real la impone el servidor.
@@ -220,7 +225,7 @@ Sin esa directiva un cliente podría fijarla, o todos compartirían el límite d
 
 | Ruta | Contenido |
 | --- | --- |
-| `/` | Título «AERIS». Sin sesión: enlace «Entrar al campus» → `/acceso`. Con sesión: «Sesión iniciada», hospital y rol (Residente, Tutor, Administrador, Plataforma) o «Solicitud pendiente» / «Acceso no disponible»; botones por hospital activo si hay que elegir o hay varios; «Crear mi perfil» → `/acceso/perfil` si `requestable` no está vacío; «Cerrar sesión» |
+| `/` | Título «AERIS». Sin sesión: enlace «Entrar al campus» → `/acceso`. Con sesión: «Sesión iniciada», hospital y rol (Residente, Tutor, Administrador, Plataforma) o «Solicitud pendiente» / «Acceso no disponible»; «Elige un hospital» si `membership` es nulo y hay varias membresías activas; un botón por hospital activo (su texto es el nombre del hospital) si hay varios; «Crear mi perfil» → `/acceso/perfil` si `requestable` no está vacío; «Cerrar sesión» |
 | `/acceso` | campo «Correo» y botón «Enviar enlace»; después «Revisa tu correo» («Si tu correo tiene acceso, te hemos enviado un enlace. Caduca en 15 minutos.»). 429 → su mensaje |
 | `/acceso/entrar` | lee `#token=` al montar (estado inicial perezoso), lo quita con `history.replaceState` y muestra el botón **«Entrar»**. **No llama a la API hasta que se pulsa.** Éxito → `/`. Sin token o 400 → mensaje de `InvalidToken` y enlace a `/acceso` |
 | `/acceso/perfil` | requiere sesión (401 → `/acceso`); selector de hospital si `requestable` tiene más de uno; «Alias», «Rol» (Residente/Tutor), y solo para residente «Curso actual» (R1–R5) y «Fecha de incorporación (opcional)»; «Enviar solicitud» → `/` |
@@ -233,10 +238,11 @@ Sin esa directiva un cliente podría fijarla, o todos compartirían el límite d
 
 | Clave | Uso | Plantillas | Stack de pruebas |
 | --- | --- | --- | --- |
+| `APP_URL` (ya existía) | **obligatoria**, sin valor por defecto: `z.url({ protocol: /^https?$/ })` | ya está en ambas | la fija el compose |
 | `SMTP_URL` (ya existía) | pasa a obligatoria en `loadConfig` | ambas | la fija el compose |
 | `MAIL_FROM` (nueva, obligatoria) | remitente, p. ej. `AERIS <no-responder@dominio>` | ambas (`.env.example`: `AERIS <no-responder@<dominio>>`) | la fija `docker-compose.test.yml` en `web` y `tests`: `AERIS <no-responder@aeris.example>` |
 
-`Config` añade `smtpUrl` y `mailFrom`; `REQUIRED_ENV_KEYS` añade `SMTP_URL` y `MAIL_FROM`. Producción necesita ambas **antes de fusionar** (si faltan, la app no arranca tras el despliegue). En desarrollo local con `dev:web`, `APP_URL=http://localhost:5173` (comentario en `.env.template`), o el control de origen rechazará los `POST`.
+`Config` añade `smtpUrl` y `mailFrom`; `REQUIRED_ENV_KEYS` añade `APP_URL`, `SMTP_URL` y `MAIL_FROM`; se quita el valor por defecto `http://localhost:3000`. Producción necesita las tres **antes de fusionar**, con `APP_URL` `https` (si faltan, la app no arranca tras el despliegue). En desarrollo local con `dev:web`, `APP_URL=http://localhost:5173` (comentario en `.env.template`), o el control de origen rechazará los `POST`.
 
 ## Dependencias
 
@@ -251,25 +257,32 @@ Tokens y sesiones solo como hash; el token va en el fragmento y en el cuerpo del
 | CA | Test (nombre que debe contener) | Tipo |
 | --- | --- | --- |
 | CA-AUT-01 | `apps/server/test/auth.int.test.ts` («un solo uso», «caducado») | Vitest + BD + Mailpit |
-| CA-AUT-02 | `auth.int.test.ts` («sin acceso») | ídem |
+| CA-AUT-02 | `auth.int.test.ts` («sin acceso»: correo desconocido y membresías `rejected` y `suspended` sin invitación activa; 202 y ningún correo) | ídem |
+| CA-AUT-19 | `auth.int.test.ts` («hospital archivado»: sin correo, sesión previa 401, cambio `NotAMember`, solicitud `NotInvited`, y el rol de plataforma sigue entrando) | ídem |
+| CA-AUT-20 | `auth.int.test.ts` («cuenta de plataforma»: recibe enlace, entra, `/api/me` con `membership: null` y `platform_admin`) | ídem |
+| CA-AUT-21 | `apps/server/src/config.test.ts` («APP_URL»: ausente, no URL, `ftp:`; `http` y `https` válidas) | Vitest `unit` |
 | CA-AUT-03 | `auth.int.test.ts` («administradores del hospital») | ídem |
 | CA-AUT-06 | `auth.int.test.ts` («baja completa») | Vitest + BD |
 | CA-AUT-12 | `auth.int.test.ts` («no consume») y `e2e/login.spec.ts` | Vitest + Playwright |
-| CA-AUT-04 | `apps/server/test/access-states.int.test.ts` | Vitest + BD |
+| CA-AUT-04 | `apps/server/test/access-states.int.test.ts` (pendiente, rechazada y suspendida) | Vitest + BD |
 | CA-AUT-05 | `packages/shared/src/course.test.ts` | Vitest `unit` |
 | CA-AUT-07, 18 | `apps/server/test/rate-limit.int.test.ts` («por correo», «por IP») | Vitest + BD |
 | CA-AUT-08..11, 16 | `apps/server/test/hospital-switch.int.test.ts` («dos hospitales», «sesión nueva», «baja parcial», «aprobada después») | Vitest + BD |
 | CA-AUT-13, 14 | `apps/server/test/membership-request.int.test.ts` («curso actual», «tras un rechazo»; además 403, `AliasTaken`, `AlreadyMember`, `CourseMismatch`) y `course.test.ts` | Vitest + BD |
 | CA-AUT-15 | `e2e/login.spec.ts` («administrador sembrado»; además «solicitud de perfil») | Playwright |
+| CA-AUT-08 (pantalla) | `e2e/login.spec.ts` («elegir hospital»: `multi@aeris.example` ve «Elige un hospital», pulsa uno y ve su nombre y rol; pulsa el otro y cambia) | Playwright |
 | CA-AUT-17 | `apps/server/test/origin.test.ts` (origen y atributos de la cookie, con `http` y `https`) | Vitest `unit` |
 
 - Las pruebas de integración usan `withTempSchema`, `createApp` con `sessionResolver` real, un mailer real hacia `aeris-mailpit` (direcciones únicas) y reloj inyectado. Las invitaciones se insertan como dato.
 - Las rutas de prueba con acción de hospital viven en el test, no en la aplicación.
-- `e2e/login.spec.ts` lee el correo en `http://aeris-mailpit:8025` y, para la solicitud, inserta una invitación con correo único usando `pg` (`e2e/support/db.ts`, `search_path` = `DB_SCHEMA`); requiere `db:seed:test`. Envía un `X-Real-IP` propio de cada ejecución (`extraHTTPHeaders`) para no agotar el límite.
+- `e2e/login.spec.ts` lee el correo en `http://aeris-mailpit:8025` y, para la solicitud, inserta una invitación con correo único usando `pg` (`e2e/support/db.ts`, `search_path` = `DB_SCHEMA`); requiere `db:seed:test`. Envía un `X-Real-IP` propio de cada ejecución (`extraHTTPHeaders`) para no agotar el límite por IP.
+- El límite por correo (5/hora) no lo evita `X-Real-IP` y PP-AUT-08, 12, 15 y 20 comparten BD. Cuentas fijas: `admin1@valme.example` solo en «administrador sembrado»; `multi@aeris.example` solo en «elegir hospital»; `admin2@valme.example` reservada para PP-AUT-12 (ningún e2e la usa); los demás escenarios e2e (incluidos «no consume» y «solicitud de perfil») usan correos únicos con invitación insertada.
+- Para no canjear un token antiguo, el e2e borra antes de pedir el enlace (`DELETE http://aeris-mailpit:8025/api/v1/search?query=to:<correo>`) y espera con `expect.poll` a que llegue el mensaje.
 - Los tests existentes que construyen `createApp` o llaman a `loadConfig` se adaptan a las dependencias y claves nuevas.
 
 ## Historial de cambios
 
+- 2026-12-29 — Revisión del arquitecto: hospitales archivados, actor con `membership: null`, `APP_URL` obligatoria y validada, limpieza de enlaces caducados, cuentas fijas del e2e y tests añadidos (#11)
 - 2026-12-29 — Diseño de 1a: `POST /api/auth/redeem` sustituye al callback, contratos, repositorio, sesión y actor, origen, IP, correo, pantallas y configuración; sin migraciones (#11)
 - 2026-12-29 — `GET /api/me` pasa de `layout` a `auth`; resolutor de actor de 0b (#9)
 - 2026-12-29 — Administradores iniciales sin invitación; alias de red de Mailpit (#6)

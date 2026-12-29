@@ -21,13 +21,15 @@ Depende de: [rules-engine](../rules-engine/README.md) y el esquema de [plataform
 - RF-AUT-13 — **Curso actual** (#11): se guarda el curso equivalente en la fecha de incorporación (curso indicado menos aniversarios cumplidos). Si la fecha implica más aniversarios que los posibles para ese curso, 422.
 - RF-AUT-14 — **Pantalla provisional** (#11): en `/`, «Entrar al campus» lleva al acceso. Con sesión se muestra el hospital, el rol o el estado de la solicitud, la elección de hospital si hay varios y «Cerrar sesión». La portada definitiva es de [landing](../landing/README.md) y el menú, de [layout](../layout/README.md).
 - RF-AUT-15 — Protección de las operaciones que cambian estado (#11): se rechaza un `Origin` distinto de `APP_URL`; la cookie de sesión es `HttpOnly; SameSite=Lax` y `Secure` cuando `APP_URL` es `https`.
+- RF-AUT-16 — **Hospitales archivados** (#11, RF-HOS-06): sus invitaciones y membresías no dan derecho a enlace, sesión, cambio de hospital ni solicitud, igual que una baja. El rol de plataforma no se ve afectado.
+- RF-AUT-17 — `APP_URL` es obligatoria, sin valor por defecto, y debe ser una URL `http` o `https` (#11): de ella dependen el enlace, el control de `Origin` y `Secure`.
 
 ## Criterios de aceptación
 
 - CA-AUT-01 — Dado un correo invitado, cuando pide el enlace, lo abre y pulsa «Entrar», entonces tiene sesión; el token no sirve una segunda vez ni pasados 15 min.
 - CA-AUT-02 — Dado un correo sin acceso, cuando pide enlace, entonces recibe 202 y no se envía correo.
 - CA-AUT-03 — Dados los administradores creados con un hospital, cuando acceden por primera vez, entonces su correo queda verificado y entran como `admin` activos de ese hospital (#6).
-- CA-AUT-04 — Dada una sesión de una cuenta con solicitud pendiente o membresía suspendida, cuando pide una ruta con una acción de hospital (ruta de prueba con `module.read`), entonces 403; `GET /api/me` responde 200 con su estado.
+- CA-AUT-04 — Dada una sesión de una cuenta con solicitud pendiente o rechazada, o con membresía suspendida, cuando pide una ruta con una acción de hospital (ruta de prueba con `module.read`), entonces 403; `GET /api/me` responde 200 con su estado.
 - CA-AUT-05 — Dado un residente con incorporación 2025-10-01 y curso R1 en esa fecha, cuando la fecha es 2026-10-01, entonces el curso es R2.
 - CA-AUT-06 — Dada una baja completa, cuando pide un enlace nuevo, entonces 202 sin correo y sus sesiones antiguas dan 401.
 - CA-AUT-07 — Dadas 6 solicitudes en una hora para el mismo correo, entonces la sexta da 429.
@@ -42,6 +44,9 @@ Depende de: [rules-engine](../rules-engine/README.md) y el esquema de [plataform
 - CA-AUT-16 — Dada una sesión creada sin hospital, cuando su única solicitud se aprueba después, entonces la siguiente petición trabaja en ese hospital sin volver a entrar (#11).
 - CA-AUT-17 — Dada una operación que cambia estado con un `Origin` distinto de `APP_URL`, entonces 403 y no tiene efecto; la cookie lleva `Secure` si `APP_URL` es `https` (#11).
 - CA-AUT-18 — Dadas 21 solicitudes en una hora desde la misma IP (con correos distintos), entonces la vigésima primera da 429 (#11).
+- CA-AUT-19 — Dado un hospital archivado, cuando una cuenta que solo tiene acceso por él pide enlace, entonces 202 sin correo; sus sesiones en él dan 401 y no puede cambiar a él ni solicitar perfil en él (#11).
+- CA-AUT-20 — Dada una cuenta de plataforma sin membresías, cuando pide el enlace y lo confirma, entonces tiene sesión y `GET /api/me` devuelve `membership: null` y `platform_admin` (#11).
+- CA-AUT-21 — Dado un entorno sin `APP_URL`, o con un valor que no es una URL `http` o `https`, cuando arranca la aplicación, entonces falla nombrando `APP_URL` (#11).
 
 ## [PENDIENTE]
 
@@ -55,6 +60,7 @@ Crear, listar o retirar invitaciones; aprobar, rechazar o suspender perfiles; Mi
 
 ## Historial de cambios
 
+- 2026-12-29 — Revisión del arquitecto: hospitales archivados, `APP_URL` obligatoria, rechazada en CA-AUT-04; RF-AUT-16, 17 y CA-AUT-19..21 (#11)
 - 2026-12-29 — Diseño de 1a: canje con confirmación, quién recibe enlace, nueva solicitud tras rechazo, curso actual, pantalla provisional, protección de origen; RF-AUT-11..15, CA-AUT-12..18; CA-AUT-04 y 08 sin `/api/modules`; resuelto el [PENDIENTE] de `course` (#11)
 - 2026-12-29 — [PENDIENTE] sobre el significado de `course` (#9)
 - 2026-12-29 — Los administradores iniciales ya son miembros desde el alta: RF-AUT-05, CA-AUT-03 (#6)

@@ -237,7 +237,7 @@ Test unitario `scripts/check-versions.test.ts` con fixtures en memoria: un caso 
 // config.ts
 export interface Config { databaseUrl: string; s3Endpoint: string; s3Region: string; s3Bucket: string;
   s3AccessKeyId: string; s3SecretAccessKey: string; appUrl: string; port: number; }
-export function loadConfig(env: NodeJS.ProcessEnv): Config; // valida con Zod; lanza si falta DATABASE_URL o variables S3_*
+export function loadConfig(env: NodeJS.ProcessEnv): Config; // valida con Zod; lanza si falta DATABASE_URL o variables S3_* (y, desde #11, APP_URL, SMTP_URL y MAIL_FROM: ver auth/design §Configuración)
 // app.ts
 export function createApp(deps: { checkDb: () => Promise<boolean>; checkStorage: () => Promise<boolean> }): Hono;
 // health.ts: GET /api/health
