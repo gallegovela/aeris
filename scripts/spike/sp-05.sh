@@ -3,6 +3,14 @@
 set -eu
 cd "$(dirname "$0")/../.."
 
+# Compose necesita el esquema de la ejecución para leer docker-compose.test.yml.
+[ -f .test-stack.env ] || {
+  echo "Ejecuta antes npm run test:stack:up" >&2
+  exit 1
+}
+. ./.test-stack.env
+export AERIS_TEST_SCHEMA
+
 sleep 60
 
 kb=$(docker compose -f docker-compose.test.yml exec -T web grep VmRSS /proc/1/status |

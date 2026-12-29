@@ -5,7 +5,7 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 ## Preparación
 
 1. `npm run test:stack:up` (workflow).
-2. `npm run test:stack:run -- npm run db:seed`
+2. `npm run test:stack:run -- npm run db:seed:test`
 
 ## Comprobaciones generales
 
@@ -54,6 +54,8 @@ Aviso de pacientes legible en móvil.
 La hace el workflow.
 
 ## Historial de cambios
+
+- 2026-12-29 — La preparación usa el seed de pruebas `db:seed:test` (#6)
 
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — PP-LOG-06 (Q9, Q16, Q17) (#2)

@@ -1,3 +1,4 @@
+import { assertSchemaName, DEFAULT_SCHEMA } from "@aeris/db";
 import { z } from "zod";
 
 export interface Config {
@@ -9,9 +10,19 @@ export interface Config {
   s3SecretAccessKey: string;
   appUrl: string;
   port: number;
+  dbSchema: string;
 }
 
 const required = z.string().min(1);
+
+const schemaName = z.string().refine((name) => {
+  try {
+    assertSchemaName(name);
+    return true;
+  } catch {
+    return false;
+  }
+});
 
 const envSchema = z.object({
   DATABASE_URL: required,
@@ -22,6 +33,7 @@ const envSchema = z.object({
   S3_SECRET_ACCESS_KEY: required,
   APP_URL: z.string().default("http://localhost:3000"),
   PORT: z.coerce.number().int().positive().default(3000),
+  DB_SCHEMA: schemaName.default(DEFAULT_SCHEMA),
 });
 
 /** Claves sin valor por defecto: deben estar en las dos plantillas de `.env`. */
@@ -51,5 +63,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     s3SecretAccessKey: data.S3_SECRET_ACCESS_KEY,
     appUrl: data.APP_URL,
     port: data.PORT,
+    dbSchema: data.DB_SCHEMA,
   };
 }

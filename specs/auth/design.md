@@ -26,7 +26,7 @@ Requisitos: [README](README.md) · Visión general: [plataforma/design](../plata
 | `POST /api/memberships/request` | cuenta con invitación sin membresía en ese hospital | `ProfileRequest & { hospitalId }` | 201 `Membership` (`pending`); 403 sin invitación; 409 alias repetido en el hospital; 409 ya tiene membresía en él |
 | `GET /api/me` | sesión | — | ver layout (incluye `memberships` y `platformRoles`) |
 
-`hospitalId` de la solicitud debe corresponder a una `invitation` activa del correo. Alias provisional del administrador invitado: parte local del correo (si choca en el hospital, se le añade un sufijo numérico); podrá cambiarlo en M18. Con una sola membresía `active`, el callback crea la sesión con ese hospital. Los endpoints de negocio sin hospital activo devuelven 409 `NoActiveHospital`.
+`hospitalId` de la solicitud debe corresponder a una `invitation` activa del correo. El administrador inicial no pasa por invitación: su cuenta y su membresía `admin` se crean con el hospital (#6), con `defaultAlias` ([plataforma](../plataforma/design.md)); podrá cambiar el alias en M18. `redeem` busca la cuenta existente por `lower(email)` y le pone `email_verified_at`. Con una sola membresía `active`, el callback crea la sesión con ese hospital. Los endpoints de negocio sin hospital activo devuelven 409 `NoActiveHospital`.
 
 ## Flujo
 
@@ -59,7 +59,7 @@ Token solo se guarda como hash; cookie `HttpOnly; Secure; SameSite=Lax`; el corr
 
 | CA | Test | Tipo |
 | --- | --- | --- |
-| CA-AUT-01..03,06 | `auth.int.test.ts` (lee el correo en `mailpit:8025`) | Vitest + BD |
+| CA-AUT-01..03,06 | `auth.int.test.ts` (lee el correo en `aeris-mailpit:8025`) | Vitest + BD |
 | CA-AUT-04 | `access-states.int.test.ts` | Vitest + BD |
 | CA-AUT-05 | `course.test.ts` | Vitest |
 | CA-AUT-07 | `rate-limit.int.test.ts` | Vitest + BD |
@@ -68,5 +68,6 @@ Token solo se guarda como hash; cookie `HttpOnly; Secure; SameSite=Lax`; el corr
 
 ## Historial de cambios
 
+- 2026-12-29 — Administradores iniciales sin invitación; alias de red de Mailpit (#6)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — Cuenta global, membresías, hospital activo y cambio de sesión (Q9) (#2)

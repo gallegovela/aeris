@@ -27,6 +27,14 @@ describe("plantillas de .env", () => {
     expect([...testing.keys()]).toEqual(expect.arrayContaining([...production.keys()]));
   });
 
+  // Cubre: CA-PLAT-21 y CA-PLAT-22
+  it("declara los administradores iniciales y las URL propias del stack", () => {
+    expect(production.has("SEED_HOSPITAL_ADMINS")).toBe(true);
+    expect(testing.get("SEED_HOSPITAL_ADMINS")).toBe("admin1@valme.example,admin2@valme.example");
+    expect(testing.get("APP_URL")).toBe("http://aeris-web:3000");
+    expect(testing.get("SMTP_URL")).toBe("smtp://aeris-mailpit:1025");
+  });
+
   it("la plantilla de pruebas no fija la base de datos ni el bucket", () => {
     expect(testing.get("DATABASE_URL")).toMatch(
       /^postgres:\/\/<usuario>:<contraseña>@shared-postgres:5432\/<[^>]+>$/,

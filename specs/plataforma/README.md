@@ -63,6 +63,17 @@ Definir el diseño técnico global de AERIS (21 módulos, multi-hospital) antes 
 - RF-PLAT-21 — PostgreSQL **18** como versión mayor en todos los entornos (probada la 18.7); no se exige la versión menor. [`stack.md`](stack.md) anota las versiones probadas de PostgreSQL y de Garage (2.5.0) (#4).
 - RF-PLAT-22 — Las copias y restauraciones usan `pg_dump` y `pg_restore` de la versión 18 o superior (#4).
 
+### Base de datos, aislamiento y seed 0a-2 (issue #6)
+
+Detalle en [`design.md`](design.md) §Base de datos, aislamiento y seed y [`data-model.md`](data-model.md).
+
+- RF-PLAT-23 — Esquema completo de `data-model.md` con su migración inicial; los cambios posteriores van en migraciones nuevas, sin editar las aplicadas.
+- RF-PLAT-24 — Cada ejecución del stack de pruebas usa su propio esquema de PostgreSQL y su propia aplicación; producción y desarrollo usan el esquema por defecto. **Excepción a RF-PLAT-20**: una ejecución puede borrar solo el esquema que ella ha creado.
+- RF-PLAT-25 — La aplicación aplica las migraciones pendientes al arrancar, antes de servir, sin que dos procesos migren a la vez; si fallan, no arranca.
+- RF-PLAT-26 — Seed de producción (`db:seed`): Valme, sus administradores y la cuenta de plataforma inicial desde `SEED_HOSPITAL_ADMINS` y `PLATFORM_BOOTSTRAP_EMAIL`; idempotente, sin datos ficticios, ejecutable en la imagen `runtime`.
+- RF-PLAT-27 — Seed de pruebas (`db:seed:test`) con datos ficticios; idempotente y sin sobrescribir; nunca en producción.
+- RF-PLAT-28 — La base de datos impide que un hospital activo quede sin administrador activo (también al crearlo, reactivarlo o con cambios concurrentes).
+
 ## Requisitos no funcionales
 
 - RNF-PLAT-01 — Un único proceso de aplicación (API + SPA estática) más PostgreSQL y Garage del servidor; consumo en reposo de la app ≤ 150 MB RSS sin carga (se mide en SP-05); el de PostgreSQL, instancia compartida, solo se anota como dato informativo.
@@ -82,7 +93,14 @@ Definir el diseño técnico global de AERIS (21 módulos, multi-hospital) antes 
 - CA-PLAT-13 (#4) — Dado el repositorio, cuando se revisan las plantillas, entonces `.env.template` y `.env.example` contienen todas las claves que exige la aplicación, sin secretos reales ni nombres fijos de base de datos o bucket, y ningún `.env` real se versiona ni entra en una imagen.
 - CA-PLAT-14 (#4) — Dado `main`, cuando `deploy.yml` combina `docker-compose.yml` y `docker-compose.prod.yml`, entonces la configuración es válida.
 - CA-PLAT-15 (#4) — Dado el `.env` del entorno, cuando las pruebas de integración consultan la versión del servidor, entonces la versión mayor es 18; y [`stack.md`](stack.md) anota 18.7 y Garage 2.5.0, sin referencias a PostgreSQL 17 como motor en las specs de plataforma.
-- CA-PLAT-16 (#4) — Dado el diseño de copias, cuando se revisa o ejecuta, entonces exige `pg_dump` y `pg_restore` 18 o superior; con una versión anterior la copia falla. La ejecución se comprueba con PP-PLAT-07 en 0a-2.
+- CA-PLAT-16 (#4) — Dado el diseño de copias, cuando se revisa o ejecuta, entonces exige `pg_dump` y `pg_restore` 18 o superior; con una versión anterior la copia falla. La ejecución se comprueba con PP-PLAT-07 en 0f (copias y restauración, #6).
+- CA-PLAT-17 (#6) — Dado un esquema vacío, cuando se ejecuta `db:migrate`, entonces existen todas las tablas de `data-model.md`, y un segundo `drizzle-kit generate` no produce cambios (PostgreSQL 18).
+- CA-PLAT-18 (#6) — Dado el esquema migrado, cuando se inspecciona, entonces toda tabla de negocio tiene `hospital_id`, y la BD rechaza enlazar filas de hospitales distintos.
+- CA-PLAT-19 (#6) — Dado un hospital activo, cuando un `UPDATE` o `DELETE` directo (o dos concurrentes) lo dejaría sin administrador activo, o se crea o reactiva uno sin él, entonces falla al confirmar (CA-HOS-09).
+- CA-PLAT-20 (#6) — Dado el seed de pruebas, cuando se ejecuta dos veces, entonces no duplica ni sobrescribe, y contiene los datos de `design.md`.
+- CA-PLAT-21 (#6) — Dado el seed de producción, cuando se ejecuta en la imagen `runtime`, entonces crea solo Valme, sus administradores y la cuenta de plataforma, sin datos ficticios; una segunda ejecución con otros valores no crea nada.
+- CA-PLAT-22 (#6) — Dadas dos ejecuciones simultáneas del stack con migraciones distintas, cuando ambas corren las pruebas, entonces cada una usa su esquema y su propia aplicación, y al terminar no queda nada suyo en la BD.
+- CA-PLAT-23 (#6) — Dado el arranque de la aplicación con migraciones pendientes, cuando arranca, entonces las aplica antes de responder; si fallan, sale con error.
 
 ## [PENDIENTE]
 
@@ -95,6 +113,7 @@ Q9–Q17 **ya no son pendientes** (decididas). Quedan, con propuesta por defecto
 
 ## Historial de cambios
 
+- 2026-12-29 — 0a-2: RF-PLAT-23..28 y CA-PLAT-17..23; excepción a RF-PLAT-20; PP-PLAT-07 pasa a 0f (#6)
 - 2026-12-29 — PostgreSQL 18 y Garage 2.5.0: RF-PLAT-21/22 y CA-PLAT-15/16 (#4)
 - 2026-12-28 — RF-PLAT-16: `APP_URL` y `SMTP_URL` fijas en el stack de pruebas (#4)
 - 2026-12-28 — Desarrollo y pruebas usan la BD y el bucket del `.env` de cada entorno: RF-PLAT-20, RNF-PLAT-05; cambian CA-PLAT-10, 12 y 13 (#4)
