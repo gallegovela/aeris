@@ -40,6 +40,11 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 - **Pasos**: `npm run test:stack:run -- npx playwright test e2e/tracking.spec.ts`
 - **Resultado esperado**: salida 0.
 
+### PP-SEG-06 — Alcance del tutor
+- **Cubre**: CA-SEG-12 · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/tracking.scope.int.test.ts`
+- **Resultado esperado**: salida 0.
+
 ## Comprobaciones manuales
 
 Aspecto de la tabla frente a la captura de seguimiento de `diseño/`.
@@ -50,6 +55,7 @@ La hace el workflow.
 
 ## Historial de cambios
 
+- 2026-12-29 — PP-SEG-06 (#13)
 - 2026-12-29 — La preparación usa el seed de pruebas `db:seed:test` (#6)
 
 - 2026-12-25 — Creado (#2)

@@ -32,6 +32,8 @@ Sin migraciones ni cambios de esquema. Sin dependencias npm nuevas (solo la depe
 
 `health.ts` no cambia: `registerHealth(app, deps)` sigue igual y `GET /api/health` es público.
 
+> **#13** cambia `course.ts`, `permissions.ts`, el filtro de `assertNotLastAdmin` (`is_admin`) y el modelo que usa. Lo que sigue ya está actualizado. Detalle del modelo en [courses](../courses/design.md).
+
 ## `packages/shared`
 
 ### `dates.ts`
@@ -79,11 +81,7 @@ export function formatPoints(value: number): string; // Intl.NumberFormat("es-ES
 
 ### `course.ts`
 
-```ts
-export function currentCourse(course: number, joinDate: string | null, today: string): number;
-```
-
-`course` es el curso en la fecha de incorporación. Suma los aniversarios cumplidos (`MM-DD` de hoy ≥ `MM-DD` de incorporación), nunca resta, tope 5. Sin `joinDate` devuelve `course`. Incorporación un 29-02: en años no bisiestos el aniversario cuenta el 01-03.
+Firmas en [courses/design](../courses/design.md) §Curso actual (`anniversariesSince`, `currentCourseId`, `courseIdAtJoin`, `resolveEnrollments`) (#13). La inscripción guarda el curso en la fecha de incorporación; se avanza un curso del itinerario por aniversario cumplido (`MM-DD` de hoy ≥ `MM-DD` de incorporación), nunca hacia atrás, con tope en el último del itinerario. Sin fecha no avanza. Incorporación un 29-02: en años no bisiestos el aniversario cuenta el 01-03.
 
 ### `grading.ts`
 
@@ -97,22 +95,32 @@ export function gradeAttempt(items: readonly { correct: string; selected: string
 ### `permissions.ts`
 
 ```ts
-export type Role = "resident" | "tutor" | "admin";
-export type MembershipStatus = "pending" | "active" | "rejected" | "suspended";
+export type Role = "resident" | "tutor" | "admin" | "member"; // "member": toda membresía
+export type MembershipStatus = "active" | "suspended";
 export type Actor = {
   accountId: string;
   platformRoles: "platform_admin"[];
-  membership: { id: string; hospitalId: string; role: Role; status: MembershipStatus } | null; // la del hospital activo, con cualquier estado
-  needsHospitalChoice: boolean; // tiene membresías activas y la sesión no ha elegido hospital
+  membership: { id: string; hospitalId: string; isAdmin: boolean; status: MembershipStatus;
+    enrollments: readonly Enrollment[] /* curso ACTUAL */ } | null; // la del hospital activo, con cualquier estado
+  needsHospitalChoice: boolean;
 };
-export type Resource = { hospitalId?: string; ownerMembershipId?: string };
+export type Resource = {
+  hospitalId?: string;
+  ownerMembershipId?: string;
+  itineraryId?: string;             // contenido
+  courseIds?: readonly string[];    // datos de una persona: sus cursos ACTUALES como residente
+};
 export type PermissionRule =
   | { scope: "platform" }
-  | { scope: "hospital"; roles: readonly Role[]; ownOnly?: readonly Role[] };
-export const PERMISSIONS: Record<Action, PermissionRule>; // `as const satisfies`; `Action = keyof typeof PERMISSIONS`
+  | { scope: "hospital"; roles: readonly Role[]; ownOnly?: readonly Role[];
+      within?: "course" | "itinerary"; notOwn?: boolean };
+export const PERMISSIONS: Record<Action, PermissionRule>;
 export type Decision = "allow" | "forbidden" | "not_active" | "not_found" | "no_hospital";
+export function rolesOf(membership: NonNullable<Actor["membership"]>): Role[]; // member; admin si isAdmin; tutor/resident si tiene alguna inscripción
+export function tutorScope(actor: Actor): { courseIds: string[]; itineraryIds: string[] }; // para filtrar listados
+export function canInvite(actor: Actor, grant: Grant): boolean;
 export function decide(actor: Actor, action: Action, resource?: Resource): Decision;
-export function can(actor: Actor, action: Action, resource?: Resource): boolean; // decide(...) === "allow"
+export function can(actor: Actor, action: Action, resource?: Resource): boolean;
 ```
 
 Orden de `decide`:
@@ -121,31 +129,38 @@ Orden de `decide`:
 2. Sin `membership`: `no_hospital` si `needsHospitalChoice`; si no, `forbidden`.
 3. `membership.status != "active"` → `not_active`.
 4. `resource.hospitalId` presente y distinto del de la membresía → `not_found`.
-5. Rol fuera de `roles` → `forbidden`.
-6. Rol en `ownOnly` y `resource.ownerMembershipId` presente y distinto de `membership.id` → `not_found`.
-7. `allow`.
+5. Ningún rol de `rolesOf` está en `roles` → `forbidden` (lo no inscrito se niega).
+6. `notOwn` y `resource.ownerMembershipId == membership.id` → `forbidden`.
+7. Cada rol del actor que está en `roles` se evalúa; **basta que uno lo permita** (`allow`), si ninguno → `not_found`:
+   - si está en `ownOnly` y `resource.ownerMembershipId` presente y ajeno → no;
+   - `tutor` con `resource` presente y regla `within: "course"`: exige que `resource.courseIds` corte con sus cursos como tutor (ausente o vacío → no). Se exceptúa el recurso propio;
+   - `tutor` o `resident` con `resource` presente y regla `within: "itinerary"`: exige `resource.itineraryId` entre los de sus inscripciones de ese rol (ausente → no);
+   - `admin` y `member`: sin límite de curso ni itinerario.
 
-Sin `resource`, la propiedad la garantiza el repositorio filtrando por `membership.id` de la sesión.
+Sin `resource`, el servicio filtra por `membership.id` de la sesión (lo propio) o por `tutorScope` (listados).
 
-**Acciones** (R = residente, T = tutor, A = admin; «propio» = `ownOnly`):
+`canInvite`: exige membresía `active` y `validateGrant(grant)`; administrador → `true`; si no, `grant.admin == false` y todos los cursos con rol `resident` y `courseId` entre sus cursos como tutor, y al menos uno.
 
-| Acción | Roles | Propio para |
-| --- | --- | --- |
-| `hospital.manage`, `platform.roles` | plataforma | — |
-| `profile.list`, `profile.approve`, `profile.reject`, `profile.suspend`, `profile.reactivate`, `profile.updateRole` | A | — |
-| `profile.updateOwn` | R T A | R T A |
-| `module.read` | R T A | — (el servicio de `modules` limita al residente a los publicados asignados) |
-| `module.write`, `module.publish`, `question.write`, `case.write` | T A | — |
-| `study.use`, `attempt.use`, `case.decide`, `progress.read` | R T A | R T A |
-| `tracking.read` | T A | — |
-| `achievement.create` | R | R |
-| `achievement.read` | R T A | R |
-| `achievement.review` | T A | — |
-| `ranking.read` | R T A | — |
-| `rubric.write` | A | — |
-| `file.read` | R T A | — (`files` añade la comprobación de titular para justificantes) |
+**Acciones** (R = residente, T = tutor, A = admin, M = cualquier membresía; «propio» = `ownOnly`):
 
-No hay acción de invitar (pendiente del responsable; la añadirá `profiles`). Cada módulo puede añadir acciones a la constante. El admin no asigna roles de plataforma (422 en `profiles`, por esquema).
+| Acción | Roles | Propio para | `within` |
+| --- | --- | --- | --- |
+| `hospital.manage`, `platform.roles` | plataforma | — | — |
+| `profile.list`, `profile.suspend`, `profile.reactivate`, `profile.updateRole` | A | — | — |
+| `profile.updateOwn` | M | M | — |
+| `invitation.create` | T A | — | — (además `canInvite`) |
+| `module.read` | R T A | — | itinerary (el servicio de `modules` limita al residente a los publicados asignados) |
+| `module.write`, `module.publish`, `question.write`, `case.write` | T A | — | itinerary |
+| `study.use`, `attempt.use`, `case.decide`, `progress.read` | R T A | R T A | — |
+| `tracking.read` | T A | — | course |
+| `achievement.create` | R | R | — |
+| `achievement.read` | R T A | R | course |
+| `achievement.review` | T A | — (`notOwn`) | course |
+| `ranking.read` | R T A | — | itinerary |
+| `rubric.write` | A | — | — |
+| `file.read` | R T A | — (`files` añade la comprobación de titular; justificantes: `achievement.read`) | — |
+
+`profile.approve` y `profile.reject` se eliminan (#13).
 
 ### `errors.ts`
 
@@ -176,7 +191,7 @@ export function assertNotLastAdmin(tx: Tx, hospitalId: string, membershipId: str
 export function isMinAdminViolation(error: unknown): boolean; // code "23514" y constraint "hospital_min_admin", en el error o en su `cause`
 ```
 
-- `SELECT id FROM membership WHERE hospital_id = $1 AND role = 'admin' AND status = 'active' ORDER BY id FOR UPDATE`. Si `membershipId` está en el resultado y es el único → `LastAdmin`. Si no está, no hace nada.
+- `SELECT id FROM membership WHERE hospital_id = $1 AND is_admin AND status = 'active' ORDER BY id FOR UPDATE` (#13). Si `membershipId` está en el resultado y es el único → `LastAdmin`. Si no está, no hace nada.
 - Se llama **dentro de la transacción que hace el cambio y antes de él**, en `READ COMMITTED` (no se pasa `isolationLevel`, [plataforma](../plataforma/design.md) §Disparador). El segundo concurrente espera el bloqueo, PostgreSQL revalúa las filas y ve el estado nuevo.
 - `change` documenta la operación; las tres se evalúan igual.
 - El disparador de 0a-2 es la segunda barrera; salta al confirmar, por lo que `handleError` traduce `isMinAdminViolation` a `LastAdmin`.
@@ -357,6 +372,7 @@ Dos conexiones distintas, 20 rondas por caso. En cada ronda ambas hacen `BEGIN`,
 
 ## Historial de cambios
 
+- 2026-12-29 — Actor con inscripciones y `isAdmin`, alcance por curso e itinerario, `canInvite`, curso actual sobre cursos como datos; sin `approve`/`reject` (#13)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — RBAC (Q10), `assertNotLastAdmin` (Q11), `formatPoints` (Q13), retiradas (Q14) (#2)
 - 2026-12-29 — Diseño de 0b: contratos de `shared`, `assertNotLastAdmin` pasa a `packages/db`, actor inyectable, declaración de rutas y OpenAPI, barrera sobre `schema/private.ts`, inventario y test de privacidad por sondas (#9)

@@ -4,6 +4,8 @@ Requisitos: [README](README.md) · Visión general: [plataforma/design](../plata
 
 **Sin migraciones**: `account`, `invitation`, `magic_link`, `session`, `rate_limit`, `membership` y `platform_role_assignment` ya existen (#6). `SESSION_SECRET` no se usa: los tokens son aleatorios y en BD solo se guarda su SHA-256.
 
+> **Cambios de #13** (prevalecen; ver [courses/design](../courses/design.md)): `POST /api/memberships/request`, `membershipRequestSchema`, `requestMembership`, `requestable`, `courseAtJoin` numérico y los estados `pending`/`rejected` ya no existen; les sustituyen `POST /api/memberships/accept`, `acceptInvitationSchema`, `createMember`, `invitations` y las inscripciones. La sección «Contratos» de abajo para `membershipSchema` y `meResponseSchema` queda reemplazada por la de `courses`.
+
 ## Ficheros
 
 | Acción | Ruta | Contenido |
@@ -35,42 +37,10 @@ Zod sin extensiones de OpenAPI; cada esquema exporta su tipo.
 export const magicLinkRequestSchema = z.object({ email: z.email().max(254) });
 export const redeemRequestSchema = z.object({ token: z.string().min(1).max(200) });
 export const switchHospitalRequestSchema = z.object({ hospitalId: z.uuid() });
-export const membershipRequestSchema = z.object({
-  hospitalId: z.uuid(),
-  alias: z.string().trim().refine((s) => [...s].length >= 2 && [...s].length <= 30), // como char_length
-  role: z.enum(["resident", "tutor"]),
-  course: z.number().int().min(1).max(5).optional(),
-  joinDate: z.iso.date().optional(),
-}).refine((v) => v.role !== "resident" || v.course !== undefined, { path: ["course"] });
-// tutor: `course` y `joinDate` se ignoran y se guardan nulos.
-
-export const membershipSchema = z.object({
-  id: z.uuid(), hospitalId: z.uuid(), alias: z.string(),
-  role: z.enum(["resident", "tutor", "admin"]),
-  status: z.enum(["pending", "active", "rejected", "suspended"]),
-  course: z.number().int().nullable(),   // curso ACTUAL (currentCourse), no el guardado
-  joinDate: z.string().nullable(),
-});
-export const meResponseSchema = z.object({
-  account: z.object({ email: z.string() }),
-  membership: membershipSchema.nullable(),          // la del actor (hospital activo), con cualquier estado
-  hospital: z.object({ id: z.uuid(), name: z.string(), slug: z.string() }).nullable(), // el de `membership`
-  memberships: z.array(z.object({ hospitalId: z.uuid(), hospitalName: z.string(),
-    role: membershipSchema.shape.role, status: membershipSchema.shape.status })),
-  requestable: z.array(z.object({ hospitalId: z.uuid(), hospitalName: z.string() })), // invitación activa y sin membresía, o `rejected`
-  platformRoles: z.array(z.literal("platform_admin")),
-});
+// acceptInvitationSchema, enrollmentSchema, membershipSchema y meResponseSchema: ver courses/design §Contratos (#13).
 ```
 
-### `course.ts`
-
-```ts
-export function anniversariesSince(joinDate: string, today: string): number; // ≥ 0, sin tope; 29-02 cuenta el 01-03
-export function courseAtJoin(current: number, joinDate: string | null, today: string): number | null;
-// sin fecha → current; si no, current − aniversarios; null si el resultado < 1
-```
-
-`currentCourse` pasa a usar `anniversariesSince`, con el mismo comportamiento. Una fecha futura da 0 aniversarios y se admite.
+El curso actual está en [courses/design](../courses/design.md) §Curso actual. Una fecha futura da 0 aniversarios y se admite.
 
 ### Errores (añadir a `ERRORS`)
 
@@ -78,7 +48,7 @@ export function courseAtJoin(current: number, joinDate: string | null, today: st
 | --- | --- | --- |
 | `RateLimited` | 429 | Demasiados intentos. Inténtalo más tarde. |
 | `InvalidToken` | 400 | El enlace no es válido o ha caducado. |
-| `NotInvited` | 403 | No tienes invitación para ese hospital. |
+| `NotInvited` | 403 | No tienes invitación para ese hospital (también si ya está usada o retirada). |
 | `NotAMember` | 403 | No perteneces a ese hospital. |
 | `AliasTaken` | 409 | Ese alias ya está en uso. |
 | `AlreadyMember` | 409 | Ya tienes un perfil o una solicitud en ese hospital. |
@@ -94,7 +64,7 @@ export function courseAtJoin(current: number, joinDate: string | null, today: st
 | `POST /api/auth/redeem` | `public` · `public` | `redeemRequestSchema` | 204 con `Set-Cookie`; 400 `InvalidToken` |
 | `POST /api/auth/logout` | `session` · `self` | — | 204, borra la sesión y la cookie; 401 |
 | `POST /api/session/switch` | `session` · `self` | `switchHospitalRequestSchema` | 204 con cookie nueva; 403 `NotAMember`; 401 |
-| `POST /api/memberships/request` | `session` · `self` | `membershipRequestSchema` | 201 `membershipSchema`; 403 `NotInvited`; 409 `AliasTaken`/`AlreadyMember`; 422 `ValidationError`/`CourseMismatch`; 401 |
+| `POST /api/memberships/accept` (#13) | `session` · `self` | `acceptInvitationSchema` | 201 `membershipSchema`; 403 `NotInvited`; 409 `AliasTaken`/`AlreadyMember`; 422 `ValidationError`/`CourseMismatch`; 401 |
 | `GET /api/me` | `session` · `self` | — | 200 `meResponseSchema`; 401 |
 
 - Se declaran con `createRouter` + `defineRoute` y se montan con `app.route("/api", …)` en `routes.ts`. No se usa `router.use`.
@@ -205,11 +175,9 @@ Cookie: `Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000` y `Secure` solo si `AP
 
 Membresía `active` de la cuenta en ese hospital; si no, `NotAMember` y la sesión no cambia. En una transacción: crea la sesión nueva **conservando el `created_at`** de la anterior (no alarga el tope de 30 días) y borra la anterior.
 
-### Solicitar perfil
+### Aceptar invitación (#13)
 
-1. El correo de la cuenta tiene invitación activa en `hospitalId`; si no, `NotInvited`. Es el único caso en que se acepta un `hospitalId` del cliente, y se valida contra la invitación.
-2. Residente: `courseAtJoin(course, joinDate ?? null, madridToday(now))`; `null` → `CourseMismatch`. Tutor: curso y fecha nulos.
-3. `requestMembership`; `exists` → `AlreadyMember`; violación de `membership_hospital_id_alias_uq` → `AliasTaken`; de `membership_hospital_id_account_id_uq` (dos envíos a la vez) → `AlreadyMember`.
+Ver [courses/design](../courses/design.md) §Aceptar invitación. Es el único caso en que se acepta un `hospitalId` del cliente, y se valida contra la invitación.
 
 ### IP del cliente
 
@@ -282,6 +250,7 @@ Tokens y sesiones solo como hash; el token va en el fragmento y en el cuerpo del
 
 ## Historial de cambios
 
+- 2026-12-29 — Aceptación de invitación en lugar de solicitud de perfil; actor con inscripciones (#13)
 - 2026-12-29 — Revisión del arquitecto: hospitales archivados, actor con `membership: null`, `APP_URL` obligatoria y validada, limpieza de enlaces caducados, cuentas fijas del e2e y tests añadidos (#11)
 - 2026-12-29 — Diseño de 1a: `POST /api/auth/redeem` sustituye al callback, contratos, repositorio, sesión y actor, origen, IP, correo, pantallas y configuración; sin migraciones (#11)
 - 2026-12-29 — `GET /api/me` pasa de `layout` a `auth`; resolutor de actor de 0b (#9)

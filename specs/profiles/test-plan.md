@@ -15,8 +15,8 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 
 ## Casos
 
-### PP-PER-01 — Aprobar, suspender, reactivar
-- **Cubre**: CA-PER-01, CA-PER-02, CA-PER-03 · **Tipo**: Vitest + BD
+### PP-PER-01 — Suspender y reactivar
+- **Cubre**: CA-PER-02, CA-PER-03 · **Tipo**: Vitest + BD
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/profiles.int.test.ts`
 - **Resultado esperado**: salida 0.
 
@@ -30,10 +30,10 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/profiles.alias.int.test.ts`
 - **Resultado esperado**: salida 0.
 
-### PP-PER-05 — Edición de curso, fecha y rol
+### PP-PER-05 — Edición de inscripciones y administrador
 - **Cubre**: CA-PER-07 · **Tipo**: Vitest + BD
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/profiles.edit.int.test.ts`
-- **Resultado esperado**: salida 0; rol de plataforma → 422.
+- **Resultado esperado**: salida 0; rol de plataforma → 422; combinación no permitida → 409 `EnrollmentConflict`.
 
 ### PP-PER-06 — Correo y nombre real solo en Perfiles; alias por hospital
 - **Cubre**: CA-PER-08, CA-PER-09 · **Tipo**: Vitest + BD
@@ -41,7 +41,7 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 - **Resultado esperado**: salida 0.
 
 ### PP-PER-04 — e2e de gestión
-- **Cubre**: CA-PER-01 · **Tipo**: Playwright
+- **Cubre**: CA-PER-02 · **Tipo**: Playwright
 - **Pasos**: `npm run test:stack:run -- npx playwright test e2e/profiles.spec.ts`
 - **Resultado esperado**: salida 0.
 
@@ -65,6 +65,7 @@ La hace el workflow.
 
 ## Historial de cambios
 
+- 2026-12-29 — PP-PER-01, 04 y 05 sin aprobación y con inscripciones (#13)
 - 2026-12-29 — PP-PER-07 y 08: lo que 0b aplaza a este módulo (#9)
 - 2026-12-29 — La preparación usa el seed de pruebas `db:seed:test` (#6)
 

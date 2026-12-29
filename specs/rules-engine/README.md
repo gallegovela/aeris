@@ -14,7 +14,8 @@ Núcleo de dominio compartido: permisos, fechas Europe/Madrid, avance, ritmo, ra
 - RF-REG-02 — Utilidad única de fechas en Europe/Madrid (`dates.ts`).
 - RF-REG-03 — Cálculo de avance (preguntas distintas confirmadas / total vigente) y de ritmo y estado (`pace.ts`).
 - RF-REG-04 — Cálculo de puntos de estudio y ranking (`ranking.ts`), con empates en la misma posición.
-- RF-REG-05 — Promoción de curso por aniversario de `join_date` hasta R5 (`course.ts`).
+- RF-REG-05 — Promoción de curso por aniversario de `join_date` hasta el último curso del itinerario (`course.ts`) (#13).
+- RF-REG-13 — Alcance por inscripción (#13): el permiso tiene en cuenta los cursos e itinerarios del actor ([courses](../courses/README.md) RF-CUR-04).
 - RF-REG-06 — Corrección de simulacro: nota = aciertos / total × 10; en blanco = no acertada (`grading.ts`).
 - RF-REG-07 — **Reasignado (#9)**: cada módulo define los validadores Zod de sus datos: módulo en [modules](../modules/design.md), pregunta y fila CSV en [question-bank](../question-bank/design.md), logro en [achievements](../achievements/design.md). El número no se reutiliza.
 - RF-REG-08 — Barrera de privacidad: tablas privadas solo accesibles con `PrivateScope`.
@@ -30,7 +31,7 @@ Núcleo de dominio compartido: permisos, fechas Europe/Madrid, avance, ritmo, ra
 - CA-REG-03 — Dados `due == start`, una sola fecha o `total == 0`, cuando se calcula el ritmo, entonces no hay división por cero y el estado es el definido en el diseño.
 - CA-REG-04 — Dado un residente, cuando confirma dos veces la misma pregunta, entonces el avance cuenta una vez.
 - CA-REG-05 — Dado un endpoint docente o administrativo, cuando se invoca, entonces su respuesta no contiene ningún campo privado.
-- CA-REG-06 — Dado un perfil pendiente, rechazado o suspendido, cuando pide contenido, entonces recibe 403; de otro hospital, 404.
+- CA-REG-06 — Dado un perfil suspendido, cuando pide contenido, entonces recibe 403; de otro hospital, 404 (#13).
 - CA-REG-07 — Dado un simulacro de 10 preguntas con 6 aciertos, 1 en blanco y 3 fallos, entonces la nota es 6,0.
 - CA-REG-08 — Dado el ejemplo 225/300 + 2 sesiones + 1 curso + 1 comunicación, entonces la puntuación es 34.
 - CA-REG-09 — Dado un hospital con dos administradores, cuando uno suspende al otro, entonces se permite; cuando el último intenta suspenderse, cambiar su rol o darse de baja, entonces 409 `LastAdmin`.
@@ -59,6 +60,7 @@ Ninguno que afecte a 0b: Q12, Q13 y Q14 están decididas.
 
 ## Historial de cambios
 
+- 2026-12-29 — RF-REG-05 sobre cursos como datos; RF-REG-13; CA-REG-06 sin pendientes ni rechazados (#13)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — RBAC (Q10), mínimo un administrador (Q11), puntos sin redondeo (Q13), retiradas (Q14); CA-REG-09 reescrito y CA-REG-10..14 (#2)
 - 2026-12-29 — Alcance de 0b; RF-REG-07 reasignado; RF-REG-12 y CA-REG-15 (#9)

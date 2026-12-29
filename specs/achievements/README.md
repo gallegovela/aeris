@@ -25,8 +25,10 @@ Depende de: [files](../files/README.md), [profiles](../profiles/README.md)
 - CA-LOG-07 — Dado un logro devuelto, cuando se corrige y reenvía, entonces vuelve a `pending`.
 - CA-LOG-08 — Dado un justificante de 9 MB o `.exe`, entonces 413/415.
 - CA-LOG-09 — Dado un residente con membresía en A y B, cuando registra un logro en A, entonces no aparece en el listado ni en la validación de B; y la respuesta de validación solo lleva alias (sin correo ni nombre real).
+- CA-LOG-10 — Dado un tutor, cuando revisa logros, entonces solo ve y revisa los de residentes cuyo curso actual está entre sus cursos (404 los demás); nadie revisa un logro propio (403) (#13).
 
 ## Historial de cambios
 
+- 2026-12-29 — Revisión por curso y nadie revisa lo propio: CA-LOG-10 (#13)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — Reenvío de logros devueltos (Q17), membresías (Q9), solo alias (Q16); CA-LOG-09 (#2)

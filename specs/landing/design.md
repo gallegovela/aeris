@@ -11,7 +11,7 @@ Requisitos: [README](README.md)
 | `apps/web/src/components/landing/landing-cta.ts` | `landingCta(me: Me \| null): { label: string; href: string; status?: string }` (función pura) |
 | `apps/web/public/img/` | logos y foto (placeholder) |
 
-Tabla de `landingCta`: `null` → «Acceder» `/acceso`; `membership.status=active` (hospital activo) → «Entrar al campus» `/inicio` + «Sesión iniciada · {rol}»; con varias membresías y sin hospital elegido → «Elegir hospital»; sin membresía pero con invitación → «Crear mi perfil» `/acceso/perfil`; `pending` → «Solicitud pendiente» sin enlace; `suspended|rejected` → «Acceso no disponible»; cuenta solo de plataforma → «Entrar al campus» a `/plataforma/hospitales`.
+Tabla de `landingCta`: `null` → «Acceder» `/acceso`; `membership.status=active` (hospital activo) → «Entrar al campus» `/inicio` + «Sesión iniciada · {rol}»; con varias membresías y sin hospital elegido → «Elegir hospital»; sin membresía pero con invitación (`invitations`) → «Crear mi perfil» `/acceso/perfil`; `suspended` → «Acceso no disponible» (#13); cuenta solo de plataforma → «Entrar al campus» a `/plataforma/hospitales`.
 
 Datos: `GET /api/me` (401 se trata como visitante). Sin endpoint nuevo. Texto «Quiénes somos» como constante en `apps/web/src/content/about.ts` (español).
 
@@ -29,4 +29,5 @@ Sin errores propios; si `/api/me` falla con 5xx se muestra el modo visitante.
 
 ## Historial de cambios
 
+- 2026-12-29 — `landingCta` sin pendiente ni rechazado (#13)
 - 2026-12-25 — Creado (#2)

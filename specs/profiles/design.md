@@ -6,8 +6,8 @@ Requisitos: [README](README.md)
 
 | Ruta | Contenido |
 | --- | --- |
-| `packages/shared/src/profiles.schema.ts` | `MembershipStatus`, `ProfileRow = { id; alias; email; fullName:string\|null; role; status; course:number\|null; joinDate:string\|null; createdAt:string; isSelf:boolean }` (`email` y `fullName` **solo** en este tipo, devuelto solo por `GET /api/profiles`; cualquier otro tipo público de persona lleva `{ id; alias }`), `ProfileListQuery = { status?: MembershipStatus; q?: string }`, `AliasUpdate = { alias: string(2..30) }`, `ProfileAdminUpdate = { course?: 1..5; joinDate?: date; role?: "resident"\|"tutor"\|"admin" }` (cualquier otro valor de `role` → 422) |
-| `apps/server/src/profiles/profiles.service.ts` | `listProfiles(scope, q): Promise<ProfileRow[]>`, `approve(scope,id)`, `reject(scope,id)`, `suspend(scope,id)`, `reactivate(scope,id)`, `updateAdminFields(scope,id,input)` (cambio de rol dentro de la transacción de `assertNotLastAdmin`), `updateOwnAlias(scope, alias)` |
+| `packages/shared/src/profiles.schema.ts` | `MembershipStatus`, `ProfileRow = { id; alias; email; fullName:string\|null; isAdmin; status; enrollments; createdAt:string; isSelf:boolean }` (`enrollments` como en [courses](../courses/design.md), #13) (`email` y `fullName` **solo** en este tipo, devuelto solo por `GET /api/profiles`; cualquier otro tipo público de persona lleva `{ id; alias }`), `ProfileListQuery = { status?: MembershipStatus; q?: string }`, `AliasUpdate = { alias: string(2..30) }`, `ProfileAdminUpdate = { isAdmin?: boolean; enrollments?: { courseId; role: "resident"\|"tutor"; joinDate?: date }[] }` (objeto estricto; cualquier otro rol → 422) |
+| `apps/server/src/profiles/profiles.service.ts` | `listProfiles(scope, q): Promise<ProfileRow[]>`, `suspend(scope,id)`, `reactivate(scope,id)`, `updateAdminFields(scope,id,input)` (cambio de la marca de administrador dentro de la transacción de `assertNotLastAdmin`), `updateOwnAlias(scope, alias)` |
 | `packages/db/src/profiles.ts` | consultas sobre `membership` con `hospitalId` |
 | `apps/web/src/routes/perfiles/index.tsx`, `mi-perfil.tsx` | UI (tabla shadcn, pestañas con contador, diálogos de confirmación) |
 
@@ -16,13 +16,13 @@ Requisitos: [README](README.md)
 | Método y ruta | Rol | Respuestas |
 | --- | --- | --- |
 | `GET /api/profiles?status=&q=` | admin | 200 `ProfileRow[]` |
-| `POST /api/profiles/:id/approve`, `/reject`, `/suspend`, `/reactivate` | admin | 200 `ProfileRow`; 404; 409 transición inválida o `LastAdmin` |
-| `PATCH /api/profiles/:id` | admin | 200; 422; 409 `LastAdmin` si el cambio de rol deja el hospital sin admin |
+| `POST /api/profiles/:id/suspend`, `/reactivate` | admin | 200 `ProfileRow`; 404; 409 transición inválida o `LastAdmin` |
+| `PATCH /api/profiles/:id` | admin | 200; 422; 409 `EnrollmentConflict`; 409 `LastAdmin` si quita el último administrador |
 | `PATCH /api/me/alias` | cualquier perfil activo | 200; 409 alias repetido |
 
-Transiciones válidas: `pending→active|rejected`; `active→suspended`; `suspended→active`; `rejected→pending` no (el usuario debe volver a solicitar tras una nueva invitación).
+Transiciones válidas: `active→suspended`; `suspended→active` (#13).
 
-Mi perfil usa `GET /api/me` ([layout](../layout/design.md)); el curso se muestra con `currentCourse`.
+Mi perfil usa `GET /api/me` ([auth](../auth/design.md)), que ya trae el curso actual.
 
 ## Errores
 
@@ -34,7 +34,7 @@ Mi perfil usa `GET /api/me` ([layout](../layout/design.md)); el curso se muestra
 
 ## Seguridad y privacidad
 
-`ProfileRow` no contiene datos de práctica. Auditoría en `audit_event`. El correo y el nombre real solo los ven admins del hospital, y solo en `GET /api/profiles`. Todas las operaciones de suspender, cambiar rol y baja llaman a `assertNotLastAdmin` de `@aeris/db` dentro de su transacción y antes del cambio (ver [rules-engine](../rules-engine/design.md), #9). `MembershipStatus` se importa de `permissions.ts`. Las rutas se declaran con `defineRoute` y añaden sus sondas al test de privacidad. La acción de invitar, si el responsable la aprueba (#1), la añade este módulo a `PERMISSIONS`.
+`ProfileRow` no contiene datos de práctica. Auditoría en `audit_event`. El correo y el nombre real solo los ven admins del hospital, y solo en `GET /api/profiles`. Todas las operaciones de suspender, cambiar rol y baja llaman a `assertNotLastAdmin` de `@aeris/db` dentro de su transacción y antes del cambio (ver [rules-engine](../rules-engine/design.md), #9). `MembershipStatus` se importa de `permissions.ts`. Las rutas se declaran con `defineRoute` y añaden sus sondas al test de privacidad. La acción `invitation.create` y la regla `canInvite` ya existen (#13); las operaciones de invitar son de la pieza de invitaciones.
 
 ## Fuera del piloto
 
@@ -54,6 +54,7 @@ Pantalla «Aviso de proceso de invitación» se limita a texto estático.
 
 ## Historial de cambios
 
+- 2026-12-29 — Inscripciones en lugar de rol y curso; sin aprobar ni rechazar (#13)
 - 2026-12-29 — `assertNotLastAdmin` en `packages/db` y declaración de rutas (#9)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — Membresías, edición de rol, mínimo un admin, correo/nombre solo en Perfiles (Q11, Q16, Q17) (#2)
