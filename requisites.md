@@ -396,4 +396,4 @@ Servicio de almacenamiento privado.
 
 | Fecha | Decisión | Afecta a | Decidido por |
 |-------|----------|----------|--------------|
-| — | — | — | — |
+| 2026-12-29 | El proxy inverso de producción es el nginx instalado en el host. La app publica su puerto solo en `127.0.0.1`; el número se configura con `HOST_PORT` (3000 por defecto). | Despliegue (Q-F de `specs/plataforma/design.md`) | Responsable del proyecto |

@@ -26,7 +26,7 @@ Shell responsive (corte 940 px); componentes shadcn `Sheet` para el menú móvil
 
 ## Seguridad
 
-Ocultar en UI no es seguridad: cada ruta usa `authorize` (REG). `X-Robots-Tag` lo añade Caddy y el middleware de la app.
+Ocultar en UI no es seguridad: cada ruta usa `authorize` (REG). `X-Robots-Tag` lo añade el middleware de la app.
 
 ## Fuera del piloto
 

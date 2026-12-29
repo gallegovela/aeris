@@ -1,5 +1,8 @@
-# Override de producción (lo usa deploy.yml). No publica puertos: el proxy
-# accede por la red `gvinfra`.
+# Override de producción (lo usa deploy.yml). El nginx del host hace de proxy
+# inverso; el puerto (HOST_PORT del .env, 3000 por defecto) se publica solo en
+# loopback, nunca hacia el exterior. Dentro del contenedor siempre es el 3000.
 services:
   app:
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:${HOST_PORT:-3000}:3000"

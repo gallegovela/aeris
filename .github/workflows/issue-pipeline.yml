@@ -339,8 +339,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git config user.name "Claude (automated)"
-          git config user.email "noreply@anthropic.com"
+          git config user.name "Analista Programador"
+          git config user.email "manuel@gallegovela.es"
 
       - name: Create or reuse the issue branch
         run: |
@@ -544,7 +544,7 @@ jobs:
     runs-on: ionos-l1-claude
     environment: ionosL1   # defines SOURCE_APP_PATH for this server
     env:
-      COMPOSE_PROJECT_NAME: formia-dev-${{ github.event.issue.number || inputs.issue }}
+      COMPOSE_PROJECT_NAME: aeris-dev-${{ github.event.issue.number || inputs.issue }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -583,8 +583,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git config user.name "Claude (automated)"
-          git config user.email "noreply@anthropic.com"
+          git config user.name "Programador"
+          git config user.email "manuel@gallegovela.es"
 
       - name: Developer - implement and open PR
         id: developer
@@ -725,7 +725,7 @@ jobs:
     env:
       # Isolates the test stack from any other compose project on the
       # host (the deployed demo included), so `down -v` cannot touch it.
-      COMPOSE_PROJECT_NAME: formia-testpr-${{ github.event.issue.number || inputs.issue }}
+      COMPOSE_PROJECT_NAME: aeris-testpr-${{ github.event.issue.number || inputs.issue }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -778,8 +778,8 @@ jobs:
       - name: Merge the latest default branch
         id: base
         run: |
-          git config user.name "Claude (automated)"
-          git config user.email "noreply@anthropic.com"
+          git config user.name "QA Analyst"
+          git config user.email "manuel@gallegovela.es"
           git fetch origin "$DEFAULT_BRANCH"
           if git merge --no-edit "origin/$DEFAULT_BRANCH"; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
@@ -1235,8 +1235,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git config user.name "Claude (automated)"
-          git config user.email "noreply@anthropic.com"
+          git config user.name "QA Analyst"
+          git config user.email "manuel@gallegovela.es"
 
       - name: Find the module's pull requests
         id: module

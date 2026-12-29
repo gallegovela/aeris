@@ -104,7 +104,7 @@ Detalle en [`design.md`](design.md) §Base de datos, aislamiento y seed y [`data
 
 ## [PENDIENTE]
 
-Q9–Q17 **ya no son pendientes** (decididas). Quedan, con propuesta por defecto, Q-A, Q-C, Q-F y Q-G de [`design.md`](design.md) §Preguntas abiertas, y la validación de plazos RGPD con el DPD.
+Q9–Q17 **ya no son pendientes** (decididas). Quedan, con propuesta por defecto, Q-A, Q-C y Q-G de [`design.md`](design.md) §Preguntas abiertas, y la validación de plazos RGPD con el DPD.
 
 ## Estado de criterios
 
