@@ -29,7 +29,7 @@ Depende de: [rules-engine](../rules-engine/README.md), [practice](../practice/RE
 - CA-SEG-09 — Con 150/300 hechas y una pregunta retirada que el residente tenía confirmada, el avance pasa a 149/299 y la confirmación sigue en BD.
 - CA-SEG-10 — Con una pregunta retirada que el residente **no** había confirmado, el total baja a 299 y las hechas no cambian.
 - CA-SEG-11 — Un residente con membresía en dos hospitales ve en `/api/progress` solo el avance del hospital activo; el seguimiento de un hospital nunca incluye al otro.
-- CA-SEG-12 — Dado un tutor de R1 y R2, cuando pide el seguimiento, entonces solo recibe filas de residentes cuyo curso actual es R1 o R2 de sus itinerarios; el administrador, todas (#13).
+- CA-SEG-12 — Dado un tutor de R1 y R2, cuando pide el seguimiento, entonces solo recibe filas de residentes cuyo curso actual es R1 o R2 de sus itinerarios; el administrador, todas. De un residente inscrito además en otro itinerario, el tutor no recibe las filas de ese otro, y sus confirmaciones no se cuentan dos veces (#13).
 
 ## Historial de cambios
 

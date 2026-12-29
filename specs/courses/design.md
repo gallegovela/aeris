@@ -40,7 +40,7 @@ Columnas y restricciones completas en [data-model](../plataforma/data-model.md).
 | `rubric` | añade `itinerary_id`; PK `(hospital_id, itinerary_id, year)` |
 | `module_resident`, `achievement` | sin cambios. Que el residente concreto sea del itinerario del módulo lo valida `modules` |
 
-La combinación «mismo curso como residente y tutor» **no** puede ser una restricción de BD: el curso del residente es calculado. La comprueba `enrollmentConflict`. Si, ya inscrito, un residente avanza hasta un curso del que es tutor, no se toca nada (nadie revisa sus propios logros).
+La combinación «mismo curso como residente y tutor» **no** puede ser una restricción de BD: el curso del residente es calculado. La comprueba `enrollmentConflict`. Si, ya inscrito, un residente avanza hasta un curso del que es tutor, los datos no se tocan, pero `tutorScope`, `decide` (reglas `within: "course"`) y `canInvite` **excluyen** ese curso mientras sea hoy residente en él; así no ve el seguimiento ni los logros de sus compañeros. El acceso al contenido del itinerario no cambia ([rules-engine](../rules-engine/design.md) §`permissions.ts`).
 
 ## Curso actual (`shared/course.ts`)
 
@@ -111,7 +111,15 @@ export function findMembership(db: Db, hospitalId: string, accountId: string): P
 
 `0000` y `0001` no se editan. Tres ficheros, en este orden (se aplican en una sola transacción). Se separan para que `drizzle-kit` no pregunte por renombrados (es interactivo) y para mover datos antes de borrar columnas.
 
-1. **`0002` generada** (`npm run db:generate`) con **solo añadidos**: las cuatro tablas, `membership.is_admin`, `invitation.is_admin`/`used_at`, `module.itinerary_id`, `module_course.itinerary_id`/`course_id`, `rubric.itinerary_id` (estos **nulos** por ahora) y los `unique` nuevos.
+`drizzle-kit` compara el esquema (`src/schema/*.ts`) con la última instantánea de `meta/`, así que las tres se generan **en este orden y con estos estados del esquema**:
+
+1. Dejar el esquema en su **estado intermedio** (solo añadidos sobre el actual) y generar `0002`.
+2. Sin tocar el esquema, generar la custom `0003` y escribir su SQL.
+3. Dejar el esquema en su **estado final** (§Modelo) y generar `0004`.
+
+`scripts/db-generate.ts` ya quita `"public".` de los `.sql` nuevos. Añadir `./src/schema/courses.ts` a `drizzle.config.ts` antes del paso 1.
+
+1. **`0002` generada** (`npm run db:generate`) con **solo añadidos**: las cuatro tablas (con sus FK), `membership.is_admin`, `invitation.is_admin`/`used_at`, `module.itinerary_id`, `module_course.itinerary_id`/`course_id`, `rubric.itinerary_id` (estos **nulos** y **sin FK** por ahora) y los `unique` nuevos de `module` e `invitation`. No cambia `CHECK`, índices ni claves primarias existentes. **Revisar el orden del SQL**: el `ALTER TABLE invitation ADD CONSTRAINT … UNIQUE(hospital_id, id)` tiene que ir **antes** de la FK de `invitation_course` que lo usa (`drizzle-kit` suele emitir las FK antes; mover la sentencia a mano).
 2. **`0003_courses_data.sql`** (`npm run db:generate -- --custom --name courses_data`), sentencias separadas por `--> statement-breakpoint`, en este orden:
 
 ```sql
@@ -248,7 +256,8 @@ El hospital, rol y curso nunca salen del cliente: `hospitalId` solo selecciona u
 - `testing/invite.ts` (excluido del build, se niega con `NODE_ENV=production`): `npx tsx packages/db/src/testing/invite.ts <slug> <correo> <concesión>…`, concesión = `admin`, `resident:R2` o `tutor:R1` (itinerario por defecto). Sale 0 e imprime `OK: invitación creada`; concesión no válida (`validateGrant`) o hospital inexistente → sale 1.
 - `apps/server/test/support`: `auth.ts` `invite(hospitalId, email, grant?: { admin?: boolean; resident?: "R1".."R5"; tutor?: string[] })` (por defecto `{ resident: "R1" }`) y `addMember(hospitalId, email, { admin?, status?, resident?, tutor? })`; `actors.ts` `memberActor({ role })` conserva la firma y construye `isAdmin`/`enrollments` con ids ficticios (`itinerary-1`, `course-1`, opción `enrollments`); `fixtures.ts` inscribe tutor y residentes en el itinerario y el módulo lo lleva. `privacy.ts`: sonda `"POST /api/memberships/accept": (f) => ({ body: { hospitalId: f.hospitalId, alias: "sonda" } })`.
 - `e2e/support/db.ts`: `inviteToValme(email, course = "R2")` inserta `invitation` e `invitation_course`.
-- `packages/db/src/schema.int.test.ts`: 32 tablas documentadas. `seed.int.test.ts`, `isolation-hospital.int.test.ts`, `last-admin.*`: adaptados a `is_admin` e inscripciones, conservando cada caso.
+- `packages/db/src/schema.int.test.ts`: 32 tablas documentadas. `seed.int.test.ts`, `isolation-hospital.int.test.ts`, `last-admin.*`: adaptados a `is_admin` e inscripciones, conservando cada caso. `seedHospital` de `isolation-hospital.int.test.ts` crea el módulo con el itinerario del hospital (lo crea el alta).
+- `isolation-hospital.int.test.ts`, casos nuevos en un `it` cuyo nombre contiene «cursos»; los tres fallan con `23503`: (1) `enrollment` del hospital A con un curso (y su itinerario) del hospital B; (2) `invitation_course` del hospital A con un curso del hospital B; (3) `module_course` de un módulo del itinerario 1 con un curso de un segundo itinerario del **mismo** hospital (insertado por SQL), tanto declarando `itinerary_id` 1 como 2.
 
 | CA | Test (el nombre debe contener) | Tipo |
 | --- | --- | --- |
@@ -262,7 +271,8 @@ El hospital, rol y curso nunca salen del cliente: `hospitalId` solo selecciona u
 | CA-CUR-08 | `permissions.test.ts` («quién invita»), `enrollment.test.ts` («concesión») | unit |
 | CA-CUR-09 | `enrollment.test.ts` («conflictos») y `courses.int.test.ts` («inscripciones»: `addEnrollment`, `UPDATE` directo de `is_admin` rechazado, concurrencia) | unit + BD |
 | CA-CUR-10 | `course.test.ts` («último curso») | unit |
-| CA-CUR-11 | `packages/db/src/courses-migration.int.test.ts` («base anterior»: migra con copia de la carpeta solo hasta `0001`, inserta por SQL 2 admins, residente activo y suspendido, tutor activo, pendiente y rechazada con sesión, invitación, módulo con `module_course` y baremo; migra entera y comprueba filas) | Vitest + BD |
+| CA-CUR-11 | `packages/db/src/courses-migration.int.test.ts` («base anterior»: migra con copia de la carpeta solo hasta `0001`, inserta por SQL 2 admins, residente activo y suspendido, tutor activo, pendiente y rechazada con sesión, invitación, módulo con `module_course` y baremo; migra entera y comprueba: R1–R5 del itinerario en posiciones 1–5 en el hospital migrado; administradores `is_admin` y `active`; el residente activo inscrito como `resident` en el curso de su antiguo número, con su `join_date`; suspendido igual; tutor sin inscripciones; sin `pending`/`rejected` ni sus sesiones; invitación retirada; módulo, `module_course` (curso de la misma posición) y baremo asignados al itinerario del hospital) | Vitest + BD |
+| RF-CUR-01, 08 (integridad) | `packages/db/src/isolation-hospital.int.test.ts` («cursos») | Vitest + BD |
 | CA-CUR-12 | `apps/server/test/{admins,last-admin.concurrent,last-admin.trigger}.int.test.ts` | Vitest + BD |
 | CA-CUR-13 | `routes.test.ts`, `authorize.test.ts`, `architecture.test.ts`, `privacy.int.test.ts` | unit + BD |
 
@@ -273,3 +283,4 @@ La fusión despliega y migra al arrancar; no hay que repetir `db:seed`. La migra
 ## Historial de cambios
 
 - 2026-12-29 — Creado (#13)
+- 2026-12-29 — Revisión del arquitecto: exclusión del curso propio del alcance del tutor, orden de generación de migraciones y casos de aislamiento (#13)

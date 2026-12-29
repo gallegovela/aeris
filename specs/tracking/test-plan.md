@@ -43,7 +43,7 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 ### PP-SEG-06 — Alcance del tutor
 - **Cubre**: CA-SEG-12 · **Tipo**: Vitest + BD
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/tracking.scope.int.test.ts`
-- **Resultado esperado**: salida 0.
+- **Resultado esperado**: salida 0; con un residente inscrito en R1 en dos itinerarios, el tutor de R1 del primero solo recibe las filas de los módulos del primero, y `done` de cada fila es igual al número de confirmaciones (no el doble).
 
 ## Comprobaciones manuales
 

@@ -108,7 +108,7 @@ export type Resource = {
   hospitalId?: string;
   ownerMembershipId?: string;
   itineraryId?: string;             // contenido
-  courseIds?: readonly string[];    // datos de una persona: sus cursos ACTUALES como residente
+  courseIds?: readonly string[];    // datos de una persona: cursos ACTUALES como residente (ver abajo cuáles)
 };
 export type PermissionRule =
   | { scope: "platform" }
@@ -133,13 +133,22 @@ Orden de `decide`:
 6. `notOwn` y `resource.ownerMembershipId == membership.id` → `forbidden`.
 7. Cada rol del actor que está en `roles` se evalúa; **basta que uno lo permita** (`allow`), si ninguno → `not_found`:
    - si está en `ownOnly` y `resource.ownerMembershipId` presente y ajeno → no;
-   - `tutor` con `resource` presente y regla `within: "course"`: exige que `resource.courseIds` corte con sus cursos como tutor (ausente o vacío → no). Se exceptúa el recurso propio;
+   - `tutor` con `resource` presente y regla `within: "course"`: exige que `resource.courseIds` corte con sus cursos como tutor efectivos (ausente o vacío → no). Se exceptúa el recurso propio;
    - `tutor` o `resident` con `resource` presente y regla `within: "itinerary"`: exige `resource.itineraryId` entre los de sus inscripciones de ese rol (ausente → no);
    - `admin` y `member`: sin límite de curso ni itinerario.
 
 Sin `resource`, el servicio filtra por `membership.id` de la sesión (lo propio) o por `tutorScope` (listados).
 
-`canInvite`: exige membresía `active` y `validateGrant(grant)`; administrador → `true`; si no, `grant.admin == false` y todos los cursos con rol `resident` y `courseId` entre sus cursos como tutor, y al menos uno.
+**Cursos como tutor efectivos (#13)**: los `courseId` de las inscripciones de tutor **menos** aquellos en los que el actor es hoy residente (puede pasar tras un aniversario). Son los que usan `tutorScope(actor).courseIds`, las reglas `within: "course"` de `decide` y `canInvite`. La inscripción se conserva y el acceso al contenido no cambia: `tutorScope(actor).itineraryIds` y `within: "itinerary"` salen de **todas** las inscripciones de tutor, también de las excluidas.
+
+**Qué lleva `resource.courseIds`** (lo rellena quien llama):
+
+- Datos ligados a un itinerario (seguimiento y avance): **solo** el curso actual del residente en el itinerario del módulo.
+- Datos que no son de ningún itinerario (logros): todos sus cursos actuales como residente.
+
+**Toda escritura con `within` pasa `resource`**: `decide` permite la acción si no lo recibe, así que sin él un tutor escribiría fuera de su alcance. Las de `within: "itinerary"` (`module.write`, `module.publish`, `question.write`, `case.write`) pasan `resource.itineraryId`, obtenido del objeto guardado (el módulo, o el de la pregunta o el caso) y, al crear un módulo, del itinerario recibido tras comprobar que es del hospital. `achievement.review` (`within: "course"`) pasa `courseIds` y `ownerMembershipId`.
+
+`canInvite`: exige membresía `active` y `validateGrant(grant)`; administrador → `true`; si no, `grant.admin == false` y todos los cursos con rol `resident` y `courseId` entre sus cursos como tutor efectivos, y al menos uno.
 
 **Acciones** (R = residente, T = tutor, A = admin, M = cualquier membresía; «propio» = `ownOnly`):
 
@@ -167,7 +176,7 @@ Sin `resource`, el servicio filtra por `membership.id` de la sesión (lo propio)
 ```ts
 export const ERRORS = {
   Unauthenticated:  { status: 401, message: "Inicia sesión para continuar." },
-  ProfileNotActive: { status: 403, message: "Tu perfil aún no está activo." },
+  ProfileNotActive: { status: 403, message: "Tu perfil no está activo." },
   Forbidden:        { status: 403, message: "No tienes permiso para esta acción." },
   NotFound:         { status: 404, message: "No encontrado." },
   LastAdmin:        { status: 409, message: "El hospital no puede quedarse sin administrador activo." },
@@ -373,6 +382,7 @@ Dos conexiones distintas, 20 rondas por caso. En cada ronda ambas hacen `BEGIN`,
 ## Historial de cambios
 
 - 2026-12-29 — Actor con inscripciones y `isAdmin`, alcance por curso e itinerario, `canInvite`, curso actual sobre cursos como datos; sin `approve`/`reject` (#13)
+- 2026-12-29 — Revisión del arquitecto: cursos como tutor efectivos, contenido de `resource.courseIds` y escrituras siempre con recurso (#13)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — RBAC (Q10), `assertNotLastAdmin` (Q11), `formatPoints` (Q13), retiradas (Q14) (#2)
 - 2026-12-29 — Diseño de 0b: contratos de `shared`, `assertNotLastAdmin` pasa a `packages/db`, actor inyectable, declaración de rutas y OpenAPI, barrera sobre `schema/private.ts`, inventario y test de privacidad por sondas (#9)

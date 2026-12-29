@@ -67,7 +67,7 @@ En los casos con `-t`, Vitest sale con 0 aunque ningún nombre coincida: el resu
 ### PP-REG-07 — Matriz de permisos y estados
 - **Cubre**: CA-REG-06, CA-REG-11 · **Tipo**: Vitest
 - **Pasos**: `npm run test:stack:run -- npx vitest run packages/shared/src/permissions.test.ts apps/server/test/authorize.test.ts`
-- **Resultado esperado**: salida 0; pendiente/rechazado/suspendido → 403; recurso de otro hospital → 404; `platform_admin` sin membresía → 403 en toda acción de hospital; petición autorizada sin `Content-Type` a una ruta con cuerpo → 422.
+- **Resultado esperado**: salida 0; suspendido → 403 (ya no hay pendientes ni rechazados, #13); sin inscripción que lo permita → 403; recurso de otro hospital → 404; `platform_admin` sin membresía → 403 en toda acción de hospital; petición autorizada sin `Content-Type` a una ruta con cuerpo → 422.
 
 ### PP-REG-08 — Nota de simulacro
 - **Cubre**: CA-REG-07 · **Tipo**: Vitest
@@ -110,7 +110,7 @@ En los casos con `-t`, Vitest sale con 0 aunque ningún nombre coincida: el resu
 ### PP-REG-15 — Promoción de curso
 - **Cubre**: RF-REG-05 (CA-AUT-05) · **Tipo**: Vitest
 - **Pasos**: `npm run test:stack:run -- npx vitest run packages/shared/src/course.test.ts`
-- **Resultado esperado**: salida 0; sube en cada aniversario, tope R5, sin fecha no cambia.
+- **Resultado esperado**: salida 0; sube en cada aniversario dentro del itinerario, tope en su último curso, sin fecha no cambia (#13).
 
 ## Comprobaciones manuales
 
@@ -122,6 +122,7 @@ La hace el workflow.
 
 ## Historial de cambios
 
+- 2026-12-29 — PP-REG-07 sin pendientes ni rechazados; PP-REG-15 con tope en el último curso del itinerario (#13)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — PP-REG-06/10 reescritos; PP-REG-11/12 nuevos (Q10, Q11, Q13, Q14) (#2)
 - 2026-12-29 — La preparación usa el seed de pruebas `db:seed:test` (#6)

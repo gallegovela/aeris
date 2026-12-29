@@ -78,7 +78,7 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
   1. `npm run test:stack:run -- npx vitest run packages/shared/src/permissions.test.ts -t "alcance del tutor"`
   2. `npm run test:stack:run -- npx vitest run packages/shared/src/course.test.ts -t "aniversario"`
   3. `npm run test:stack:run -- npx vitest run apps/server/test/session-scope.int.test.ts`
-- **Resultado esperado**: salida 0 en los tres; R1 y R2 permitidos; R3, otro itinerario y otro hospital negados; tras el aniversario el residente de R2 queda fuera.
+- **Resultado esperado**: salida 0 en los tres; R1 y R2 permitidos; R3, otro itinerario y otro hospital negados; tras el aniversario el residente de R2 queda fuera; quien es tutor y hoy residente de R2 no alcanza los datos de R2 ni puede invitar a R2, pero sigue editando el contenido del itinerario.
 
 ### PP-CUR-06 — Contenido por itinerario
 - **Cubre**: CA-CUR-07 · **Tipo**: Vitest
@@ -105,7 +105,7 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
 ### PP-CUR-10 — Migración desde el esquema anterior
 - **Cubre**: CA-CUR-11, CA-CUR-01 · **Tipo**: Vitest + BD
 - **Pasos**: `npm run test:stack:run -- npx vitest run packages/db/src/courses-migration.int.test.ts`
-- **Resultado esperado**: salida 0, sin omitidos; administradores `is_admin` y `active`; no quedan `pending` ni `rejected` ni sus sesiones; el suspendido sigue suspendido; el tutor antiguo sin inscripciones; invitaciones antiguas retiradas.
+- **Resultado esperado**: salida 0, sin omitidos; el hospital migrado tiene «Cirugía General y Digestiva» con R1–R5 en posiciones 1–5; administradores `is_admin` y `active`; el residente activo queda inscrito como residente en el curso de su antiguo número, con su fecha de incorporación; `module_course` apunta al itinerario del módulo y al curso de la misma posición, y el módulo y el baremo, al itinerario del hospital; no quedan `pending` ni `rejected` ni sus sesiones; el suspendido sigue suspendido; el tutor antiguo sin inscripciones; invitaciones antiguas retiradas.
 
 ### PP-CUR-11 — Mínimo un administrador
 - **Cubre**: CA-CUR-12 · **Tipo**: Vitest + BD
@@ -116,6 +116,11 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
 - **Cubre**: CA-CUR-13 · **Tipo**: Vitest + BD
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/routes.test.ts apps/server/test/authorize.test.ts apps/server/test/architecture.test.ts apps/server/test/privacy.int.test.ts`
 - **Resultado esperado**: salida 0, sin omitidos.
+
+### PP-CUR-13 — Aislamiento entre hospitales e itinerarios
+- **Cubre**: RF-CUR-01, RF-CUR-08 · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run packages/db/src/isolation-hospital.int.test.ts --reporter=verbose`
+- **Resultado esperado**: salida 0, sin omitidos; incluye el caso «cursos»: la base de datos rechaza con `23503` una `enrollment` y una `invitation_course` con un curso de otro hospital, y un `module_course` con un curso de otro itinerario.
 
 ## Pruebas globales del módulo
 
@@ -132,3 +137,4 @@ La hace el workflow.
 ## Historial de cambios
 
 - 2026-12-29 — Creado (#13)
+- 2026-12-29 — Revisión del arquitecto: PP-CUR-13; PP-CUR-05 y 10 ampliados (#13)

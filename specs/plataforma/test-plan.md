@@ -29,7 +29,7 @@ El contenedor `tests` no monta el repositorio: copia el árbol al construirse. T
 
 - **Cubre**: CA-PLAT-01
 - **Tipo**: documental
-- **Pasos**: `for d in plataforma hospitals rules-engine files layout auth profiles landing modules question-bank library practice clinical-cases tracking achievements ranking; do for f in README design test-plan; do test -f specs/$d/$f.md || echo FALTA $d/$f; done; done`
+- **Pasos**: `for d in plataforma hospitals rules-engine files layout auth profiles landing modules question-bank library practice clinical-cases tracking achievements ranking courses; do for f in README design test-plan; do test -f specs/$d/$f.md || echo FALTA $d/$f; done; done`
 - **Resultado esperado**: no imprime ninguna línea `FALTA`.
 
 ### PP-PLAT-02 — Versiones y una sola versión por librería (CA-PLAT-02)
@@ -52,7 +52,7 @@ El contenedor `tests` no monta el repositorio: copia el árbol al construirse. T
   2. `sed -n '/^## Invariantes por hospital/,/^## Preguntas retiradas/p' specs/plataforma/data-model.md | grep -c '^| '`
   3. `grep -rn "admin_slot\|reserved_admin\|PLATFORM_ADMIN_EMAILS\|SEED_ADMIN_EMAILS" specs --include=README.md --include=design.md --include=data-model.md --include=stack.md --include=lines.md | grep -v "Sin .admin_slot.\|desaparece\|Historial\|sustituye\|sin .admin_slot."`
   4. `grep -c "membership" specs/plataforma/data-model.md`
-- **Resultado esperado**: (1) un número ≥ 10; (2) exactamente `9` (cabecera + separador + 7 invariantes: mínimo un administrador, ranking, alias por hospital, cuenta global, simulacros/casos/vista, una realización por membresía, práctica privada frente a la plataforma); (3) no imprime nada (ningún resto del modelo antiguo fuera de menciones de retirada); (4) un número ≥ 10.
+- **Resultado esperado**: (1) un número ≥ 10; (2) exactamente `10` (cabecera + separador + 8 invariantes: mínimo un administrador, ranking, un administrador no es residente, alias por hospital, cuenta global, simulacros/casos/vista, una realización por membresía, práctica privada frente a la plataforma); (3) no imprime nada (ningún resto del modelo antiguo fuera de menciones de retirada); (4) un número ≥ 10.
 
 ### PP-PLAT-04 — Datos privados y test de privacidad (CA-PLAT-04)
 
@@ -114,7 +114,7 @@ El contenedor `tests` no monta el repositorio: copia el árbol al construirse. T
 - **Pasos**:
   1. `npm run test:stack:run -- npm run check:specs`
   2. `npm run test:stack:run -- npx vitest run scripts/check-specs.test.ts`
-- **Resultado esperado**: (1) sale 0 e imprime `OK: 16 módulos`; (2) sale 0 y el test incluye un caso con un módulo al que le falta un fichero (imprime `FALTA`, devuelve lista no vacía).
+- **Resultado esperado**: (1) sale 0 e imprime `OK: 17 módulos` (16 más `courses`, #13); (2) sale 0 y el test incluye un caso con un módulo al que le falta un fichero (imprime `FALTA`, devuelve lista no vacía).
 
 ### PP-PLAT-12 — Versiones exactas y una sola versión (CA-PLAT-02, #4)
 
@@ -254,14 +254,14 @@ El contenedor `tests` no monta el repositorio: copia el árbol al construirse. T
   2. `npm run test:stack:run -- npx vitest run packages/db/src/migrations.test.ts`
   3. `npm run test:stack:run -- grep -rnE "\"public\"\.|citext|CREATE EXTENSION" packages/db/migrations --include=*.sql`
   4. `npm run test:stack:run -- ls packages/db/migrations`
-- **Resultado esperado**: (1) sale 0 e imprime `Sin cambios`; (2) sale 0; (3) no imprime nada (salida 1); (4) `0000_init.sql`, `0001_min_admin.sql` y `meta`.
+- **Resultado esperado**: (1) sale 0 e imprime `Sin cambios`; (2) sale 0; (3) no imprime nada (salida 1); (4) `0000_init.sql`, `0001_min_admin.sql`, `0002_*.sql`, `0003_courses_data.sql`, `0004_*.sql` y `meta` (#13; las piezas posteriores añaden las suyas).
 
 ### PP-PLAT-26 — `hospital_id` y aislamiento entre hospitales (CA-PLAT-18, #6)
 
 - **Cubre**: CA-PLAT-18
 - **Tipo**: Vitest + BD
 - **Pasos**: `npm run test:stack:run -- npx vitest run packages/db/src/isolation-hospital.int.test.ts`
-- **Resultado esperado**: sale 0, sin omitidos. Comprueba sobre el catálogo que las tablas sin `hospital_id NOT NULL` son solo `account`, `audit_event`, `hospital`, `magic_link`, `platform_role_assignment`, `rate_limit`, `session` y `__drizzle_migrations`; que toda FK entre dos tablas con `hospital_id NOT NULL` lo incluye; y que enlazar con otro hospital (`module_resident`, `question_version`, `question_confirmation`, `attempt_item`, `question_answer`) falla con `23503`.
+- **Resultado esperado**: sale 0, sin omitidos. Comprueba sobre el catálogo que las tablas sin `hospital_id NOT NULL` son solo `account`, `audit_event`, `hospital`, `magic_link`, `platform_role_assignment`, `rate_limit`, `session` y `__drizzle_migrations`; que toda FK entre dos tablas con `hospital_id NOT NULL` lo incluye; y que enlazar con otro hospital (`module_resident`, `question_version`, `question_confirmation`, `attempt_item`, `question_answer` y, desde #13, `enrollment` e `invitation_course`) falla con `23503`, igual que un `module_course` con un curso de otro itinerario. Las tablas nuevas `itinerary`, `course`, `enrollment` e `invitation_course` llevan `hospital_id NOT NULL`.
 
 ### PP-PLAT-27 — Hospital sin administrador (CA-PLAT-19, #6)
 
@@ -341,6 +341,7 @@ Ninguna a mano: `test:stack:down` (workflow) borra el esquema de la ejecución; 
 
 ## Historial de cambios
 
+- 2026-12-29 — PP-PLAT-01, 03, 11, 25 y 26 ajustados a inscripciones y migraciones `0002`–`0004` (#13)
 - 2026-12-29 — Revisión del arquitecto: PP-PLAT-32 (b), PP-PLAT-31 (redes por servicio), PP-PLAT-14 en la regresión y permisos de producción antes de fusionar (#6)
 - 2026-12-29 — PP-PLAT-24..33 (CA-PLAT-17..23); URL `aeris-web`/`aeris-mailpit` en PP-PLAT-17 y 19; PP-PLAT-07 pasa a 0f (#6)
 - 2026-12-29 — PP-PLAT-21: producción publica el puerto solo en loopback, para el nginx del host
