@@ -12,6 +12,8 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 
 Ejecutar desde la raíz del repositorio, en la rama de la PR. `.env` copiado desde `SOURCE_APP_PATH` (lo hace el workflow; plantilla `.env.template`, con la BD y el bucket del entorno, nunca los de producción). Los casos no borran datos ajenos ni dan por hecho que la BD o el bucket están vacíos. `npm run test:stack:up` (lo hace el workflow). **Todo se ejecuta con `npm run test:stack:run -- <cmd>`** (o `git`, para el historial): en `testPR` no hay Docker ni shell directos.
 
+El contenedor `tests` no monta el repositorio: copia el árbol al construirse. Tras editar cualquier fichero (también `specs/`), hay que volver a ejecutar `npm run test:stack:up`, que reconstruye las imágenes, antes de pasar los casos.
+
 ## Comprobaciones generales
 
 ### PP-PLAT-G1 — Estructura de `specs/`
@@ -80,7 +82,7 @@ Ejecutar desde la raíz del repositorio, en la rama de la PR. `.env` copiado des
 - **Tipo**: ejecución
 - **Estado en esta PR**: ⏭️ no ejecutable en esta PR (necesita código; se ejecuta en L0a).
 - **Pasos (en L0a)**: `npm run test:stack:run -- npm run test:backup` (carga el seed en la BD del entorno; comprueba que `pg_dump` y `pg_restore` son 18 o superior; hace `pg_dump` y `rclone sync` del bucket del entorno; restaura en una BD vacía y un bucket vacío, **distintos de los configurados y de los de producción**, cuyo aprovisionamiento diseña 0a-2; compara recuentos de `membership` y `question_confirmation` y las sumas de comprobación de los objetos).
-- **Resultado esperado**: salida 0, recuentos iguales y mismos objetos. Con un `pg_dump` 17 delante en el `PATH` (falso, que solo imprime `pg_dump (PostgreSQL) 17.0`), la copia sale ≠ 0 antes de volcar.
+- **Resultado esperado**: salida 0, recuentos iguales y mismos objetos. Con un `pg_dump` 17 delante en el `PATH` (falso, que solo imprime `pg_dump (PostgreSQL) 17.0`), la copia sale ≠ 0 antes de volcar. Con un `pg_restore` 17 delante en el `PATH` (falso, que solo imprime `pg_restore (PostgreSQL) 17.0`), la restauración sale ≠ 0 antes de restaurar.
 
 ### PP-PLAT-09 — Administradores mínimos (CA-PLAT-09)
 
@@ -246,6 +248,7 @@ Ninguna.
 
 ## Historial de cambios
 
+- 2026-12-29 — Revisión del arquitecto: reconstruir el stack tras editar ficheros; PP-PLAT-07 comprueba también `pg_restore` 17 (#4)
 - 2026-12-29 — PostgreSQL 18: PP-PLAT-22 y 23 (CA-PLAT-15 y 16); PP-PLAT-07 exige `pg_dump`/`pg_restore` 18 (#4)
 - 2026-12-28 — Revisión del arquitecto: PP-PLAT-19 comprueba que `APP_URL` y `SMTP_URL` las fija el compose de pruebas (#4)
 - 2026-12-28 — BD y bucket del `.env` del entorno: PP-PLAT-14 (usuario de la sonda), 19 (sin guarda de nombres) y 20 (plantilla) (#4)
