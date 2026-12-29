@@ -9,6 +9,8 @@ export interface Config {
   s3AccessKeyId: string;
   s3SecretAccessKey: string;
   appUrl: string;
+  smtpUrl: string;
+  mailFrom: string;
   port: number;
   dbSchema: string;
 }
@@ -31,7 +33,10 @@ const envSchema = z.object({
   S3_BUCKET: required,
   S3_ACCESS_KEY_ID: required,
   S3_SECRET_ACCESS_KEY: required,
-  APP_URL: z.string().default("http://localhost:3000"),
+  // De ella dependen el enlace de acceso, el control de origen y `Secure`.
+  APP_URL: z.url({ protocol: /^https?$/ }),
+  SMTP_URL: required,
+  MAIL_FROM: required,
   PORT: z.coerce.number().int().positive().default(3000),
   DB_SCHEMA: schemaName.default(DEFAULT_SCHEMA),
 });
@@ -44,6 +49,9 @@ export const REQUIRED_ENV_KEYS = [
   "S3_BUCKET",
   "S3_ACCESS_KEY_ID",
   "S3_SECRET_ACCESS_KEY",
+  "APP_URL",
+  "SMTP_URL",
+  "MAIL_FROM",
 ] as const;
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
@@ -62,6 +70,8 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     s3AccessKeyId: data.S3_ACCESS_KEY_ID,
     s3SecretAccessKey: data.S3_SECRET_ACCESS_KEY,
     appUrl: data.APP_URL,
+    smtpUrl: data.SMTP_URL,
+    mailFrom: data.MAIL_FROM,
     port: data.PORT,
     dbSchema: data.DB_SCHEMA,
   };

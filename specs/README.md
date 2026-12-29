@@ -13,7 +13,7 @@ Estados: `borrador` → `requisitos listos` → `diseñado` → `en desarrollo` 
 | [rules-engine](rules-engine/README.md) | REG | M20 Permisos, fechas, avance, ritmo | 1 Base | diseñado |
 | [files](files/README.md) | FIL | M21 Ficheros e imágenes | 1 Base | borrador |
 | [layout](layout/README.md) | NAV | M03 Navegación y layout + M19 Vista de residente | 1 Base | borrador |
-| [auth](auth/README.md) | AUT | M02 Autenticación y solicitud de perfil | 2 Identidad | borrador |
+| [auth](auth/README.md) | AUT | M02 Autenticación y solicitud de perfil | 2 Identidad | diseñado |
 | [profiles](profiles/README.md) | PER | M17 Administración de perfiles + M18 Mi perfil | 2 Identidad | borrador |
 | [landing](landing/README.md) | POR | M01 Portada pública | 2 Identidad | borrador |
 | [modules](modules/README.md) | MOD | M04 Catálogo + M05 Configuración + M06 Ficha | 3 Contenido | borrador |
@@ -40,6 +40,7 @@ La carpeta de un módulo se resuelve por la etiqueta del issue: `module:platafor
 
 ## Historial de cambios
 
+- 2026-12-29 — `auth`: diseño de 1a (RF-AUT-11..15, CA-AUT-12..18, PP-AUT-12..20); ajustes en `plataforma` y `profiles` (#11)
 - 2026-12-29 — `rules-engine`: diseño de 0b (RF-REG-12, CA-REG-15, PP-REG-13..15); orden de L0/L1 y ajustes en `plataforma`, `hospitals`, `auth`, `layout`, `profiles` y `practice` (#9)
 - 2026-12-29 — `plataforma`: diseño de 0a-2 (modelo cerrado, aislamiento, seeds; RF-PLAT-23..28, CA-PLAT-17..23, PP-PLAT-24..33); ajustes en `hospitals`, `auth` y en la preparación de los planes de prueba (#6)
 - 2026-12-26 — `plataforma`: diseño del esqueleto 0a-1 (RF-PLAT-12..17, CA-PLAT-10/11, PP-PLAT-11..18) (#4)

@@ -12,6 +12,7 @@ services:
     environment:
       APP_URL: http://aeris-web:3000
       SMTP_URL: smtp://aeris-mailpit:1025
+      MAIL_FROM: AERIS <no-responder@aeris.example>
       DB_SCHEMA: ${AERIS_TEST_SCHEMA:?falta AERIS_TEST_SCHEMA}
     expose:
       - "3000"
@@ -40,6 +41,7 @@ services:
     environment:
       APP_URL: http://aeris-web:3000
       SMTP_URL: smtp://aeris-mailpit:1025
+      MAIL_FROM: AERIS <no-responder@aeris.example>
       DB_SCHEMA: ${AERIS_TEST_SCHEMA:?falta AERIS_TEST_SCHEMA}
     networks:
       - default

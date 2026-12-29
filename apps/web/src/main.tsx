@@ -1,11 +1,18 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { emailRoute } from "./routes/acceso/email";
+import { enterRoute } from "./routes/acceso/enter";
+import { profileRoute } from "./routes/acceso/profile";
 import { homeRoute } from "./routes/home";
 import { rootRoute } from "./routes/root";
 import "./styles/index.css";
 
-const router = createRouter({ routeTree: rootRoute.addChildren([homeRoute]) });
+const router = createRouter({
+  routeTree: rootRoute.addChildren([homeRoute, emailRoute, enterRoute, profileRoute]),
+});
+const queryClient = new QueryClient();
 
 declare module "@tanstack/react-router" {
   interface Register {
@@ -18,6 +25,8 @@ if (!container) throw new Error("Falta el elemento #root");
 
 createRoot(container).render(
   <StrictMode>
-    <RouterProvider router={router} />
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
   </StrictMode>,
 );
