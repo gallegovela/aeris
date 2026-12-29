@@ -1,4 +1,4 @@
-import { createPool } from "@aeris/db";
+import { createPool, describeError, runMigrations } from "@aeris/db";
 import { HeadBucketCommand, S3Client } from "@aws-sdk/client-s3";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.js";
@@ -6,7 +6,17 @@ import { loadConfig } from "./config.js";
 import { logger } from "./logger.js";
 
 const config = loadConfig(process.env);
-const pool = createPool(config.databaseUrl);
+
+// Se migra antes de abrir el puerto: si falla, el despliegue falla (CA-PLAT-23).
+try {
+  await runMigrations(config.databaseUrl, config.dbSchema);
+} catch (error) {
+  const { code, message } = describeError(error);
+  logger.error({ code, error: message }, "no se han podido aplicar las migraciones");
+  process.exit(1);
+}
+
+const pool = createPool(config.databaseUrl, config.dbSchema);
 // Sin este manejador, un error en una conexión inactiva detendría el proceso.
 pool.on("error", (error) => logger.error({ error: error.name }, "error del pool de base de datos"));
 

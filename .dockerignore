@@ -5,6 +5,8 @@
 **/*.tsbuildinfo
 playwright-report
 test-results
+.test-stack.env
+**/.drizzle-check-*
 
 # Ningún .env real entra en una imagen.
 **/.env

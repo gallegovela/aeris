@@ -3,6 +3,9 @@ dist/
 *.tsbuildinfo
 playwright-report/
 test-results/
+# Esquema de la ejecución del stack de pruebas y copias de `db:check`.
+.test-stack.env
+.drizzle-check-*/
 
 # Ningún .env real en git; solo las dos plantillas.
 .env
