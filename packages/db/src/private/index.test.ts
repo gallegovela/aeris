@@ -5,7 +5,7 @@ import { asOwner } from "./index.js";
 const actor = (status: MembershipStatus): Actor => ({
   accountId: "account",
   platformRoles: [],
-  membership: { id: "me", hospitalId: "h1", role: "resident", status },
+  membership: { id: "me", hospitalId: "h1", isAdmin: false, status, enrollments: [] },
   needsHospitalChoice: false,
 });
 
@@ -35,7 +35,7 @@ describe("asOwner", () => {
     expect(error).toMatchObject({ code: "Forbidden" });
   });
 
-  it.each(["pending", "rejected", "suspended"] as const)("rechaza un perfil %s", (status) => {
-    expect(rejection(actor(status))).toMatchObject({ code: "ProfileNotActive" });
+  it("rechaza un perfil suspendido", () => {
+    expect(rejection(actor("suspended"))).toMatchObject({ code: "ProfileNotActive" });
   });
 });

@@ -5,6 +5,7 @@ export default defineConfig({
   dialect: "postgresql",
   schema: [
     "./src/schema/core.ts",
+    "./src/schema/courses.ts",
     "./src/schema/content.ts",
     "./src/schema/practice.ts",
     "./src/schema/achievements.ts",

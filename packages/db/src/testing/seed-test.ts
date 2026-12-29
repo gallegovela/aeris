@@ -1,8 +1,10 @@
 import { fileURLToPath } from "node:url";
+import { DEFAULT_ITINERARY } from "@aeris/shared";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { readDbEnv, runCli } from "../cli/env.js";
 import { createDb, createPool } from "../client.js";
+import { findCourses, insertDefaultItinerary } from "../courses.js";
 import { ensureAccount, insertHospitalWithAdmins, type Tx } from "../hospitals.js";
 import { uuidv7 } from "../id.js";
 import {
@@ -15,10 +17,12 @@ import {
   studyModule,
 } from "../schema/content.js";
 import { hospital, membership, platformRoleAssignment } from "../schema/core.js";
+import { enrollment } from "../schema/courses.js";
 import {
   ADMINS,
   BIBLIOGRAPHY,
   CASES,
+  type FixtureMember,
   HOSPITALS,
   MEMBERS,
   MODULES,
@@ -30,24 +34,62 @@ import {
 async function ensureMembership(
   tx: Tx,
   hospitalId: string,
-  input: { email: string; role: string; alias: string; course?: number },
-): Promise<void> {
+  input: { email: string; alias: string; isAdmin?: boolean },
+): Promise<string> {
   const accountId = await ensureAccount(tx, input.email);
-  const existing = await tx
+  const [existing] = await tx
     .select({ id: membership.id })
     .from(membership)
     .where(and(eq(membership.hospitalId, hospitalId), eq(membership.accountId, accountId)));
-  if (existing.length > 0) return;
+  if (existing) return existing.id;
 
+  const id = uuidv7();
   await tx.insert(membership).values({
-    id: uuidv7(),
+    id,
     hospitalId,
     accountId,
     alias: input.alias,
-    role: input.role,
+    isAdmin: input.isAdmin ?? false,
     status: "active",
-    course: input.course ?? null,
   });
+  return id;
+}
+
+/** Los cursos del itinerario por defecto, en orden; los crea si faltan. */
+async function ensureCourses(
+  tx: Tx,
+  hospitalId: string,
+): Promise<{ itineraryId: string; courseIds: string[] }> {
+  const courses = (await findCourses(tx, hospitalId)).filter(
+    (course) => course.itineraryName === DEFAULT_ITINERARY.name,
+  );
+  const [first] = courses;
+  if (!first) return insertDefaultItinerary(tx, hospitalId);
+  return { itineraryId: first.itineraryId, courseIds: courses.map((course) => course.id) };
+}
+
+function courseAt(courseIds: string[], position: number): string {
+  const id = courseIds[position - 1];
+  if (!id) throw new Error("Falta un curso del itinerario");
+  return id;
+}
+
+async function ensureMember(tx: Tx, hospitalId: string, member: FixtureMember): Promise<void> {
+  const membershipId = await ensureMembership(tx, hospitalId, member);
+  const { itineraryId, courseIds } = await ensureCourses(tx, hospitalId);
+  for (const position of member.courses) {
+    await tx
+      .insert(enrollment)
+      .values({
+        id: uuidv7(),
+        hospitalId,
+        membershipId,
+        itineraryId,
+        courseId: courseAt(courseIds, position),
+        role: member.role,
+      })
+      .onConflictDoNothing();
+  }
 }
 
 async function ensureHospital(tx: Tx, slug: "valme" | "prueba", name: string): Promise<string> {
@@ -65,21 +107,27 @@ async function ensureHospital(tx: Tx, slug: "valme" | "prueba", name: string): P
   }
   for (const email of ADMINS[slug]) {
     const alias = email.split("@")[0] ?? email;
-    await ensureMembership(tx, existing.id, { email, role: "admin", alias });
+    await ensureMembership(tx, existing.id, { email, alias, isAdmin: true });
   }
   return existing.id;
 }
 
 async function seedContent(tx: Tx, hospitalId: string): Promise<void> {
+  const { itineraryId, courseIds } = await ensureCourses(tx, hospitalId);
   for (const { courses, ...module } of MODULES) {
     await tx
       .insert(studyModule)
-      .values({ ...module, hospitalId })
+      .values({ ...module, hospitalId, itineraryId })
       .onConflictDoNothing();
-    for (const course of courses) {
+    for (const position of courses) {
       await tx
         .insert(moduleCourse)
-        .values({ hospitalId, moduleId: module.id, course })
+        .values({
+          hospitalId,
+          itineraryId,
+          moduleId: module.id,
+          courseId: courseAt(courseIds, position),
+        })
         .onConflictDoNothing();
     }
   }
@@ -133,7 +181,7 @@ export async function seedTest(db: NodePgDatabase): Promise<void> {
 
     const ids = { valme: "", prueba: "" };
     for (const { slug, name } of HOSPITALS) ids[slug] = await ensureHospital(tx, slug, name);
-    for (const member of MEMBERS) await ensureMembership(tx, ids[member.hospital], member);
+    for (const member of MEMBERS) await ensureMember(tx, ids[member.hospital], member);
 
     await tx
       .insert(platformRoleAssignment)

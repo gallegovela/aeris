@@ -23,7 +23,7 @@ export async function assertNotLastAdmin(
     .where(
       and(
         eq(membership.hospitalId, hospitalId),
-        eq(membership.role, "admin"),
+        eq(membership.isAdmin, true),
         eq(membership.status, "active"),
       ),
     )
