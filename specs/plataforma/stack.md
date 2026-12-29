@@ -26,8 +26,8 @@ Alternativa descartada: Next.js + Prisma (propuesto en las skills genéricas). M
 | Hono + `@hono/node-server` | 4.x | `hono` 4.13.28, `@hono/node-server` 2.2.0 | API ligera | todos (API) |
 | `@hono/zod-openapi` | 1.x | 1.7.1 | Rutas tipadas + OpenAPI desde Zod | todos (API) |
 | Zod | 4.x | 4.6.7 | Validación compartida (versión única en workspaces) | todos |
-| PostgreSQL | 17 | 18.7 (instalada en `shared-postgres`; ver nota de SP-04) | BD del servidor, red `gvinfra`, **no en el compose del repo** | todos |
-| Garage (servidor S3) | la instalada en el servidor (se anota en SP-04) | no es dependencia npm | Almacén de ficheros, red `gvinfra`, **no en el compose del repo** | files |
+| PostgreSQL | 18 (mayor exigida en todos los entornos) | 18.7 (probada, en `shared-postgres`) | BD del servidor, red `gvinfra`, **no en el compose del repo** | todos |
+| Garage (servidor S3) | 2.x (la instalada en el servidor) | 2.5.0 (probada; no es dependencia npm, no entra en el lockfile) | Almacén de ficheros, red `gvinfra`, **no en el compose del repo** | files |
 | `@aws-sdk/client-s3` | 3.x | 3.1197.0 | Cliente S3 hacia Garage (path-style, región fija) | files |
 | Drizzle ORM + drizzle-kit | 0.4x | `drizzle-orm` 0.45.4, `drizzle-kit` 0.31.11 | ORM tipado y migraciones SQL versionadas | `packages/db` |
 | `pg` (node-postgres) | 8.x | 8.23.1 | Driver | `packages/db` |
@@ -53,7 +53,7 @@ Alternativa descartada: Next.js + Prisma (propuesto en las skills genéricas). M
 | `@tailwindcss/vite` | misma línea que Tailwind | 4.3.5 | Plugin de Tailwind 4 para Vite (#4) | web |
 | `@types/node`, `@types/react`, `@types/react-dom`, `@types/pg` | las de las líneas anteriores | 22.20.8, 19.3.4, 19.3.0, 8.23.1 | Tipos (#4) | todos |
 
-Sin dependencias adicionales para: enlace mágico y sesiones (código propio, ~150 líneas, ver `auth`), cifrado de justificantes (módulo `node:crypto`, AES-256-GCM), copias (`pg_dump` + `rclone`, herramientas del servidor, no npm), cron (el `cron` del host, decidido por ser lo más simple; `ofelia` descartado por añadir un contenedor).
+Sin dependencias adicionales para: enlace mágico y sesiones (código propio, ~150 líneas, ver `auth`), cifrado de justificantes (módulo `node:crypto`, AES-256-GCM), copias (`pg_dump`/`pg_restore` 18 o superior + `rclone`, herramientas del servidor, no npm), cron (el `cron` del host, decidido por ser lo más simple; `ofelia` descartado por añadir un contenedor).
 
 ## Reglas de compatibilidad
 
@@ -88,10 +88,10 @@ Los scripts del spike viven en `scripts/spike/sp-0N.sh` (ver [`design.md`](desig
 | R-SP-05 | OK | App 89704 kB de `VmRSS` (máximo 153600 kB). PostgreSQL: no disponible |
 | R-SP-06 | OK | EXIF eliminado, DICOM rechazado, objeto idéntico y correo en Mailpit |
 
-Nota de SP-04:
+Notas de SP-04:
 
-- **[PENDIENTE]** El servidor tiene PostgreSQL 18.7 y la línea prevista es la 17. La consulta de integración y `/api/health` funcionan con `pg` 8.23.1. Propuesta: aceptar la 18 como línea.
-- **[PENDIENTE]** La versión de Garage no se puede leer desde el repositorio (su API S3 no la publica); la tiene que dar el responsable.
+- PostgreSQL 18 es la versión mayor exigida (decisión del responsable, 2026-12-29). Las actualizaciones menores del servidor se aplican fuera de este repositorio. Con la 18.7 funcionan la consulta de integración y `/api/health` (`pg` 8.23.1).
+- Garage 2.5.0: dato del responsable (2026-12-29); su API S3 no publica la versión, así que no se comprueba por programa.
 
 Notas de SP-01:
 
@@ -101,6 +101,7 @@ Notas de SP-01:
 
 ## Historial de cambios
 
+- 2026-12-29 — PostgreSQL 18 (probada 18.7) y Garage 2.5.0; `pg_dump`/`pg_restore` 18 o superior (#4)
 - 2026-12-28 — Resultados R-SP-03, 05 y 06 y versión de PostgreSQL (#4)
 - 2026-12-28 — SP-04 y SP-06 usan la BD y el bucket del `.env` del entorno (#4)
 - 2026-12-28 — Versiones exactas y resultado parcial del spike (#4)

@@ -6,7 +6,7 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 >
 > **No ejecutables en esta PR** (se marcan ⏭️ «no ejecutable en esta PR»; no cuentan como superado ni como fallo): SP-01..06 de [stack.md](stack.md) y PP-PLAT-07. Se ejecutan en L0a.
 
-> **Issue #4 (0a-1)**: a la PR del esqueleto se le aplican **PP-PLAT-G1 y PP-PLAT-11..21**. Los casos documentales PP-PLAT-01..06 y 08..10 eran de la PR de #2 y **no aplican**; PP-PLAT-07 tampoco (⏭️).
+> **Issue #4 (0a-1)**: a la PR del esqueleto se le aplican **PP-PLAT-G1, PP-PLAT-11..23**. Los casos documentales PP-PLAT-01..06 y 08..10 eran de la PR de #2 y **no aplican**; PP-PLAT-07 tampoco (⏭️).
 
 ## Preparación
 
@@ -79,8 +79,8 @@ Ejecutar desde la raíz del repositorio, en la rama de la PR. `.env` copiado des
 - **Cubre**: RF-PLAT-03
 - **Tipo**: ejecución
 - **Estado en esta PR**: ⏭️ no ejecutable en esta PR (necesita código; se ejecuta en L0a).
-- **Pasos (en L0a)**: `npm run test:stack:run -- npm run test:backup` (carga el seed en la BD del entorno; hace `pg_dump` y `rclone sync` del bucket del entorno; restaura en una BD vacía y un bucket vacío, **distintos de los configurados y de los de producción**, cuyo aprovisionamiento diseña 0a-2; compara recuentos de `membership` y `question_confirmation` y las sumas de comprobación de los objetos).
-- **Resultado esperado**: salida 0, recuentos iguales y mismos objetos.
+- **Pasos (en L0a)**: `npm run test:stack:run -- npm run test:backup` (carga el seed en la BD del entorno; comprueba que `pg_dump` y `pg_restore` son 18 o superior; hace `pg_dump` y `rclone sync` del bucket del entorno; restaura en una BD vacía y un bucket vacío, **distintos de los configurados y de los de producción**, cuyo aprovisionamiento diseña 0a-2; compara recuentos de `membership` y `question_confirmation` y las sumas de comprobación de los objetos).
+- **Resultado esperado**: salida 0, recuentos iguales y mismos objetos. Con un `pg_dump` 17 delante en el `PATH` (falso, que solo imprime `pg_dump (PostgreSQL) 17.0`), la copia sale ≠ 0 antes de volcar.
 
 ### PP-PLAT-09 — Administradores mínimos (CA-PLAT-09)
 
@@ -214,8 +214,26 @@ Ejecutar desde la raíz del repositorio, en la rama de la PR. `.env` copiado des
 - **Pasos**: `npm run test:stack:run -- cat docker-compose.prod.yml`
 - **Resultado esperado**: el fichero existe, define solo el servicio `app` con `restart: unless-stopped`, sin `ports`, `postgres`, `garage` ni claves `name:`/`!reset`. La validación con `docker compose config` es manual (abajo).
 
+### PP-PLAT-22 — PostgreSQL 18 y versiones anotadas (CA-PLAT-15, #4)
+
+- **Cubre**: CA-PLAT-15
+- **Tipo**: automático
+- **Pasos**:
+  1. `npm run test:stack:run -- npm run test:integration`
+  2. `npm run test:stack:run -- grep -nE "^\| (PostgreSQL|Garage)" specs/plataforma/stack.md`
+  3. `npm run test:stack:run -- grep -nE "PostgreSQL 17|^\| PostgreSQL \| 17 " specs/plataforma/stack.md specs/plataforma/design.md specs/plataforma/data-model.md`
+- **Resultado esperado**: (1) sale 0, sin omitidos, con dos tests pasados en `packages/db/src/client.test.ts`, uno de ellos el que exige la versión mayor 18; (2) la fila de PostgreSQL contiene `18.7` y la de Garage `2.5.0`; (3) no imprime ninguna línea (salida 1 de `grep`).
+
+### PP-PLAT-23 — Herramientas de copia 18 o superior (CA-PLAT-16, #4)
+
+- **Cubre**: CA-PLAT-16 (la ejecución de la copia es PP-PLAT-07, en 0a-2)
+- **Tipo**: documental
+- **Pasos**: `npm run test:stack:run -- grep -n "Herramientas de copia" specs/plataforma/design.md`
+- **Resultado esperado**: una línea que exige `pg_dump` y `pg_restore` de la versión **18 o superior** y que el script salga ≠ 0 con una versión anterior.
+
 ## Comprobaciones manuales
 
+- PostgreSQL de producción es la versión 18 (`SHOW server_version` en la BD de producción, por el responsable) y el host de copias tiene `pg_dump` y `pg_restore` 18 o superior.
 - `docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q` sale 0 (lo ejecuta el programador y lo anota en la PR).
 - **Después de fusionar**: copiar `scripts/ci/ci.yml` a `.github/workflows/ci.yml` en `main` y ver la CI en verde (confirma las versiones de las acciones).
 - `docker compose -f docker-compose.test.yml config --services` lista solo `web`, `mailpit` y `tests` (lo ejecuta el programador y lo anota en la PR).
@@ -228,6 +246,7 @@ Ninguna.
 
 ## Historial de cambios
 
+- 2026-12-29 — PostgreSQL 18: PP-PLAT-22 y 23 (CA-PLAT-15 y 16); PP-PLAT-07 exige `pg_dump`/`pg_restore` 18 (#4)
 - 2026-12-28 — Revisión del arquitecto: PP-PLAT-19 comprueba que `APP_URL` y `SMTP_URL` las fija el compose de pruebas (#4)
 - 2026-12-28 — BD y bucket del `.env` del entorno: PP-PLAT-14 (usuario de la sonda), 19 (sin guarda de nombres) y 20 (plantilla) (#4)
 - 2026-12-28 — Revisión del arquitecto: Playwright en la raíz (PP-PLAT-17), `playwright test` y `rm -f .env` (PP-PLAT-18), claves duplicadas (PP-PLAT-19), CI tras fusionar (#4)

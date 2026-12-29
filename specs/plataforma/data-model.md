@@ -1,6 +1,6 @@
 # Modelo de datos (multi-hospital)
 
-Requisitos: RF-PLAT-04, CA-PLAT-03, CA-PLAT-04, CA-PLAT-09. Motor: PostgreSQL 17 (servicio del servidor, no en el compose del repo). ORM: Drizzle (`packages/db/src/schema/*.ts`), migraciones SQL en `packages/db/migrations/`.
+Requisitos: RF-PLAT-04, CA-PLAT-03, CA-PLAT-04, CA-PLAT-09. Motor: PostgreSQL 18 (servicio del servidor, no en el compose del repo). ORM: Drizzle (`packages/db/src/schema/*.ts`), migraciones SQL en `packages/db/migrations/`.
 
 ## Reglas generales
 
@@ -79,5 +79,6 @@ Todo lo demás es agregable. Logros y justificantes los ven el titular y el equi
 
 ## Historial de cambios
 
+- 2026-12-29 — Motor PostgreSQL 18; las claves `uuid` v7 se siguen generando en la aplicación (#4)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — Cuenta global y `membership` (Q9), RBAC (Q10), mínimo un admin (Q11), alias por hospital (Q15), retiradas (Q14); sin `admin_slot` ni `reserved_admin` (#2)

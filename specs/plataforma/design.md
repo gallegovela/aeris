@@ -29,12 +29,14 @@ Servidor único Linux/Ubuntu en la UE. **Decisión del responsable (#2, 2026-12-
 | --- | --- | --- |
 | `app` | contenedor de este repo (Node 22 slim, `CMD ["node","apps/server/dist/index.js"]`), red `gvinfra` | ≤ 150 MB RSS (criterio de SP-05) |
 | `caddy` | contenedor de este repo (o el proxy existente de `gvinfra`, [PENDIENTE] Q-F), TLS y cabeceras (`X-Robots-Tag: noindex, nofollow`, HSTS) | ≤ 30 MB |
-| PostgreSQL 17 | `shared-postgres`, instancia compartida del servidor, accesible en `gvinfra`; este repo no la configura | informativo (sin objetivo; se anota en SP-05) |
+| PostgreSQL 18 | `shared-postgres`, instancia compartida del servidor, accesible en `gvinfra`; este repo no la configura | informativo (sin objetivo; se anota en SP-05) |
 | Garage | servicio del servidor, accesible en `gvinfra`; nodo único, replicación 1 | ligero |
 | copias | `cron` del host (03:00 Europe/Madrid) | puntual |
 
 Nombres de host en `gvinfra`: PostgreSQL es `shared-postgres` (decisión del responsable en #4) y Garage es `garage`. El código no los asume: van **solo** en variables de entorno (`DATABASE_URL`, `S3_ENDPOINT`).
 
+- **Versiones de los servicios** (RF-PLAT-21, #4): PostgreSQL **18** como versión mayor en todos los entornos, incluido producción (probada la 18.7); Garage probado, 2.5.0. No se exige la versión menor ni se cambia la configuración de `shared-postgres`. Las claves `uuid` v7 se siguen generando en la aplicación; no se usa `uuidv7()` de PostgreSQL.
+- **Herramientas de copia** (RF-PLAT-22, #4): `pg_dump` y `pg_restore` de la versión **18 o superior** (`pg_dump` 17 no vuelca un servidor 18). El script de copia y el de restauración comprueban `pg_dump --version` / `pg_restore --version` y salen ≠ 0 si la versión mayor es menor que 18; no basta la que traiga la distribución.
 - **Copias** (Q6): volcado diario `pg_dump -Fc` y copia del bucket con `rclone sync` (Garage habla S3; no se copia el directorio de datos con el servicio activo). Se cifran con `age` (clave en gestor de secretos), copia **fuera del servidor principal** en la UE; retención 30 días. Restauración documentada y probada: `pg_restore` en BD vacía + `rclone copy` al bucket; PP-PLAT-07 comprueba ambas.
 - **Observabilidad mínima**: `GET /api/health` (BD y almacén S3), logs JSON `pino` a stdout (nunca correo, alias, cuerpos ni tokens), contador de 5xx, alerta externa sobre `/api/health`.
 - **Secretos**: variables de entorno en un fichero `.env` no versionado (§Configuración de entorno); las plantillas `.env.example` y `.env.template` solo llevan valores ficticios; claves: `DATABASE_URL`, `SESSION_SECRET`, `FILE_ENC_KEY`, `SMTP_URL`, `APP_URL`, `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `PLATFORM_BOOTSTRAP_EMAIL` (un solo uso, ver §Arranque de plataforma). `PLATFORM_ADMIN_EMAILS`, `SEED_ADMIN_EMAILS` y `FILES_DIR` desaparecen.
@@ -137,6 +139,7 @@ La BD y el bucket configurados contienen datos de desarrollo que las pruebas no 
 #### Condiciones para 0a-2 (no cambian el código de 0a-1)
 
 - **Migraciones sin fusionar**: una migración de una rama aplicada a la BD del entorno se queda aunque la PR cambie o se rechace, y puede romper las ramas siguientes. 0a-2 debe decidir cómo aislarlas antes de aplicar ninguna (una opción: un esquema por ejecución dentro de la BD configurada, que respeta la decisión del responsable).
+- **Migraciones en PostgreSQL 18**: todavía no hay esquema, así que no está probado. 0a-2 debe comprobar que `drizzle-kit generate` y `drizzle-kit migrate` (0.31.11) funcionan contra la 18 y que un segundo `generate` no produce cambios.
 - **Planes que suponen una BD vacía**: por ejemplo, el caso `seed-once` de `hospitals` depende de que no existan roles de plataforma. 0a-2 debe revisar esos casos en los `test-plan.md` antes de abrir las líneas.
 
 ### Aislamiento de desarrollo y pruebas frente a producción (revisión #2, actualizado en #4)
@@ -299,7 +302,7 @@ Dentro de `tests`, `APP_URL=http://web:3000` la fija `docker-compose.test.yml` (
 
 Vitest con dos proyectos en la config raíz (patrones en §Playwright): `unit` (todos los `*.test.ts` salvo el de BD; sin BD) e `integration` (solo `packages/db/src/client.test.ts`). `npm test` ejecuta `unit`; `npm run test:integration` ejecuta `integration` y solo se lanza dentro de `tests` (`npm run test:stack:run -- npm run test:integration`).
 
-`client.test.ts`: con `DATABASE_URL`, `createPool` y `select 1 as ok` devuelve `ok = 1`. **No usa `skipIf` ni depende de `CI`**: si falta `DATABASE_URL`, el test falla (`expect(process.env.DATABASE_URL).toBeDefined()`).
+`client.test.ts`: con `DATABASE_URL`, `createPool` y `select 1 as ok` devuelve `ok = 1`. Un segundo test (CA-PLAT-15) ejecuta `select current_setting('server_version_num')::int as num` y exige `Math.floor(num / 10000) === 18`. **No usa `skipIf` ni depende de `CI`**: si falta `DATABASE_URL`, el test falla (`expect(process.env.DATABASE_URL).toBeDefined()`).
 
 ### Compose
 
@@ -316,7 +319,7 @@ Vitest con dos proyectos en la config raíz (patrones en §Playwright): `unit` (
 2. Esa BD, su usuario, el bucket y sus claves existen. El usuario de BD de desarrollo y pruebas **no puede ser el rol de la aplicación en producción** (si hoy `DATABASE_URL` usa ese rol, hay que crear otro usuario o CA-PLAT-10 no se cumple). La BD de desarrollo solo contiene datos ficticios, nunca una copia de producción.
 3. BD y bucket de producción creados (pueden estar vacíos).
 4. PostgreSQL concede `CONNECT` a `PUBLIC` por defecto: ejecutar `REVOKE CONNECT ON DATABASE <producción> FROM PUBLIC;` y `GRANT CONNECT ON DATABASE <producción> TO <rol de la aplicación>;` (y a los roles que lo necesiten, nunca al usuario de desarrollo o pruebas). Sin esto la sonda de aislamiento falla.
-5. Docker, compose, red `gvinfra`, `shared-postgres` y `garage` en `ionos-l1-claude`, `ionos-l1-test` e `ionos-s1-test`.
+5. Docker, compose, red `gvinfra`, `shared-postgres` (PostgreSQL 18) y `garage` en `ionos-l1-claude`, `ionos-l1-test` e `ionos-s1-test`. Producción usa también PostgreSQL 18, y el host que hace las copias tiene `pg_dump` y `pg_restore` 18 o superior.
 6. **Antes de fusionar** (`deploy.yml` se ejecuta al fusionar en `main`): en el environment `prod`, `SOURCE_APP_PATH` con el `.env` de **producción** (claves de `.env.example`); y red `gvinfra` en el runner `ionos-l1-docker`. Si faltan, el despliegue falla.
 
 ### Riesgo: ejecuciones simultáneas
@@ -370,7 +373,7 @@ Recorrido: (1) `/` → «Acceder» con enlace mágico (Mailpit en pruebas); (2) 
 
 ```
 Stack: TypeScript, Node 22, monorepo npm workspaces (apps/server Hono, apps/web React+Vite+Tailwind 4+shadcn/ui,
-packages/shared Zod+reglas, packages/db Drizzle). PostgreSQL 17 y Garage (S3) instalados en el servidor Ubuntu,
+packages/shared Zod+reglas, packages/db Drizzle). PostgreSQL 18 y Garage (S3) instalados en el servidor Ubuntu,
 fuera del docker-compose del repo, en la red Docker externa gvinfra; los contenedores del repo se unen a ella.
 Versiones exactas en package-lock.json.
 Comandos: npm ci · npm run dev · npm run lint · npm run typecheck · npm test · npx playwright test
@@ -415,9 +418,12 @@ Abiertas, con propuesta por defecto: Q-A versiones exactas sin acceso al registr
 | CA-PLAT-12 | `scripts/test-stack.test.ts` (PP-PLAT-19): copia el script a un directorio temporal con un `docker` falso en el `PATH`; sin `.env`, `DATABASE_URL` o `S3_BUCKET` ausentes o vacías (aunque estén en el shell) → sale 1 sin llamar a Docker; `.env` con cualquier nombre de BD y bucket → llama a Docker. PP-PLAT-19 comprueba además que `APP_URL` y `SMTP_URL` las fija el compose de pruebas | Vitest `unit` + script |
 | CA-PLAT-13 | `scripts/env-templates.test.ts` (PP-PLAT-20) | Vitest `unit` |
 | CA-PLAT-14 | paso `config -q` de CI y revisión estática (PP-PLAT-21) | Script |
+| CA-PLAT-15 | `packages/db/src/client.test.ts`, test de la versión mayor, y `grep` sobre `stack.md`, `data-model.md` y `design.md` (PP-PLAT-22) | Vitest `integration` + script |
+| CA-PLAT-16 | revisión estática de la regla en `design.md` (PP-PLAT-23); en 0a-2, `test:backup` (PP-PLAT-07) | Script |
 
 ## Historial de cambios
 
+- 2026-12-29 — PostgreSQL 18 y Garage 2.5.0; `pg_dump`/`pg_restore` 18 o superior; test de la versión mayor y migraciones en la 18 para 0a-2 (#4)
 - 2026-12-28 — Revisión del arquitecto: `APP_URL` y `SMTP_URL` fijadas en el compose de pruebas, `docker compose` en el despliegue, condiciones para 0a-2 y requisitos previos completados (#4)
 - 2026-12-28 — Decisión del responsable: BD y bucket del `.env` de cada entorno; desaparece la guarda de nombres; reglas para datos compartidos; la sonda exige el mismo usuario; producción en el environment `prod` (#4)
 - 2026-12-28 — Revisión del arquitecto: Playwright en la raíz, SP-05 solo sobre la app, guarda con claves duplicadas, requisitos previos, riesgo de ejecuciones simultáneas, activación de la CI (#4)

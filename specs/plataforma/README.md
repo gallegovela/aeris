@@ -32,6 +32,7 @@ Definir el diseño técnico global de AERIS (21 módulos, multi-hospital) antes 
 | 2026-12-26 | Ficheros en Garage (S3); PostgreSQL y Garage instalados en el servidor, **fuera del docker-compose del repo**, en la red Docker externa `gvinfra`, a la que se unen los contenedores del repo (también en pruebas) | M21, PLAT | Responsable (#2) |
 | 2026-12-26 | Primera cuenta de plataforma por variable de un solo uso en `db:seed`; nota de simulacro congelada con las versiones usadas; el analista propone la redacción de `CLAUDE.md` | M20, M08 | Responsable (#2) |
 | 2026-12-28 | Cada entorno tiene su base de datos y su bucket: desarrollo y pruebas usan siempre los configurados en `.env`, sin nombres fijos | PLAT, M21 | Responsable (#4) |
+| 2026-12-29 | La base de datos es PostgreSQL 18 (la del servidor, 18.7), no la 17; Garage 2.5.0 | PLAT, M21 | Responsable (#4) |
 
 ## Requisitos funcionales
 
@@ -59,6 +60,8 @@ Definir el diseño técnico global de AERIS (21 módulos, multi-hospital) antes 
 - RF-PLAT-18 — Configuración por un único `.env` no versionado: el pipeline lo copia desde `SOURCE_APP_PATH` de cada environment; plantillas versionadas `.env.template` (desarrollo y pruebas) y `.env.example` (producción). PostgreSQL es `shared-postgres` (#4).
 - RF-PLAT-19 — La rama principal se puede desplegar con `deploy.yml`: existe `docker-compose.prod.yml` (#4).
 - RF-PLAT-20 — Desarrollo y pruebas usan **siempre** la base de datos (`DATABASE_URL`) y el bucket (`S3_BUCKET`) configurados en el `.env` del entorno; ningún script, test ni plantilla exige un nombre concreto (#4).
+- RF-PLAT-21 — PostgreSQL **18** como versión mayor en todos los entornos (probada la 18.7); no se exige la versión menor. [`stack.md`](stack.md) anota las versiones probadas de PostgreSQL y de Garage (2.5.0) (#4).
+- RF-PLAT-22 — Las copias y restauraciones usan `pg_dump` y `pg_restore` de la versión 18 o superior (#4).
 
 ## Requisitos no funcionales
 
@@ -78,6 +81,8 @@ Definir el diseño técnico global de AERIS (21 módulos, multi-hospital) antes 
 - CA-PLAT-12 (#4) — Dado el `.env` de la raíz, cuando se ejecuta `test:stack:up`, entonces los contenedores usan la base de datos y el bucket configurados en ese fichero, sea cual sea su nombre; y si el fichero falta o no da valor a `DATABASE_URL` o a `S3_BUCKET`, falla antes de llamar a Docker.
 - CA-PLAT-13 (#4) — Dado el repositorio, cuando se revisan las plantillas, entonces `.env.template` y `.env.example` contienen todas las claves que exige la aplicación, sin secretos reales ni nombres fijos de base de datos o bucket, y ningún `.env` real se versiona ni entra en una imagen.
 - CA-PLAT-14 (#4) — Dado `main`, cuando `deploy.yml` combina `docker-compose.yml` y `docker-compose.prod.yml`, entonces la configuración es válida.
+- CA-PLAT-15 (#4) — Dado el `.env` del entorno, cuando las pruebas de integración consultan la versión del servidor, entonces la versión mayor es 18; y [`stack.md`](stack.md) anota 18.7 y Garage 2.5.0, sin referencias a PostgreSQL 17 como motor en las specs de plataforma.
+- CA-PLAT-16 (#4) — Dado el diseño de copias, cuando se revisa o ejecuta, entonces exige `pg_dump` y `pg_restore` 18 o superior; con una versión anterior la copia falla. La ejecución se comprueba con PP-PLAT-07 en 0a-2.
 
 ## [PENDIENTE]
 
@@ -90,6 +95,7 @@ Q9–Q17 **ya no son pendientes** (decididas). Quedan, con propuesta por defecto
 
 ## Historial de cambios
 
+- 2026-12-29 — PostgreSQL 18 y Garage 2.5.0: RF-PLAT-21/22 y CA-PLAT-15/16 (#4)
 - 2026-12-28 — RF-PLAT-16: `APP_URL` y `SMTP_URL` fijas en el stack de pruebas (#4)
 - 2026-12-28 — Desarrollo y pruebas usan la BD y el bucket del `.env` de cada entorno: RF-PLAT-20, RNF-PLAT-05; cambian CA-PLAT-10, 12 y 13 (#4)
 - 2026-12-28 — RNF-PLAT-01 limita solo la app; CA-PLAT-12 cubre claves duplicadas (#4)
