@@ -1,4 +1,4 @@
-// Límite de solicitudes de enlace (RF-AUT-08). Las rechazadas también cuentan.
+// Límites de las rutas de acceso (RF-AUT-08, 24). Las rechazadas también cuentan.
 import { countRateHit } from "@aeris/db";
 import type { AppDeps } from "../app.js";
 import { hashToken } from "./tokens.js";
@@ -19,4 +19,22 @@ export async function allowMagicLink(
   if (byIp > perIp) return "ip";
   const emailKey = `email:${hashToken(input.email.toLowerCase())}`;
   return (await countRateHit(db, emailKey, now, windowMs)) <= perEmail ? null : "correo";
+}
+
+/** Más altos que los del enlace: un hospital sale a Internet por una sola IP. */
+export const OIDC_LIMITS = {
+  providers: 600,
+  start: 100,
+  callback: 100,
+  windowMs: 3_600_000,
+} as const;
+
+export async function allowOidc(
+  db: AppDeps["db"],
+  kind: "providers" | "start" | "callback",
+  ip: string,
+  now: Date,
+): Promise<boolean> {
+  const hits = await countRateHit(db, `oidc-${kind}:${hashToken(ip)}`, now, OIDC_LIMITS.windowMs);
+  return hits <= OIDC_LIMITS[kind];
 }
