@@ -2,7 +2,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import { expect, type Page, test } from "@playwright/test";
 import { line } from "./support/access";
-import { inviteToValme, uniqueEmail } from "./support/db";
+import { addValmeMember, inviteToValme, uniqueEmail } from "./support/db";
 
 const APP = "http://localhost:3100";
 
@@ -74,6 +74,17 @@ test.describe("con un proveedor añadido por configuración", () => {
 
     await expect(page).toHaveURL(/\/acceso\/perfil$/);
     await expect(line(page, "Te han invitado como")).toBeVisible();
+  });
+
+  // Cubre: CA-NAV-17
+  test("un miembro activo entra con el proveedor y llega a Inicio", async ({ page }) => {
+    const email = uniqueEmail("sso-miembro");
+    await addValmeMember(email);
+    await goToProvider(page);
+    await page.getByLabel("Correo").fill(email);
+    await page.getByRole("button", { name: "Autorizar" }).click();
+
+    await expect(page).toHaveURL(/\/inicio$/);
   });
 
   // Cubre: CA-AUT-32

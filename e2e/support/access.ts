@@ -43,8 +43,13 @@ export async function askForLink(
 export async function enter(page: Page, url: string): Promise<void> {
   await page.goto(url);
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  // Con datos pendientes se llega a otra pantalla, que también permite salir.
-  await expect(page.getByRole("button", { name: "Cerrar sesión" })).toBeVisible();
+  // Con datos o invitación pendientes se llega a otra pantalla.
+  await expect(page).toHaveURL(/\/(inicio|completar-datos|acceso\/perfil)$/);
+}
+
+/** Menú de sesión y perfil de la barra superior (escritorio). */
+export async function openUserMenu(page: Page): Promise<void> {
+  await page.getByRole("button", { name: /^Menú de usuario:/ }).click();
 }
 
 export async function signIn(page: Page, request: APIRequestContext, email: string) {
