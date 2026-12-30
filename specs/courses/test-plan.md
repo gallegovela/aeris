@@ -156,7 +156,7 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
 ### PP-CUR-16 — Invitar: usuario creado, alias, segundo curso, límite y aviso fallido
 - **Cubre**: CA-CUR-14, CA-CUR-17, CA-CUR-19, CA-CUR-25 · **Tipo**: Vitest + BD
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/course-invite.int.test.ts --reporter=verbose`
-- **Resultado esperado**: salida 0, sin omitidos; incluye «crea el usuario», «alias repetido», «a la vez», «segundo curso», «aviso fallido», «límite» y «sin datos en el log».
+- **Resultado esperado**: salida 0, sin omitidos; incluye «crea el usuario», «alias repetido», «a la vez», «segundo curso», «ampliar tras el tope», «aviso fallido», «límite» y «sin datos en el log».
 
 ### PP-CUR-17 — Alcance, listas y privacidad del panel
 - **Cubre**: CA-CUR-15, CA-CUR-16, CA-CUR-21, CA-CUR-23 · **Tipo**: Vitest
@@ -170,17 +170,17 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
 - **Pasos**:
   1. `npm run test:stack:run -- npx vitest run apps/server/test/invitation-accept.int.test.ts --reporter=verbose`
   2. `npm run test:stack:run -- npx vitest run packages/shared/src/course.test.ts -t "curso de una invitación"`
-- **Resultado esperado**: salida 0 en ambos; el primero incluye «alias propuesto», «dos cursos», «aniversario antes de aceptar» y «alias ocupado al aceptar».
+- **Resultado esperado**: salida 0 en ambos; el primero incluye «alias propuesto», «dos cursos», «aniversario antes de aceptar», «aniversario que junta residente y tutor» y «alias ocupado al aceptar».
 
 ### PP-CUR-19 — Inscripción directa de un miembro
 - **Cubre**: CA-CUR-20 · **Tipo**: Vitest + BD
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/course-enroll.int.test.ts --reporter=verbose`
-- **Resultado esperado**: salida 0, sin omitidos; incluye «inscribe», «no válida», «suspendido» y «tutor».
+- **Resultado esperado**: salida 0, sin omitidos; incluye «inscribe», «no válida», «suspendido» (el administrador recibe `MemberSuspended`) y «tutor» (ante un miembro activo o suspendido recibe `MemberNeedsAdmin`).
 
 ### PP-CUR-20 — Retirar invitaciones
 - **Cubre**: CA-CUR-22 · **Tipo**: Vitest + BD
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/invitation-withdraw.int.test.ts --reporter=verbose`
-- **Resultado esperado**: salida 0, sin omitidos; incluye «un curso», «borra el usuario», «conserva el usuario» y «ajena».
+- **Resultado esperado**: salida 0, sin omitidos; incluye «un curso», «dos filas», «borra el usuario», «conserva el usuario» y «ajena».
 
 ### PP-CUR-21 — Migración: cuentas de las invitaciones activas
 - **Cubre**: CA-CUR-26 · **Tipo**: Vitest + BD
@@ -213,3 +213,4 @@ La hace el workflow.
 - 2026-12-29 — Creado (#13)
 - 2026-12-29 — Revisión del arquitecto: PP-CUR-13; PP-CUR-05 y 10 ampliados (#13)
 - 2026-12-30 — Panel, invitaciones y alumnos: PP-CUR-14..22; PP-CUR-02 y 04 piden nombre y apellidos (#20)
+- 2026-12-30 — Revisión del arquitecto: PP-CUR-16, 18, 19 y 20 ampliados (#20)

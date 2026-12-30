@@ -59,7 +59,7 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 - **Cubre**: CA-PER-10 · **Tipo**: Vitest + BD
 - **Precondiciones**: ninguna (se ejecuta en la PR de #20, junto con [courses/test-plan](../courses/test-plan.md)).
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/profile.int.test.ts --reporter=verbose`
-- **Resultado esperado**: salida 0, sin omitidos; incluye «nombre y alias», «alias repetido» y «suspendido».
+- **Resultado esperado**: salida 0, sin omitidos; incluye «nombre y alias», «alias repetido» y «suspendido» (con `alias`, 403 `ProfileNotActive`; solo nombre y apellidos, 204).
 
 ### PP-PER-10 — Datos en el primer acceso y «Mi perfil»
 - **Cubre**: CA-PER-11, CA-PER-10 · **Tipo**: Vitest + Playwright
@@ -67,7 +67,7 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 - **Pasos**:
   1. `npm run test:stack:run -- npx vitest run packages/shared/src/person.schema.test.ts -t "paso pendiente"`
   2. `npm run test:stack:run -- npx playwright test e2e/profile.spec.ts`
-- **Resultado esperado**: salida 0 en ambos, sin omitidos en el segundo; incluye «completa sus datos», «mi perfil» y «390».
+- **Resultado esperado**: salida 0 en ambos, sin omitidos en el segundo; incluye «completa sus datos», «mi perfil» y «390»; «paso pendiente» cubre la cuenta sin nombres con invitación y solo una membresía suspendida (`accept`).
 
 ## Comprobaciones manuales
 

@@ -310,9 +310,10 @@ Sin dependencias npm nuevas. **Una sola PR**, por capas en el orden del plan.
 | `account.first_name? text`, `account.last_name? text` | `full_name` no se toca (sin uso) |
 | `invitation.alias? text` | `check invitation_alias_ck` (`alias is null or char_length(alias) between 2 and 30`); índice único `invitation_hospital_id_alias_uq (hospital_id, lower(alias)) where revoked_at is null and used_at is null` |
 | `invitation.join_date? date` | fecha de incorporación del residente; nula si no concede «residente» (lo garantiza el servicio) |
-| `invitation_course.granted_on date not null default current_date` | día en que `course_id` era el curso concedido |
+| `invitation_course.granted_on date not null default (now() at time zone 'Europe/Madrid')::date` | día (en Madrid) en que `course_id` era el curso concedido. El servicio envía siempre `madridToday`; el valor por defecto **no** usa `current_date` (zona de la BD) |
+| PK de `invitation_course` | pasa a `(invitation_id, course_id, role)` (`invitation_course_pk`): tras un aniversario, las filas de residente y de tutor pueden coincidir en el mismo curso |
 
-- `0005`: generada con `npm run db:generate` (solo añadidos).
+- `0005`: generada con `npm run db:generate` (columnas, `check`, índice y cambio de la PK). Revisar que el SQL borra `invitation_course_pk` antes de crearla de nuevo con las tres columnas.
 - `0006`: `npm run db:generate -- --custom --name invitation_accounts`:
 
 ```sql
@@ -339,7 +340,7 @@ export function invitedCourseId(item: InvitedCourse, joinDate: string | null, co
 
 - `invitedStoredCourseId`: `role != "resident"` → `courseId`; si no, `courseIdAtJoin(courseId, joinDate, courses, grantedOn) ?? courseId`.
 - `invitedCourseId`: `role != "resident"` → `courseId`; si no, `currentCourseId(invitedStoredCourseId(…), joinDate, courses, today)`.
-- **Rebase** (antes de modificar una invitación pendiente): cada fila pasa a `{ courseId: invitedCourseId(…, today), grantedOn: today }`. Representa lo mismo y evita chocar con la PK `(invitation_id, course_id)`.
+- **Rebase** (antes de modificar una invitación pendiente): cada fila pasa a `{ courseId: invitedCourseId(…, today), grantedOn: today }`. Representa lo mismo. El rebase puede dejar una fila de residente y otra de tutor en el mismo curso: la PK incluye `role` para admitirlo (al aceptar, ampliar o retirar).
 
 ### Permisos (`shared/permissions.ts`)
 
@@ -362,7 +363,11 @@ export const personNameSchema;  // string, trim, 1..80 puntos de código
 export const profileUpdateSchema = z.strictObject({
   firstName: personNameSchema, lastName: personNameSchema, alias: aliasSchema.optional() });
 export type ProfileUpdate = z.infer<typeof profileUpdateSchema>;
-/** "accept": sin nombres, sin membresías y con invitación; "complete": sin nombres en otro caso. */
+/**
+ * `null` si la cuenta tiene nombre y apellidos. Si falta alguno:
+ * "accept" si `invitations` no está vacío y ninguna de `memberships` está `active`
+ * (incluye no tener membresías o tenerlas solo suspendidas); "complete" en otro caso.
+ */
 export function pendingProfileStep(me: MeResponse): "accept" | "complete" | null;
 
 // auth.schema.ts
@@ -401,7 +406,7 @@ export const enrollResultSchema = z.object({ enrollmentId: z.uuid() });
 | `POST /api/courses/{courseId}/invitations` | `course.manage` · `staff` | 201 `inviteResultSchema`; 403; 404; 409 `AliasTaken`/`EnrollmentConflict`/`InvitationExists`/`MemberExists`/`MemberNeedsAdmin`/`MemberSuspended`; 422 `ValidationError`/`CourseMismatch`; 429 |
 | `DELETE /api/courses/{courseId}/invitations/{invitationId}` | `course.manage` · `staff` | 204; 403; 404 |
 | `POST /api/courses/{courseId}/enrollments` | `enrollment.create` · `staff` | 201 `enrollResultSchema`; 403; 404; 409 `EnrollmentConflict`/`MemberSuspended`; 422 |
-| `PATCH /api/me/profile` | `session` · `self` | 204; 401; 403 `ProfileNotActive`/`Forbidden`; 409 `AliasTaken`/`NoActiveHospital`; 422 |
+| `PATCH /api/me/profile` | `session` · `self` | 204; 401; 403 `ProfileNotActive` (solo si se envía `alias`)/`Forbidden`; 409 `AliasTaken`/`NoActiveHospital`; 422 |
 
 `courseId` e `invitationId` se validan como `z.uuid()` en `request.params`.
 
@@ -411,7 +416,7 @@ export const enrollResultSchema = z.object({ enrollmentId: z.uuid() });
 | --- | --- | --- |
 | `MemberExists` (nuevo) | 409 | Esa persona ya es miembro del hospital. Inscríbela directamente en el curso. |
 | `MemberNeedsAdmin` (nuevo) | 409 | Esa persona ya es miembro del hospital. Pide al administrador que la inscriba. |
-| `MemberSuspended` (nuevo) | 409 | Esa persona está suspendida en el hospital. |
+| `MemberSuspended` (nuevo; solo lo recibe un administrador) | 409 | Esa persona está suspendida en el hospital. |
 | `InvitationExists` (nuevo) | 409 | Ese correo ya tiene una invitación pendiente. Pide al administrador que añada el curso. |
 | `AlreadyMember` (cambia) | 409 | Ya tienes un perfil en ese hospital. |
 | `CourseMismatch` (cambia) | 422 | La fecha de incorporación no encaja con ese curso. |
@@ -479,15 +484,15 @@ El hospital y la membresía salen **siempre** del actor. El curso se busca en `f
 
 1. Curso del hospital → `canInvite(actor, { admin: false, courses: [candidato] })` falso → `Forbidden`.
 2. `countRateHit("invite:<membershipId>")` > 60 → `RateLimited`.
-3. En **una** transacción, en este orden: `lockAccountEmail`; `lockInvitation`; `findMemberByEmail` → si existe: suspendido → `MemberSuspended`; actor administrador → `MemberExists`; si no, `MemberNeedsAdmin`.
+3. En **una** transacción, en este orden: `lockAccountEmail`; `lockInvitation`; `findMemberByEmail` → si existe: actor **no** administrador → `MemberNeedsAdmin`, esté activo o suspendido (no se le revela la suspensión); actor administrador → `MemberSuspended` si está suspendido, si no `MemberExists`.
 4. Con invitación pendiente y actor no administrador que no la creó → `InvitationExists`.
 5. `isAliasTaken(…, invitación?.id)` → `AliasTaken`.
-6. `joinDate = input.joinDate ?? invitación?.joinDate ?? null`. Rebase de las filas existentes (con su fecha anterior). `enrollmentConflict(invitación?.isAdmin ?? false, filas, candidato)` → `EnrollmentConflict`. Alguna fila de residente (incluido el candidato) con `courseIdAtJoin(…, joinDate, …, today) === null` → `CourseMismatch`. Sin filas de residente, `joinDate = null`.
-7. `ensureAccount`; `insertInvitation` o `updateInvitation` (alias y fecha); `replaceInvitationCourses`; `recordAudit` (`invitation.create` o `invitation.extend`, `target` = id de la invitación).
+6. `joinDate = input.joinDate ?? invitación?.joinDate ?? null`. Rebase de las filas existentes (con su fecha anterior). `enrollmentConflict(invitación?.isAdmin ?? false, filas, candidato)` → `EnrollmentConflict`. `CourseMismatch` si `courseIdAtJoin(…, joinDate, …, today) === null` en: el candidato, si es de residente; y las filas de residente ya existentes **solo** si la petición cambia la fecha (`input.joinDate` presente y distinta de `invitación.joinDate`). Sin ese cambio las existentes no se comprueban: un residente que ya topó en el último curso hace años daría un falso rechazo. Sin filas de residente, `joinDate = null`.
+7. `ensureAccount`; `insertInvitation` o `updateInvitation` (alias y fecha); `replaceInvitationCourses` (`grantedOn = madridToday(now)` en todas las filas); `recordAudit` (`invitation.create` o `invitation.extend`, `target` = id de la invitación).
 8. Violación de `invitation_hospital_id_alias_uq` → `AliasTaken`; de `invitation_hospital_id_email_uq` → `InvitationExists`.
 9. **Fuera** de la transacción, `sendNotice` → `emailSent`.
 
-**Retirar** (una transacción): `findInvitation` (para saber el correo) → `lockAccountEmail` → `lockInvitationById`; no hay, o el actor no es administrador ni quien la creó → `NotFound`. Rebase; fila cuyo curso sea `courseId`, si no hay → `NotFound`; `canInvite` de esa fila falso → `Forbidden`. `replaceInvitationCourses` con el resto. Sin resto y sin `isAdmin`: `updateInvitation({ revokedAt })` y `deleteUnusedAccount` (audita `account.delete` si borra). Sin filas de residente: `joinDate = null`. Audita `invitation.withdraw`.
+**Retirar** (una transacción): `findInvitation` (para saber el correo) → `lockAccountEmail` → `lockInvitationById`; no hay, o el actor no es administrador ni quien la creó → `NotFound`. Rebase; filas cuyo curso sea `courseId` (pueden ser dos: residente y tutor, tras un aniversario), si no hay → `NotFound`. Se quitan las que el actor puede conceder (`canInvite` de cada fila): el administrador, ambas; el tutor, solo la de residente; si no puede quitar ninguna → `Forbidden`. `replaceInvitationCourses` con el resto. Sin resto y sin `isAdmin`: `updateInvitation({ revokedAt })` y `deleteUnusedAccount` (audita `account.delete` si borra). Sin filas de residente: `joinDate = null`. Audita `invitation.withdraw`.
 
 **Inscribir a un miembro** (una transacción): `findMemberByEmail` → no hay → `NotFound`; suspendido → `MemberSuspended`. Residente: `courseIdAtJoin(courseId, joinDate ?? null, …, today)`, `null` → `CourseMismatch`. `addEnrollment` (lanza `EnrollmentConflict`; una violación de `enrollment_resident_uq` o `enrollment_tutor_uq` se traduce igual). Audita `enrollment.create`.
 
@@ -497,7 +502,7 @@ El hospital y la membresía salen **siempre** del actor. El curso se busca en `f
 - Cada fila: residente → `invitedStoredCourseId(fila, invitation.joinDate, …)` con `invitation.joinDate`; tutor → su curso, sin fecha. Desaparece `input.joinDate`.
 - En la misma transacción: `updateAccountNames`, `createMember` con `input.alias`, rebase y `replaceInvitationCourses` (la lista de aceptadas muestra el curso del día de aceptación), `markInvitationUsed`.
 
-**Perfil** (`PATCH /api/me/profile`): cuenta inexistente → `Unauthenticated`. Con `actor.membership` no activa → `ProfileNotActive`. Con `alias` y sin membresía → `NoActiveHospital` si `needsHospitalChoice`, si no `Forbidden`. En una transacción: `updateAccountNames` y, con alias, `updateAlias`; violación de `membership_hospital_id_alias_uq` → `AliasTaken`.
+**Perfil** (`PATCH /api/me/profile`): cuenta inexistente → `Unauthenticated`. Nombre y apellidos son de la cuenta: se guardan aunque la membresía del actor no esté activa o no la haya. Con `alias` y `actor.membership` no activa → `ProfileNotActive` (no se guarda nada). Con `alias` y sin membresía → `NoActiveHospital` si `needsHospitalChoice`, si no `Forbidden`. En una transacción: `updateAccountNames` y, con alias, `updateAlias`; violación de `membership_hospital_id_alias_uq` → `AliasTaken`.
 
 **Alias:** la unicidad entre miembros la garantiza su índice y la de invitaciones pendientes, el suyo. Una invitación pendiente **no** reserva el alias frente a un miembro que lo cambia o a otro invitado que acepta: el invitado que lo encuentre ocupado elige otro (409 al aceptar).
 
@@ -518,7 +523,7 @@ Textos y etiquetas exactos (los usa el e2e). Formularios con `react-hook-form` +
 | `/cursos/$courseId` | secciones «Alumnos», «Invitaciones» e «Invitar». 403/404 → su mensaje |
 
 - Alumnos: alias, estado («Activo»/«Suspendido») y, si llegan, nombre, apellidos y correo. Sin alumnos: «Sin alumnos».
-- Invitaciones: correo, alias, «Residente»/«Tutor», «Pendiente»/«Aceptada»; si `withdrawable`, «Retirar» y después «Confirmar retirada». Sin ninguna: «Sin invitaciones».
+- Invitaciones (una tarjeta por elemento, con `key` = `id` + `role`: una invitación puede salir dos veces): correo, alias, «Residente»/«Tutor», «Pendiente»/«Aceptada»; si `withdrawable`, «Retirar» y después «Confirmar retirada». Sin ninguna: «Sin invitaciones».
 - Invitar: «Correo», «Alias», «Rol» (solo administradores; el tutor envía `resident`), «Fecha de incorporación (opcional)» (solo rol residente), «Enviar invitación». Éxito: «Invitación enviada.» o «Invitación creada, pero no se ha podido enviar el correo.». Error: su mensaje; con `MemberExists`, además el botón «Inscribir en este curso» → «Inscrito en el curso.».
 - Tras cada operación se invalidan las consultas del curso; tras guardar el perfil, `ME_KEY`.
 
@@ -540,20 +545,21 @@ Del cliente solo llegan el curso, el correo, el alias, el rol y la fecha; hospit
 
 | CA | Test (el nombre debe contener) | Tipo |
 | --- | --- | --- |
-| CA-CUR-02, 18, 19, 24; CA-CUR-03 | `apps/server/test/invitation-accept.int.test.ts` («residente de R2», «alias propuesto», «dos cursos», «aniversario antes de aceptar», «no admite rol» —incluye `joinDate`—, «alias ocupado al aceptar») | Vitest + BD |
-| CA-CUR-14, 17, 19, 25 | `apps/server/test/course-invite.int.test.ts` («crea el usuario», «alias repetido», «a la vez», «segundo curso», «aviso fallido», «límite», «sin datos en el log») | Vitest + BD + Mailpit |
+| CA-CUR-02, 18, 19, 24; CA-CUR-03 | `apps/server/test/invitation-accept.int.test.ts` («residente de R2», «alias propuesto», «dos cursos», «aniversario antes de aceptar», «aniversario que junta residente y tutor» —invitado como residente de R1 con fecha y tutor de R2; acepta tras el aniversario: 201 con ambas inscripciones en R2—, «no admite rol» —incluye `joinDate`—, «alias ocupado al aceptar») | Vitest + BD |
+| CA-CUR-14, 17, 19, 25 | `apps/server/test/course-invite.int.test.ts` («crea el usuario», «alias repetido», «a la vez», «segundo curso», «ampliar tras el tope» —residente de R5 con incorporación de hace más de cinco años: añadirle tutor de R4 sin fecha responde 201—, «aviso fallido», «límite», «sin datos en el log») | Vitest + BD + Mailpit |
 | CA-CUR-15, 16, 21, 23 | `apps/server/test/course-panel.int.test.ts` («alcance del panel», «residente sin acceso», «alumnos», «lista de invitaciones», «sin datos de alumnos») | Vitest + BD |
-| CA-CUR-20 | `apps/server/test/course-enroll.int.test.ts` («inscribe», «no válida», «suspendido», «tutor») | Vitest + BD |
-| CA-CUR-22 | `apps/server/test/invitation-withdraw.int.test.ts` («un curso», «borra el usuario», «conserva el usuario», «ajena») | Vitest + BD |
+| CA-CUR-20 | `apps/server/test/course-enroll.int.test.ts` («inscribe», «no válida», «suspendido» —al administrador, `MemberSuspended`—, «tutor» —al invitar a un miembro activo o suspendido recibe `MemberNeedsAdmin`—) | Vitest + BD |
+| CA-CUR-22 | `apps/server/test/invitation-withdraw.int.test.ts` («un curso», «dos filas» —residente y tutor juntas en el curso: el tutor quita solo la de residente y el administrador las dos—, «borra el usuario», «conserva el usuario», «ajena») | Vitest + BD |
 | CA-CUR-26 | `packages/db/src/accounts-migration.int.test.ts` (migra hasta `0004`, inserta invitaciones activa, usada, retirada y una con cuenta previa; migra entera) | Vitest + BD |
 | CA-CUR-24 (puro) | `packages/shared/src/course.test.ts` («curso de una invitación») | unit |
 | CA-CUR-15 (puro) | `packages/shared/src/permissions.test.ts` («cursos gestionados») | unit |
-| CA-PER-10 | `apps/server/test/profile.int.test.ts` («nombre y alias», «alias repetido», «suspendido») | Vitest + BD |
-| CA-PER-11 | `packages/shared/src/person.schema.test.ts` («paso pendiente») y `e2e/profile.spec.ts` («completa sus datos», «mi perfil», «390») | unit + Playwright |
+| CA-PER-10 | `apps/server/test/profile.int.test.ts` («nombre y alias», «alias repetido», «suspendido» —con `alias`, 403 `ProfileNotActive` y nada cambia; solo nombre y apellidos, 204—) | Vitest + BD |
+| CA-PER-11 | `packages/shared/src/person.schema.test.ts` («paso pendiente», incluido: sin nombres, con invitación y solo una membresía suspendida → `accept`) y `e2e/profile.spec.ts` («completa sus datos», «mi perfil», «390») | unit + Playwright |
 | CA-CUR-14, 18, 21 (pantallas) | `e2e/courses.spec.ts` («invitar y aceptar», «tutor», «390») | Playwright |
 
 ## Historial de cambios
 
 - 2026-12-30 — Panel del curso, invitaciones, alumnos, perfil y primer acceso (#20)
+- 2026-12-30 — Revisión del arquitecto: PK de `invitation_course` con `role`, nombres editables con membresía suspendida, `CourseMismatch` al ampliar, suspensión oculta al tutor y `granted_on` en Europe/Madrid (#20)
 - 2026-12-29 — Creado (#13)
 - 2026-12-29 — Revisión del arquitecto: exclusión del curso propio del alcance del tutor, orden de generación de migraciones y casos de aislamiento (#13)
