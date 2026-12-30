@@ -26,7 +26,7 @@ Depende de: [auth](../auth/README.md), [layout](../layout/README.md)
 - CA-POR-02 — Dados los estados de RF-POR-02, cuando abre `/`, entonces el botón y el estado son los de la tabla (#26).
 - CA-POR-03 — Dado un móvil de 390 px, entonces la portada no desborda (#26).
 - CA-POR-04 — Dado un visitante, cuando abre `/`, entonces ve la portada con «Quiénes somos», y «Entrar al campus» lleva al acceso sin hacer llamadas privadas (#26).
-- CA-POR-05 — Dado un usuario con sesión, cuando abre `/`, entonces ve «Sesión iniciada · {rol}» y «Entrar al campus» lleva a `/inicio` (#26).
+- CA-POR-05 — Dado un usuario con sesión y membresía activa o rol de plataforma, cuando abre `/`, entonces ve «Sesión iniciada · {rol}» (sin rol, «Sesión iniciada») y «Entrar al campus» lleva a `/inicio`. Los demás usuarios con sesión siguen la tabla de RF-POR-02 (#26).
 
 ## Fuera de alcance
 
@@ -37,3 +37,4 @@ Fotografía y logotipo de Valme del cliente; portada por hospital.
 - 2026-12-25 — Creado (#2)
 - 2026-12-29 — Sin estados pendiente ni rechazado: RF-POR-02, CA-POR-02 (#13)
 - 2026-12-30 — Destino `/inicio`, recursos por defecto, CA-POR-03 cambiado, CA-POR-04 y 05 (#26)
+- 2026-12-30 — Revisión del arquitecto: CA-POR-05 coherente con la tabla de RF-POR-02 (#26)

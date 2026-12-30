@@ -73,7 +73,7 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 ### PP-NAV-10 — Barra superior en escritorio
 - **Cubre**: CA-NAV-12, CA-NAV-15 · **Tipo**: Playwright
 - **Pasos**: `npm run test:stack:run -- npx playwright test e2e/layout.spec.ts -g "barra superior"`
-- **Resultado esperado**: salida 0; hospital y menú de usuario en la cabecera, con «Mi perfil» y «Cerrar sesión»; ni en `/inicio`, `/cursos` ni `/mi-perfil` hay «Vista de residente» ni campana.
+- **Resultado esperado**: salida 0; hospital y menú de usuario en la cabecera, con «Mi perfil» y «Cerrar sesión»; el menú se despliega bajo su botón, junto al borde derecho; ni en `/inicio`, `/cursos` ni `/mi-perfil` hay «Vista de residente» ni campana.
 
 ### PP-NAV-11 — Móvil
 - **Cubre**: CA-NAV-13 · **Tipo**: Playwright
@@ -97,7 +97,7 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 - **Pasos**:
   1. `npm run test:stack:run -- npx vitest run apps/server/test/oidc.int.test.ts`
   2. `npm run test:stack:run -- npx playwright test e2e/login.spec.ts e2e/profile.spec.ts e2e/sso.spec.ts`
-- **Resultado esperado**: salida 0.
+- **Resultado esperado**: salida 0 en ambos, sin pruebas omitidas. El paso 1 comprueba `location: "/inicio"`. En el paso 2, cuatro pruebas terminan comprobando que la URL acaba en `/inicio` ([diseño](design.md#entradas-ca-nav-17)): «el administrador sembrado» (enlace por correo), «llega a Inicio» (proveedor externo), «invitado residente» (aceptar invitación) y «completa sus datos» (completar datos). Además, «el administrador sembrado» comprueba que, tras cerrar sesión, no aparece «Sesión iniciada» y `/inicio` lleva a `/acceso`.
 
 ## Comprobaciones manuales
 
@@ -115,3 +115,4 @@ La hace el workflow.
 - 2026-12-26 — PP-NAV-06/07 (Q9, Q10) (#2)
 - 2026-12-29 — `db:seed:test` y URL `aeris-web` (#6)
 - 2026-12-30 — PP-NAV-08..14, G2..G4; PP-NAV-05 pasa a Vitest; retirados PP-NAV-01, 02, 04 y 07 (#26)
+- 2026-12-30 — Revisión del arquitecto: PP-NAV-10 y 14 precisan el resultado esperado (#26)

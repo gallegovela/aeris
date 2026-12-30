@@ -27,7 +27,7 @@ Orden de evaluación: `null` → `/acceso`, sin estado; membresía activa en `me
 
 La página: mientras `useMe()` está pendiente, `cta` es `undefined` (sin botón ni estado); con error, el de visitante. `accessTo` es `/inicio` si hay `me.data`, y `/acceso` en otro caso.
 
-«Quiénes somos» de la cabecera es `<a href="#quienes-somos">`. El *hero* va en dos columnas en `desk:` (texto sobre `bg-success-soft` a la izquierda, `HeroArt` a la derecha) y apilado en móvil. Antetítulo con línea `bg-accent`; «para residentes» en cursiva `text-primary`.
+«Quiénes somos» de la cabecera es `<a href="#quienes-somos">`. Como en la captura, «Acceder» lleva el icono `Lock` y el botón «Entrar al campus» el icono `GraduationCap` (`lucide-react`, `aria-hidden`; no cambian el nombre accesible). El *hero* va en dos columnas en `desk:` (texto sobre `bg-success-soft` a la izquierda, `HeroArt` a la derecha) y apilado en móvil. Antetítulo con línea `bg-accent`; «para residentes» en cursiva `text-primary`.
 
 ## Textos (`content/landing.ts`)
 
@@ -60,3 +60,4 @@ Sin errores propios; si `/api/me` falla con 5xx se muestra el modo visitante.
 - 2026-12-25 — Creado (#2)
 - 2026-12-29 — `landingCta` sin pendiente ni rechazado (#13)
 - 2026-12-30 — Portada completa: `landingCta`, textos, ilustración propia (#26)
+- 2026-12-30 — Revisión del arquitecto: iconos de «Acceder» y «Entrar al campus» (#26)

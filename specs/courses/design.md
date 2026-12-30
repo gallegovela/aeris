@@ -240,8 +240,8 @@ export const meResponseSchema = z.object({
 
 ## Web
 
-- `/`: con membresía activa, una línea (`<p>`) por concesión: «Administrador», «Residente · R2 · Cirugía General y Digestiva», «Tutor · R1 · Cirugía General y Digestiva»; sin ninguna, «Sin cursos asignados». Suspendida: «Acceso no disponible». Desaparece «Solicitud pendiente». Si `invitations` no está vacío: botón «Crear mi perfil».
-- `/acceso/perfil`: selector de hospital si hay varias invitaciones; bloque de solo lectura «Te han invitado como» con las mismas líneas; «Alias»; «Fecha de incorporación (opcional)» solo si concede «residente»; botón «Crear mi perfil» (`<button type="submit">`) → `/`. Sin campos de rol ni de curso. `react-hook-form` + `zodResolver(acceptInvitationSchema)`; no registrar campos que no estén en el esquema.
+- `/inicio` ([layout](../layout/design.md) §Inicio, #26): con membresía activa, una línea (`<p>`) por concesión: «Administrador», «Residente · R2 · Cirugía General y Digestiva», «Tutor · R1 · Cirugía General y Digestiva»; sin ninguna, «Sin cursos asignados». Suspendida: «Acceso no disponible». Desaparece «Solicitud pendiente». Si `invitations` no está vacío: botón «Crear mi perfil».
+- `/acceso/perfil`: selector de hospital si hay varias invitaciones; bloque de solo lectura «Te han invitado como» con las mismas líneas; «Alias»; «Fecha de incorporación (opcional)» solo si concede «residente»; botón «Crear mi perfil» (`<button type="submit">`) → `/inicio`. Sin campos de rol ni de curso. `react-hook-form` + `zodResolver(acceptInvitationSchema)`; no registrar campos que no estén en el esquema.
 
 ## Seed de pruebas
 
@@ -559,7 +559,7 @@ Del cliente solo llegan el curso, el correo, el alias, el rol y la fecha; hospit
 
 ## Historial de cambios
 
-- 2026-12-30 — `AppNav` lo sustituye el menú de `layout`; `/` no redirige (#26)
+- 2026-12-30 — `AppNav` lo sustituye el menú de `layout`; `/` no redirige; los roles y cursos se ven en `/inicio` y aceptar la invitación lleva allí (#26)
 - 2026-12-30 — Panel del curso, invitaciones, alumnos, perfil y primer acceso (#20)
 - 2026-12-30 — Revisión del arquitecto: PK de `invitation_course` con `role`, nombres editables con membresía suspendida, `CourseMismatch` al ampliar, suspensión oculta al tutor y `granted_on` en Europe/Madrid (#20)
 - 2026-12-29 — Creado (#13)

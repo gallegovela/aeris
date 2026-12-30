@@ -555,10 +555,10 @@ No se inventa ningún dato legal.
 
 | Ruta | Contenido |
 | --- | --- |
-| `/` | Título «AERIS». Sin sesión: enlace «Entrar al campus» → `/acceso`. Con sesión: «Sesión iniciada», hospital y una línea por concesión («Administrador», «Residente · R2 · Cirugía General y Digestiva», «Tutor · …»; sin ninguna, «Sin cursos asignados»; «Plataforma» para el rol de plataforma) o «Acceso no disponible» si está suspendida; «Elige un hospital» si `membership` es nulo y hay varias membresías activas; un botón por hospital activo (su texto es el nombre del hospital) si hay varios; «Crear mi perfil» → `/acceso/perfil` si `invitations` no está vacío; «Cerrar sesión» |
+| `/`, `/inicio` | `/` es la portada ([landing](../landing/design.md)); el estado de la sesión se muestra en `/inicio` ([layout](../layout/design.md) §Inicio) (#26) |
 | `/acceso` | campo «Correo» y botón «Enviar enlace»; después «Revisa tu correo» («Si tu correo tiene acceso, te hemos enviado un enlace. Caduca en 15 minutos.»). 429 → su mensaje |
-| `/acceso/entrar` | lee `#token=` al montar (estado inicial perezoso), lo quita con `history.replaceState` y muestra el botón **«Entrar»**. **No llama a la API hasta que se pulsa.** Éxito → `/`. Sin token o 400 → mensaje de `InvalidToken` y enlace a `/acceso` |
-| `/acceso/perfil` | requiere sesión (401 → `/acceso`); selector de hospital si hay varias `invitations`; «Te han invitado como» (solo lectura); «Alias»; «Fecha de incorporación (opcional)» solo si concede «residente»; «Crear mi perfil» → `/` ([courses](../courses/design.md) §Web) |
+| `/acceso/entrar` | lee `#token=` al montar (estado inicial perezoso), lo quita con `history.replaceState` y muestra el botón **«Entrar»**. **No llama a la API hasta que se pulsa.** Éxito → `/inicio`. Sin token o 400 → mensaje de `InvalidToken` y enlace a `/acceso` |
+| `/acceso/perfil` | requiere sesión (401 → `/acceso`); selector de hospital si hay varias `invitations`; «Te han invitado como» (solo lectura); «Alias»; «Fecha de incorporación (opcional)» solo si concede «residente»; «Crear mi perfil» → `/inicio` ([courses](../courses/design.md) §Web) |
 
 - `lib/api.ts`: `apiFetch<T>(path, init?): Promise<T>`; mismo origen, JSON; lanza `ApiError { status, code, message }`.
 - `useMe()`: TanStack Query `["me"]`; 401 → `null` (sin reintentos). Entrar, salir, cambiar de hospital y aceptar la invitación invalidan la consulta.

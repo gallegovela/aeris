@@ -81,11 +81,11 @@ export function hospitalChoices(me: Pick<MeResponse, "memberships" | "hospital">
 | Fichero | Contrato |
 | --- | --- |
 | `AppShell.tsx` | `AppShell({ me, children })`. Columna izquierda (`hidden desk:flex`, ancho `w-60`) con logo y `NavMenu`; a la derecha `Header`, `<main>` y `<footer>` |
-| `Header.tsx` | `Header({ me })`. `<header>`: botón «Abrir menú» (`desk:hidden`), migas `<nav aria-label="Ruta">`, y en `hidden desk:flex` `HospitalSwitcher` + `UserMenu` |
+| `Header.tsx` | `Header({ me })`. `<header>` `sticky top-0 z-10 h-14`: botón «Abrir menú» (`desk:hidden`), migas `<nav aria-label="Ruta">`, y en `hidden desk:flex` (a la derecha) `HospitalSwitcher` + `UserMenu` |
 | `NavMenu.tsx` | `NavMenu({ sections, onNavigate?: () => void })`. `<nav aria-label="Principal">`. Con `to`: `<Link>` con `activeProps`. Sin `to`: `<span aria-disabled="true">` con la etiqueta y `<span>Próximamente</span>`; no enfocable. Icono por `id` (`lucide-react`) |
-| `MobileMenu.tsx` | `MobileMenu({ me, open, onClose })`. `<dialog aria-label="Menú">` nativo abierto con `showModal()`; botón «Cerrar menú»; dentro `HospitalSwitcher`, `NavMenu`, nombre, rol, enlace «Mi perfil» y `LogoutButton`. `onClose` en el evento `close`; navegar lo cierra |
+| `MobileMenu.tsx` | `MobileMenu({ me, open, onClose })`. `<dialog aria-label="Menú">` nativo abierto con `showModal()`; botón «Cerrar menú»; dentro `HospitalSwitcher`, `NavMenu`, nombre, rol (se omite si `campusRole` es `null`), enlace «Mi perfil» y `LogoutButton`. `onClose` en el evento `close`; navegar lo cierra |
 | `HospitalSwitcher.tsx` | `HospitalSwitcher({ me })`. `select` → `<select aria-label="Hospital">` (opción «Elige un hospital», deshabilitada, si `value === ""`); `label` → `<span>`; `none` → nada. Usa `useSwitchHospital`; el error va en `role="alert"` |
-| `UserMenu.tsx` | `UserMenu({ me })`. Botón con `popoverTarget` cuyo nombre accesible es «Menú de usuario: {nombre} {rol}» (prefijo en `sr-only`); `div popover="auto"` con `Link` «Mi perfil» y `LogoutButton`. Cierra al navegar (`hidePopover()`). Sin dependencias: popover nativo |
+| `UserMenu.tsx` | `UserMenu({ me })`. Botón con `popoverTarget` cuyo nombre accesible es «Menú de usuario: {nombre} {rol}» (prefijo en `sr-only`); sin rol (`campusRole` es `null`), «Menú de usuario: {nombre}» y no se pinta el rol. `div popover="auto"` con `Link` «Mi perfil» y `LogoutButton`, con las clases `fixed inset-auto top-14 right-4 m-0`: arriba a la derecha, justo bajo la cabecera y su botón (sin ellas el popover nativo sale centrado). No usa CSS *anchor positioning*. Cierra al navegar (`hidePopover()`). Sin dependencias: popover nativo |
 
 Pie: `Cirugía General y del Aparato Digestivo` + ` · {me.hospital.name}` si hay hospital.
 
@@ -148,11 +148,51 @@ Ocultar en UI no es seguridad: cada ruta de la API usa `authorize`. El menú no 
 | CA-NAV-04 | `e2e/layout.spec.ts` («noindex») | Playwright |
 | CA-NAV-06 | `apps/web/src/styles/tokens.test.ts`: recorre `apps/web/src` y falla si hay `#[0-9a-fA-F]{3,8}\b` fuera de `tokens.css` | Vitest |
 | CA-NAV-09, 10 | `nav-items.test.ts` («residente», «tutor», «administrador», «suma», «plataforma», «sin roles»); `lib/roles.test.ts` | Vitest |
+| CA-NAV-09 | `e2e/layout.spec.ts` («solo de plataforma») | Playwright |
 | CA-NAV-10, 11, 12, 15 | `e2e/layout.spec.ts` («menú», «Próximamente», «barra superior», «sin vista de residente») | Playwright |
 | CA-NAV-13 | `e2e/layout.spec.ts` («390») | Playwright |
 | CA-NAV-14 | `hospital-choices.test.ts`; `e2e/layout.spec.ts` («cambiar de hospital», «un solo hospital») | Vitest + Playwright |
 | CA-NAV-16 | `e2e/layout.spec.ts` («sin sesión») | Playwright |
-| CA-NAV-17 | `e2e/login.spec.ts`, `e2e/profile.spec.ts`, `e2e/sso.spec.ts`; `apps/server/test/oidc.int.test.ts` | Playwright + Vitest |
+| CA-NAV-17 | ver [Entradas](#entradas-ca-nav-17) | Playwright + Vitest |
+
+### Entradas (CA-NAV-17)
+
+El *helper* `enter` acepta tres URL (`/inicio`, `/completar-datos`, `/acceso/perfil`), así que no demuestra el criterio. Cada camino termina con `await expect(page).toHaveURL(/\/inicio$/)` en la prueba indicada:
+
+| Camino | Prueba que termina en `/inicio` |
+| --- | --- |
+| Enlace por correo | `e2e/login.spec.ts`, «el administrador sembrado entra…», tras `enter` |
+| Proveedor externo | `e2e/sso.spec.ts`, **nueva** «un miembro activo entra con el proveedor y llega a Inicio» (`addValmeMember`); además `apps/server/test/oidc.int.test.ts` (`location: "/inicio"`) |
+| Aceptar invitación | `e2e/login.spec.ts`, «invitado residente…», tras «Crear mi perfil» |
+| Completar datos | `e2e/profile.spec.ts`, «completa sus datos antes de continuar», tras «Guardar» |
+
+### Cierre de sesión
+
+La portada muestra «Entrar al campus» también con sesión: ver ese enlace no demuestra que se haya salido. `e2e/login.spec.ts`, «el administrador sembrado…», tras «Cerrar sesión» (menú de usuario), comprueba en este orden:
+
+1. el enlace «Entrar al campus» es visible;
+2. `page.getByText("Sesión iniciada")` tiene 0 elementos;
+3. tras `page.goto("/inicio")`, `toHaveURL(/\/acceso$/)`.
+
+### Datos de los e2e
+
+`e2e/support/db.ts`:
+
+```ts
+export async function addMember(
+  email: string,
+  hospital: "valme" | "prueba", // slug
+  options?: { admin?: boolean; tutor?: string[]; resident?: string; names?: boolean },
+): Promise<void>; // `resident`: nombre del curso; inserta `enrollment` con role 'resident' y sin `join_date`
+export const addValmeMember: (email: string, options?) => Promise<void>; // addMember(email, "valme", options)
+```
+
+| Caso | Cuenta |
+| --- | --- |
+| Residente, tutor, administrador, suma | correo único + `addValmeMember` (`resident: "R2"`; `tutor: ["R2"]`; `admin: true`; `admin: true, tutor: ["R2"]`) |
+| «cambiar de hospital» | correo único: `addMember(email, "valme", { admin: true })` y `addMember(email, "prueba", { tutor: ["R1"] })`. Roles distintos: en Valme hay «Perfiles» y en Prueba no. `multi@aeris.example` no sirve (residente R1 en los dos) |
+| «un solo hospital» | correo único + `addValmeMember` |
+| «solo de plataforma» | `plataforma@aeris.example` (seed de pruebas, sin membresía). Solo la usa ese caso entre los e2e: el límite es de 5 enlaces por hora y correo |
 
 No hay proyecto móvil en `playwright.config.ts`: los casos móviles usan `page.setViewportSize({ width: 390, height: 844 })` y su título empieza por «390:».
 
@@ -163,3 +203,4 @@ No hay proyecto móvil en `playwright.config.ts`: los casos móviles usan `page.
 - 2026-12-29 — `GET /api/me` pasa a `auth` (#9)
 - 2026-12-29 — `navFor` recibe la lista de roles (#13)
 - 2026-12-30 — Armazón del campus, `/inicio`, menú móvil y selector; sin vista de residente; `navFor(me)` (#26)
+- 2026-12-30 — Revisión del arquitecto: pruebas de cierre de sesión y de cada entrada a `/inicio`, posición del menú de usuario, usuario sin rol y datos de los e2e (#26)
