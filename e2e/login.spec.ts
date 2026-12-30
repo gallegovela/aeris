@@ -1,52 +1,10 @@
-import { randomInt } from "node:crypto";
-import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { askForLink, enter, line, ownIp } from "./support/access";
 import { inviteToValme, uniqueEmail } from "./support/db";
 
-const MAILPIT = "http://aeris-mailpit:8025";
 const VALME = "Hospital Universitario de Valme";
 
-// IP propia de cada ejecución: no agota el límite de 20 enlaces por hora.
-const octet = () => randomInt(1, 255);
-test.use({ extraHTTPHeaders: { "x-real-ip": `10.${octet()}.${octet()}.${octet()}` } });
-
-/** Pide el enlace desde la pantalla de acceso y devuelve la URL del correo. */
-async function askForLink(
-  page: Page,
-  request: APIRequestContext,
-  email: string,
-): Promise<string> {
-  // Sin mensajes anteriores no se canjea un token antiguo.
-  await request.delete(`${MAILPIT}/api/v1/search?query=to:${email}`);
-  await page.goto("/");
-  await page.getByRole("link", { name: "Entrar al campus" }).click();
-  await page.getByLabel("Correo").fill(email);
-  await page.getByRole("button", { name: "Enviar enlace" }).click();
-  await expect(page.getByRole("heading", { name: "Revisa tu correo" })).toBeVisible();
-
-  let id = "";
-  await expect
-    .poll(async () => {
-      const response = await request.get(`${MAILPIT}/api/v1/search?query=to:${email}`);
-      const { messages } = (await response.json()) as { messages: { ID: string }[] };
-      id = messages[0]?.ID ?? "";
-      return id;
-    })
-    .not.toBe("");
-  const response = await request.get(`${MAILPIT}/api/v1/message/${id}`);
-  const { Text } = (await response.json()) as { Text: string };
-  const url = /https?:\/\/\S+\/acceso\/entrar#token=[\w-]+/.exec(Text)?.[0];
-  if (!url) throw new Error("El correo no lleva enlace");
-  return url;
-}
-
-async function enter(page: Page, url: string): Promise<void> {
-  await page.goto(url);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
-  await expect(page.getByText("Sesión iniciada")).toBeVisible();
-}
-
-const line = (page: Page, text: string) =>
-  page.getByRole("paragraph").filter({ hasText: new RegExp(`^${text}$`) });
+test.use({ extraHTTPHeaders: ownIp() });
 
 // Cubre: CA-AUT-15, CA-AUT-01
 test("el administrador sembrado entra, ve su hospital y su rol y cierra sesión", async ({
@@ -84,17 +42,22 @@ const RESIDENT_R2 = "Residente · R2 · Cirugía General y Digestiva";
 const RESIDENT_R1 = "Residente · R1 · Cirugía General y Digestiva";
 
 // Cubre: CA-AUT-15, CA-CUR-02
-test("invitado residente: pone su alias y queda activo", async ({ page, request }) => {
+test("invitado residente: pone nombre, apellidos y alias y queda activo", async ({
+  page,
+  request,
+}) => {
   const email = uniqueEmail("perfil");
   await inviteToValme(email);
   await enter(page, await askForLink(page, request, email));
 
-  await page.getByRole("link", { name: "Crear mi perfil" }).click();
+  await expect(page).toHaveURL(/\/acceso\/perfil$/);
   await expect(line(page, "Te han invitado como")).toBeVisible();
   await expect(line(page, RESIDENT_R2)).toBeVisible();
   await expect(page.getByLabel("Rol")).toHaveCount(0);
   await expect(page.getByLabel("Curso actual")).toHaveCount(0);
-  await expect(page.getByLabel("Fecha de incorporación (opcional)")).toBeVisible();
+  await expect(page.getByLabel("Fecha de incorporación (opcional)")).toHaveCount(0);
+  await page.getByLabel("Nombre").fill("Nombre");
+  await page.getByLabel("Apellidos").fill("Ficticio");
   await page.getByLabel("Alias").fill(email.slice(0, 15));
   await page.getByRole("button", { name: "Crear mi perfil" }).click();
 

@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { DEFAULT_ITINERARY } from "@aeris/shared";
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { readDbEnv, runCli } from "../cli/env.js";
 import { createDb, createPool } from "../client.js";
@@ -16,7 +16,7 @@ import {
   questionVersion,
   studyModule,
 } from "../schema/content.js";
-import { hospital, membership, platformRoleAssignment } from "../schema/core.js";
+import { account, hospital, membership, platformRoleAssignment } from "../schema/core.js";
 import { enrollment } from "../schema/courses.js";
 import {
   ADMINS,
@@ -189,6 +189,20 @@ export async function seedTest(db: NodePgDatabase): Promise<void> {
       .onConflictDoNothing();
 
     await seedContent(tx, ids.valme);
+
+    // Sin ellos, cada cuenta sembrada tendría que completar sus datos al entrar.
+    const seeded = [
+      ...ADMINS.valme,
+      ...ADMINS.prueba,
+      ...MEMBERS.map((member) => member.email),
+      PLATFORM_EMAIL,
+    ];
+    await tx
+      .update(account)
+      .set({ firstName: "Nombre", lastName: "Apellidos ficticios" })
+      .where(
+        and(inArray(account.email, seeded), isNull(account.firstName), isNull(account.lastName)),
+      );
   });
 }
 

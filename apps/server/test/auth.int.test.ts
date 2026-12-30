@@ -199,7 +199,12 @@ describe("pérdida de acceso", () => {
       const accepted = await h.call("/api/memberships/accept", {
         method: "POST",
         cookie: bothCookie,
-        body: { hospitalId: archived.id, alias: "Archivado" },
+        body: {
+          hospitalId: archived.id,
+          alias: "Archivado",
+          firstName: "Nombre",
+          lastName: "Ficticio",
+        },
       });
       expect(accepted.body?.error).toBe("NotInvited");
       expect((await h.me(bothCookie)).invitations).toEqual([]);

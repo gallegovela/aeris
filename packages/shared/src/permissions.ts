@@ -1,4 +1,5 @@
 // RBAC (RF-REG-01, RF-CUR-04): rol × estado × propiedad × hospital × curso o itinerario.
+import type { CourseRef } from "./course.js";
 import { type Enrollment, type Grant, validateGrant } from "./enrollment.js";
 
 /** `member`: toda membresía. */
@@ -67,6 +68,9 @@ export const PERMISSIONS = {
   "profile.updateOwn": own(member, member),
   // Además, `canInvite` decide qué se puede conceder.
   "invitation.create": hospital(staff),
+  "course.list": hospital(staff),
+  "course.manage": hospital(staff, { within: "course" }),
+  "enrollment.create": hospital(admin),
   // El servicio de `modules` limita al residente a los publicados asignados.
   "module.read": hospital(everyone, { within: "itinerary" }),
   "module.write": hospital(staff, { within: "itinerary" }),
@@ -121,6 +125,14 @@ export function tutorScope(actor: Actor): { courseIds: string[]; itineraryIds: s
     courseIds: effectiveTutorCourses(membership),
     itineraryIds: [...new Set(itinerariesAs(membership, "tutor"))],
   };
+}
+
+/** Administrador activo: todos; tutor activo: su alcance; resto: ninguno. */
+export function managedCourseIds(actor: Actor, courses: readonly CourseRef[]): string[] {
+  const { membership } = actor;
+  if (!membership || membership.status !== "active") return [];
+  if (membership.isAdmin) return courses.map((course) => course.id);
+  return tutorScope(actor).courseIds;
 }
 
 export function canInvite(actor: Actor, grant: Grant): boolean {

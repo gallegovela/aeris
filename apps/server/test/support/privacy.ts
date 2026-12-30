@@ -1,8 +1,10 @@
 // Comprobador de privacidad: llama a todas las operaciones declaradas como quien
 // no es el titular de los datos privados.
 import { isDeepStrictEqual } from "node:util";
+import { enrollment, invitation } from "@aeris/db";
 import { type Action, type PermissionRule, PERMISSIONS } from "@aeris/shared";
 import type { OpenAPIHono } from "@hono/zod-openapi";
+import { and, eq } from "drizzle-orm";
 import type { Fixture } from "./fixtures.js";
 import { listOperations, type Operation } from "./inventory.js";
 
@@ -10,7 +12,12 @@ export type Probe = {
   params?: Record<string, string>;
   query?: Record<string, string>;
   body?: unknown;
+  /** Se ejecuta antes de cada llamada: las escrituras se repiten. */
+  prepare?: () => Promise<void>;
 };
+
+const PROBE_EMAIL = "sonda@fixture.example";
+const NAMES = { firstName: "Nombre", lastName: "Ficticio" };
 
 /** Sondas por operación (`"GET /api/x/{id}"`): cada módulo añade las suyas. */
 export const PROBES: Record<string, (f: Fixture) => Probe> = {
@@ -19,9 +26,41 @@ export const PROBES: Record<string, (f: Fixture) => Probe> = {
   "POST /api/auth/logout": () => ({}),
   "POST /api/session/switch": (f) => ({ body: { hospitalId: f.hospitalId } }),
   "POST /api/memberships/accept": (f) => ({
-    body: { hospitalId: f.hospitalId, alias: "sonda" },
+    body: { hospitalId: f.hospitalId, alias: "sonda", ...NAMES },
   }),
   "GET /api/me": () => ({}),
+  "PATCH /api/me/profile": () => ({ body: NAMES }),
+  "GET /api/courses": () => ({}),
+  "GET /api/courses/{courseId}/students": (f) => ({ params: { courseId: f.courseId } }),
+  "GET /api/courses/{courseId}/invitations": (f) => ({ params: { courseId: f.courseId } }),
+  "POST /api/courses/{courseId}/invitations": (f) => ({
+    params: { courseId: f.courseId },
+    body: { email: PROBE_EMAIL, alias: "Sondeado", role: "resident" },
+    prepare: async () => {
+      await f.db
+        .update(invitation)
+        .set({ revokedAt: new Date() })
+        .where(eq(invitation.email, PROBE_EMAIL));
+    },
+  }),
+  "DELETE /api/courses/{courseId}/invitations/{invitationId}": (f) => ({
+    params: { courseId: f.courseId, invitationId: f.invitationId },
+    prepare: () => f.restoreInvitation(),
+  }),
+  "POST /api/courses/{courseId}/enrollments": (f) => ({
+    params: { courseId: f.otherCourseId },
+    body: { email: "segundo@fixture.example", role: "tutor" },
+    prepare: async () => {
+      await f.db
+        .delete(enrollment)
+        .where(
+          and(
+            eq(enrollment.membershipId, f.otherResidentMembershipId),
+            eq(enrollment.courseId, f.otherCourseId),
+          ),
+        );
+    },
+  }),
 };
 
 /** Excepciones a las claves prohibidas, cada una con su motivo en un comentario. */
@@ -85,6 +124,7 @@ async function call(app: OpenAPIHono, op: Operation, probe: Probe, who: Caller):
   );
   const query = new URLSearchParams(probe.query).toString();
   const hasBody = probe.body !== undefined;
+  await probe.prepare?.();
   const response = await app.request(query ? `${path}?${query}` : path, {
     method: op.method,
     headers: {

@@ -2,6 +2,7 @@
 import { APP_NAME, type MeResponse } from "@aeris/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createRoute, Link } from "@tanstack/react-router";
+import { LogoutButton } from "../components/logout-button";
 import { Button } from "../components/ui/button";
 import { ME_KEY, useMe } from "../hooks/use-me";
 import { postJson } from "../lib/api";
@@ -24,17 +25,12 @@ function Membership({ membership }: { membership: NonNullable<MeResponse["member
 
 function Session({ me }: { me: MeResponse }) {
   const queryClient = useQueryClient();
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ME_KEY });
-  const logout = useMutation({
-    mutationFn: () => postJson("/api/auth/logout"),
-    onSettled: refresh,
-  });
   const switchHospital = useMutation({
     mutationFn: (hospitalId: string) => postJson("/api/session/switch", { hospitalId }),
-    onSettled: refresh,
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ME_KEY }),
   });
   const active = me.memberships.filter((m) => m.status === "active");
-  const error = logout.error ?? switchHospital.error;
+  const error = switchHospital.error;
 
   return (
     <>
@@ -63,9 +59,7 @@ function Session({ me }: { me: MeResponse }) {
           <Link to="/acceso/perfil">Crear mi perfil</Link>
         </Button>
       )}
-      <Button variant="outline" disabled={logout.isPending} onClick={() => logout.mutate()}>
-        Cerrar sesión
-      </Button>
+      <LogoutButton />
       {error && (
         <p role="alert" className="text-danger">
           {error.message}

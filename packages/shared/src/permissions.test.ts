@@ -6,6 +6,7 @@ import {
   can,
   canInvite,
   decide,
+  managedCourseIds,
   type MembershipStatus,
   PERMISSIONS,
   tutorScope,
@@ -60,6 +61,9 @@ const MATRIX: Record<Action, { roles: Kind[]; own: Kind[] } | "platform"> = {
   "profile.updateRole": { roles: [A], own: [] },
   "profile.updateOwn": { roles: [R, T, A], own: [R, T, A] },
   "invitation.create": { roles: [T, A], own: [] },
+  "course.list": { roles: [T, A], own: [] },
+  "course.manage": { roles: [T, A], own: [] },
+  "enrollment.create": { roles: [A], own: [] },
   "module.read": { roles: [R, T, A], own: [] },
   "module.write": { roles: [T, A], own: [] },
   "module.publish": { roles: [T, A], own: [] },
@@ -184,6 +188,33 @@ describe("alcance del tutor", () => {
     expect(tutorScope(promoted).itineraryIds).toEqual(["a"]);
     // Y ve lo suyo.
     expect(decide(promoted, "achievement.read", { ownerMembershipId: "me" })).toBe("allow");
+  });
+});
+
+// Cubre: CA-CUR-15, CA-CUR-16
+describe("cursos gestionados", () => {
+  const courses = ["a1", "a2", "a3"].map((id, index) => ({
+    id,
+    itineraryId: "a",
+    position: index + 1,
+  }));
+
+  it("el administrador activo gestiona todos", () => {
+    expect(managedCourseIds(member([], { isAdmin: true }), courses)).toEqual(["a1", "a2", "a3"]);
+  });
+
+  it("el tutor, los suyos salvo aquel en el que hoy es residente", () => {
+    expect(managedCourseIds(member([at(1, T), at(2, T), at(2, R)]), courses)).toEqual(["a1"]);
+    expect(decide(member([at(1, T)]), "course.manage", { courseIds: ["a2"] })).toBe("not_found");
+  });
+
+  it("ni el residente, ni un suspendido, ni alguien sin membresía gestionan cursos", () => {
+    expect(managedCourseIds(member([at(1, R)]), courses)).toEqual([]);
+    expect(
+      managedCourseIds(member([], { isAdmin: true, status: "suspended" }), courses),
+    ).toEqual([]);
+    expect(managedCourseIds(platformAdmin, courses)).toEqual([]);
+    expect(decide(member([at(1, R)]), "course.manage", { courseIds: ["a1"] })).toBe("forbidden");
   });
 });
 

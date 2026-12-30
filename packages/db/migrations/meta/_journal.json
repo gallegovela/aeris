@@ -36,6 +36,20 @@
       "when": 1798586719967,
       "tag": "0004_nice_liz_osborn",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798627287441,
+      "tag": "0005_nasty_the_hunter",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798627291364,
+      "tag": "0006_invitation_accounts",
+      "breakpoints": true
     }
   ]
 }

@@ -7,6 +7,7 @@ export interface MailReceipt {
 
 export interface Mailer {
   sendMagicLink(to: string, url: string): Promise<MailReceipt>;
+  sendInvitation(to: string, input: { url: string; hospitalName: string }): Promise<MailReceipt>;
 }
 
 export interface SmtpMailer extends Mailer {
@@ -25,6 +26,21 @@ export function createMailer(options: { smtpUrl: string; from: string }): SmtpMa
           "Pulsa este enlace para entrar en AERIS. Caduca en 15 minutos y solo sirve una vez.",
           url,
           "Si no lo has pedido, ignora este correo.",
+        ].join("\n\n"),
+      });
+      return { messageId, response };
+    },
+    // Sin token, alias ni curso.
+    async sendInvitation(to, { url, hospitalName }) {
+      const { messageId, response } = await transport.sendMail({
+        from: options.from,
+        to,
+        subject: "Te han invitado a AERIS",
+        text: [
+          `Te han invitado al campus AERIS de ${hospitalName}.`,
+          "Entra con este correo desde:",
+          url,
+          "Si no esperabas esta invitación, ignora este correo.",
         ].join("\n\n"),
       });
       return { messageId, response };

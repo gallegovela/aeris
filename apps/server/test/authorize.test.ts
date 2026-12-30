@@ -74,7 +74,7 @@ function testApp() {
     checkDb: async () => true,
     checkStorage: async () => true,
     resolveActor: testResolver(actors),
-    mailer: { sendMagicLink: async () => ({}) },
+    mailer: { sendMagicLink: async () => ({}), sendInvitation: async () => ({}) },
     appUrl: "http://localhost:3000",
   });
   app.route("/api/test", router);

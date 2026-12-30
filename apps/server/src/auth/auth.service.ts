@@ -16,18 +16,20 @@ import {
   lockInvitation,
   markEmailVerified,
   markInvitationUsed,
+  replaceInvitationCourses,
+  updateAccountNames,
 } from "@aeris/db";
 import {
   type AcceptInvitation,
   type Actor,
-  courseIdAtJoin,
   DomainError,
+  invitedStoredCourseId,
   madridToday,
   type MembershipView,
-  validateGrant,
 } from "@aeris/shared";
 import { sql } from "drizzle-orm";
 import type { AppDeps } from "../app.js";
+import { rebaseCourses } from "../courses/rebase.js";
 import { logger } from "../logger.js";
 import { toMembershipView } from "../me/me.service.js";
 import { addressSecrets, diagnose, type MailTrace, sanitize } from "./mail-log.js";
@@ -179,7 +181,7 @@ export async function switchHospital(
 
 /**
  * Crea la membresía activa con lo que concede la invitación (RF-CUR-05); del
- * cliente solo llegan el hospital, el alias y la fecha de incorporación.
+ * cliente solo llegan el hospital, el alias, el nombre y los apellidos.
  */
 export async function acceptInvitation(
   deps: AuthDeps,
@@ -188,7 +190,7 @@ export async function acceptInvitation(
 ): Promise<MembershipView> {
   const now = deps.now();
   const today = madridToday(now);
-  const { hospitalId, alias } = input;
+  const { hospitalId, alias, firstName, lastName } = input;
 
   try {
     return await deps.db.transaction(async (tx) => {
@@ -204,18 +206,21 @@ export async function acceptInvitation(
       if (!invitation) throw new DomainError("NotInvited");
 
       const courses = await findCourses(tx, hospitalId);
-      const { isAdmin } = invitation;
-      if (!validateGrant({ admin: isAdmin, courses: invitation.courses })) {
+      const { isAdmin, courses: granted } = invitation;
+      // No se usa `validateGrant`: un aniversario puede juntar residente y tutor
+      // en un curso, y se admite (RF-CUR-04).
+      const resident = granted.some((item) => item.role === "resident");
+      if ((!isAdmin && granted.length === 0) || (isAdmin && resident)) {
         throw new DomainError("NotInvited");
       }
-      const enrollments = invitation.courses.map((granted) => {
-        if (granted.role !== "resident") return { ...granted, joinDate: null };
-        const joinDate = input.joinDate ?? null;
-        const courseId = courseIdAtJoin(granted.courseId, joinDate, courses, today);
-        if (courseId === null) throw new DomainError("CourseMismatch");
-        return { ...granted, courseId, joinDate };
-      });
+      const enrollments = granted.map((item) => ({
+        itineraryId: item.itineraryId,
+        courseId: invitedStoredCourseId(item, invitation.joinDate, courses),
+        role: item.role,
+        joinDate: item.role === "resident" ? invitation.joinDate : null,
+      }));
 
+      await updateAccountNames(tx, account.id, { firstName, lastName });
       const { id } = await createMember(tx, {
         hospitalId,
         accountId: account.id,
@@ -223,6 +228,13 @@ export async function acceptInvitation(
         isAdmin,
         enrollments,
       });
+      // La lista de aceptadas muestra el curso del día de aceptación.
+      await replaceInvitationCourses(
+        tx,
+        hospitalId,
+        invitation.id,
+        rebaseCourses(granted, invitation.joinDate, courses, today),
+      );
       await markInvitationUsed(tx, hospitalId, invitation.id, now);
       return toMembershipView(
         tx,

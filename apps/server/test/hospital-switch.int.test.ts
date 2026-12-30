@@ -98,7 +98,7 @@ describe("hospital activo", () => {
       const created = await h.call("/api/memberships/accept", {
         method: "POST",
         cookie,
-        body: { hospitalId: a.id, alias: "Nuevo" },
+        body: { hospitalId: a.id, alias: "Nuevo", firstName: "Nombre", lastName: "Ficticio" },
       });
       expect(created.status).toBe(201);
 
