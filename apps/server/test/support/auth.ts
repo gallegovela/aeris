@@ -239,7 +239,8 @@ function createHarness(db: Database, smtpUrl: string, failInvitationMail: boolea
     const {
       status = "active",
       names = true,
-      alias = email.slice(0, 30),
+      // Lo aleatorio va delante: el recorte a 30 no puede dejar dos alias iguales.
+      alias = `${randomBytes(4).toString("hex")}-${email}`.slice(0, 30),
       joinDate,
       ...wanted
     } = options;

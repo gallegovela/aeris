@@ -261,7 +261,7 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
 - **Pasos**:
   1. `npm run test:stack:run -- npx vitest run apps/server/test/oidc.int.test.ts -t "proveedor adicional"`
   2. `npm run test:stack:run -- npx playwright test e2e/sso.spec.ts`
-- **Resultado esperado**: salida 0 en ambos; el e2e ve «Continuar con Proveedor de pruebas», entra y ve «Sesión iniciada», y al cancelar ve «Has cancelado el acceso».
+- **Resultado esperado**: salida 0 en ambos; el e2e ve «Continuar con Proveedor de pruebas», entra, llega a `/acceso/perfil` y ve «Te han invitado como», y al cancelar ve «Has cancelado el acceso».
 
 ### PP-AUT-37 — Registro sin datos personales ni secretos
 - **Cubre**: CA-AUT-35 · **Tipo**: Vitest + BD + registro

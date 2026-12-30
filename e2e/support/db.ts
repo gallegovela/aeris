@@ -69,10 +69,12 @@ export async function addValmeMember(
       );
     }
     const id = randomUUID();
+    // Lo aleatorio va delante: el recorte a 30 no puede dejar dos alias iguales.
+    const alias = `${randomBytes(4).toString("hex")}-${email}`.slice(0, 30);
     const result = await client.query(
       `insert into membership (id, hospital_id, account_id, alias, is_admin, status)
        select $1, id, $2, $3, $4, 'active' from hospital where slug = 'valme'`,
-      [id, accountId, email.slice(0, 30), admin],
+      [id, accountId, alias, admin],
     );
     if (result.rowCount !== 1) throw new Error("Falta el hospital Valme: ejecuta db:seed:test");
     for (const course of tutor) {
