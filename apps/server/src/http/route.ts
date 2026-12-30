@@ -15,6 +15,9 @@ export const PUBLIC_ROUTES = [
   "GET /api/openapi.json",
   "POST /api/auth/magic-link",
   "POST /api/auth/redeem",
+  "GET /api/auth/providers",
+  "GET /api/auth/oidc/{provider}/start",
+  "GET /api/auth/oidc/{provider}/callback",
 ] as const;
 
 export function createRouter(): OpenAPIHono {

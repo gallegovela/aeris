@@ -1,5 +1,6 @@
 import { assertSchemaName, DEFAULT_SCHEMA } from "@aeris/db";
 import { z } from "zod";
+import { enabledProviders } from "./auth/providers.js";
 
 export interface Config {
   databaseUrl: string;
@@ -13,6 +14,8 @@ export interface Config {
   mailFrom: string;
   port: number;
   dbSchema: string;
+  /** Proveedores de acceso externos; sus variables son opcionales. */
+  oidc: ReturnType<typeof enabledProviders>;
 }
 
 const required = z.string().min(1);
@@ -74,5 +77,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     mailFrom: data.MAIL_FROM,
     port: data.PORT,
     dbSchema: data.DB_SCHEMA,
+    oidc: enabledProviders(env),
   };
 }

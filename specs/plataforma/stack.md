@@ -32,6 +32,7 @@ Alternativa descartada: Next.js + Prisma (propuesto en las skills genéricas). M
 | Drizzle ORM + drizzle-kit | 0.4x | `drizzle-orm` 0.45.4, `drizzle-kit` 0.31.11 | ORM tipado y migraciones SQL versionadas | `packages/db` |
 | `pg` (node-postgres) | 8.x | 8.23.1 | Driver | `packages/db` |
 | Nodemailer | 10.x (incluye sus tipos) | 10.1.4 | SMTP (Mailpit en pruebas) | auth, notificaciones futuras |
+| `openid-client` | 6.x (incluye sus tipos) | la fija `package.json` de `apps/server` (#19, aprobado en #18) | OpenID Connect (Google, LinkedIn) | auth |
 | `sharp` | 0.34.x | 0.34.5 | Redimensionar, quitar metadatos, detectar formato real | files |
 | `file-type` | 21.x | 21.3.4 | Tipo real por firma (rechazar DICOM) | files |
 | `csv-parse` / `csv-stringify` | 6.x | 6.2.1 / 6.9.0 | Importar/exportar CSV UTF-8 | question-bank |
@@ -53,7 +54,7 @@ Alternativa descartada: Next.js + Prisma (propuesto en las skills genéricas). M
 | `@tailwindcss/vite` | misma línea que Tailwind | 4.3.5 | Plugin de Tailwind 4 para Vite (#4) | web |
 | `@types/node`, `@types/react`, `@types/react-dom`, `@types/pg` | las de las líneas anteriores | 22.20.8, 19.3.4, 19.3.0, 8.23.1 | Tipos (#4) | todos |
 
-Sin dependencias adicionales para: enlace mágico y sesiones (código propio, ~150 líneas, ver `auth`), cifrado de justificantes (módulo `node:crypto`, AES-256-GCM), copias (`pg_dump`/`pg_restore` 18 o superior + `rclone`, herramientas del servidor, no npm), cron (el `cron` del host, decidido por ser lo más simple; `ofelia` descartado por añadir un contenedor).
+Sin dependencias adicionales para: enlace mágico y sesiones (código propio, ~150 líneas, ver `auth`; el acceso externo sí usa `openid-client`), cifrado de justificantes (módulo `node:crypto`, AES-256-GCM), copias (`pg_dump`/`pg_restore` 18 o superior + `rclone`, herramientas del servidor, no npm), cron (el `cron` del host, decidido por ser lo más simple; `ofelia` descartado por añadir un contenedor).
 
 ## Reglas de compatibilidad
 

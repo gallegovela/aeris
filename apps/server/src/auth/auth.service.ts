@@ -5,7 +5,6 @@ import {
   createMember,
   createSession,
   deleteSession,
-  ensureAccount,
   findAccount,
   findCourses,
   findMembership,
@@ -14,7 +13,6 @@ import {
   insertMagicLink,
   isUniqueViolation,
   lockInvitation,
-  markEmailVerified,
   markInvitationUsed,
 } from "@aeris/db";
 import {
@@ -26,11 +24,11 @@ import {
   type MembershipView,
   validateGrant,
 } from "@aeris/shared";
-import { sql } from "drizzle-orm";
 import type { AppDeps } from "../app.js";
 import { logger } from "../logger.js";
 import { toMembershipView } from "../me/me.service.js";
 import { addressSecrets, diagnose, type MailTrace, sanitize } from "./mail-log.js";
+import { openSession } from "./open-session.js";
 import { sessionExpiry } from "./session.js";
 import { hashToken, newToken } from "./tokens.js";
 
@@ -110,28 +108,10 @@ export async function redeemToken(
   await deps.db.transaction(async (tx) => {
     const email = await consumeMagicLink(tx, hashToken(token), now);
     // Puede haber habido una baja desde que se pidió; al fallar, se revierte.
-    if (email === null || !(await canReceiveLink(tx, email))) {
-      throw new DomainError("InvalidToken");
-    }
-    const key = `aeris:account:${email.toLowerCase()}`;
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
-    const accountId = await ensureAccount(tx, email);
-    await markEmailVerified(tx, accountId, now);
-    if (previousSession) await deleteSession(tx, hashToken(previousSession));
-
-    const active = (await findMemberships(tx, accountId)).filter((m) => m.status === "active");
-    const [only] = active;
-    await createSession(tx, {
-      idHash: created.hash,
-      accountId,
-      active:
-        active.length === 1 && only
-          ? { hospitalId: only.hospitalId, membershipId: only.id }
-          : null,
-      createdAt: now,
-      expiresAt: sessionExpiry(now, now),
-      lastSeenAt: now,
-    });
+    const opened =
+      email !== null &&
+      (await openSession(tx, { email, previousSession, sessionHash: created.hash, now }));
+    if (!opened) throw new DomainError("InvalidToken");
   });
 
   return created.token;

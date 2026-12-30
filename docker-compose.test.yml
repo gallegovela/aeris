@@ -14,6 +14,11 @@ services:
       SMTP_URL: smtp://aeris-mailpit:1025
       MAIL_FROM: AERIS <no-responder@aeris.example>
       DB_SCHEMA: ${AERIS_TEST_SCHEMA:?falta AERIS_TEST_SCHEMA}
+      # Vacías: unas credenciales del .env no deben activar un proveedor real.
+      OIDC_GOOGLE_CLIENT_ID: ""
+      OIDC_GOOGLE_CLIENT_SECRET: ""
+      OIDC_LINKEDIN_CLIENT_ID: ""
+      OIDC_LINKEDIN_CLIENT_SECRET: ""
     expose:
       - "3000"
     networks:
@@ -43,6 +48,10 @@ services:
       SMTP_URL: smtp://aeris-mailpit:1025
       MAIL_FROM: AERIS <no-responder@aeris.example>
       DB_SCHEMA: ${AERIS_TEST_SCHEMA:?falta AERIS_TEST_SCHEMA}
+      OIDC_GOOGLE_CLIENT_ID: ""
+      OIDC_GOOGLE_CLIENT_SECRET: ""
+      OIDC_LINKEDIN_CLIENT_ID: ""
+      OIDC_LINKEDIN_CLIENT_SECRET: ""
     networks:
       - default
       - gvinfra
