@@ -67,11 +67,11 @@ Hay que respetarlas en todo el código y cubrirlas con pruebas:
 - **El avance cuenta preguntas confirmadas, no aciertos.** Cada pregunta cuenta una sola vez por membresía. Una pregunta retirada sale del total y sus confirmaciones se conservan, pero dejan de contar.
 - **La práctica es privada.** Respuestas elegidas, aciertos y fallos, favoritas y dudosas, notas de simulacro y decisiones de casos **nunca** salen hacia tutores, administradores ni el rol de plataforma. Esto se garantiza en el servidor, no solo ocultándolo en la interfaz.
 - **Permisos comprobados en el servidor** en cada operación (rol + estado activo + propiedad del dato).
-- **Datos separados por hospital.** El correo define una cuenta única; rol, estado, curso y alias son de cada hospital. El rol de plataforma gestiona hospitales y no ve datos de negocio.
+- **Datos separados por hospital.** El correo define una cuenta única; rol, estado, curso y alias son de cada hospital. El rol de plataforma gestiona hospitales y puede consultar, en solo lectura, cualquier hospital activo como lo ve su administrador; por ese rol no modifica nada.
 - **Plazos y año natural en Europe/Madrid.**
 - **Mínimo un administrador activo por hospital.** Ninguna operación puede dejar un hospital sin administrador; un administrador puede suspender a otro mientras quede uno. Los administradores no entran en el ranking.
-- **Alias único por hospital**, sin distinguir mayúsculas. Es el identificador en las vistas compartidas. El nombre real de los alumnos solo lo ven los administradores; su correo, los administradores y, en las invitaciones que haya creado, el tutor.
-- **Los simulacros, los casos y la vista de residente no afectan** al avance obligatorio ni al ranking.
+- **Alias único por hospital**, sin distinguir mayúsculas. Es el identificador en las vistas compartidas. El nombre real de los alumnos solo lo ven los administradores del hospital y el rol de plataforma; su correo, ellos y, en las invitaciones que haya creado, el tutor.
+- **Los simulacros y los casos no afectan** al avance obligatorio ni al ranking.
 - **Sin datos de pacientes.** Usar solo datos ficticios en seeds, pruebas y ejemplos.
 
 ## Convenciones
@@ -80,7 +80,7 @@ Hay que respetarlas en todo el código y cubrirlas con pruebas:
   - Interfaz, documentación y mensajes al usuario: **español**.
   - Código (identificadores, nombres de tablas y columnas): **inglés**.
   - Comentarios del código: español o inglés, de forma coherente dentro de cada archivo.
-- **Textos de la interfaz**: reutilizar los textos del cliente que aparecen en las guías y en las capturas (por ejemplo «Entrar al campus», «Vista de residente», «Fuera de plazo»).
+- **Textos de la interfaz**: reutilizar los textos del cliente que aparecen en las guías y en las capturas (por ejemplo «Entrar al campus», «Fuera de plazo»).
 - **Diseño**: seguir el sistema visual de `requisites.md` §1.5 (Lora + Inter, paleta teal/tinta/oro, barra lateral, tarjetas). Los colores y las tipografías están como *design tokens* en `apps/web/src/styles/tokens.css`; ningún componente usa colores literales.
 - **Simplicidad**: no añadir funcionalidades, dependencias ni abstracciones que no pida un requisito.
 
