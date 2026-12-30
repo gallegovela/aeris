@@ -65,7 +65,8 @@ test("tutor: solo sus cursos, sin rol que elegir, y retira su invitación", asyn
 
   await page.getByRole("link", { name: "Cursos" }).click();
   await expect(page.getByRole("link", { name: R2 })).toBeVisible();
-  await expect(page.getByRole("listitem")).toHaveCount(1);
+  // El menú lateral también tiene elementos de lista.
+  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(1);
   await page.getByRole("link", { name: R2 }).click();
   await expect(page.getByLabel("Rol")).toHaveCount(0);
 
@@ -82,6 +83,7 @@ test("390: el panel del curso no desborda en un móvil", async ({ page, request 
   await addValmeMember(admin, { admin: true });
   await signIn(page, request, admin);
 
+  await page.getByRole("button", { name: "Abrir menú" }).click();
   await page.getByRole("link", { name: "Cursos" }).click();
   await expect(page.getByRole("link", { name: R2 })).toBeVisible();
   await expectNoOverflow(page);

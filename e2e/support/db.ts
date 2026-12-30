@@ -54,12 +54,25 @@ export async function inviteToValme(email: string, course = "R2", alias?: string
   });
 }
 
-/** Miembro activo de Valme; `names: false` deja la cuenta sin nombre ni apellidos. */
-export async function addValmeMember(
+type MemberOptions = {
+  admin?: boolean;
+  tutor?: string[];
+  /** Nombre del curso en el que es residente. */
+  resident?: string;
+  names?: boolean;
+};
+
+/** Miembro activo de un hospital; `names: false` deja la cuenta sin nombre ni apellidos. */
+export async function addMember(
   email: string,
-  options: { admin?: boolean; tutor?: string[]; names?: boolean } = {},
+  hospital: "valme" | "prueba",
+  options: MemberOptions = {},
 ): Promise<void> {
-  const { admin = false, tutor = [], names = true } = options;
+  const { admin = false, tutor = [], resident, names = true } = options;
+  const enrollments = [
+    ...tutor.map((course) => ({ course, role: "tutor" })),
+    ...(resident ? [{ course: resident, role: "resident" }] : []),
+  ];
   await withDb(async (client) => {
     const accountId = await ensureAccount(client, email);
     if (names) {
@@ -73,20 +86,26 @@ export async function addValmeMember(
     const alias = `${randomBytes(4).toString("hex")}-${email}`.slice(0, 30);
     const result = await client.query(
       `insert into membership (id, hospital_id, account_id, alias, is_admin, status)
-       select $1, id, $2, $3, $4, 'active' from hospital where slug = 'valme'`,
-      [id, accountId, alias, admin],
+       select $1, id, $2, $3, $4, 'active' from hospital where slug = $5`,
+      [id, accountId, alias, admin, hospital],
     );
-    if (result.rowCount !== 1) throw new Error("Falta el hospital Valme: ejecuta db:seed:test");
-    for (const course of tutor) {
-      await client.query(
+    if (result.rowCount !== 1) {
+      throw new Error(`Falta el hospital ${hospital}: ejecuta db:seed:test`);
+    }
+    for (const { course, role } of enrollments) {
+      const inserted = await client.query(
         `insert into enrollment (id, hospital_id, membership_id, itinerary_id, course_id, role)
-         select $1, c.hospital_id, m.id, c.itinerary_id, c.id, 'tutor'
+         select $1, c.hospital_id, m.id, c.itinerary_id, c.id, $5
          from membership m
          join course c on c.hospital_id = m.hospital_id and c.name = $3
          join itinerary i on i.id = c.itinerary_id and i.name = $4
          where m.id = $2`,
-        [randomUUID(), id, course, ITINERARY],
+        [randomUUID(), id, course, ITINERARY, role],
       );
+      if (inserted.rowCount !== 1) throw new Error(`Falta el curso ${course} en ${hospital}`);
     }
   });
 }
+
+export const addValmeMember = (email: string, options: MemberOptions = {}): Promise<void> =>
+  addMember(email, "valme", options);

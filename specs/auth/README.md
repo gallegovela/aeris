@@ -19,7 +19,7 @@ Depende de: [rules-engine](../rules-engine/README.md) y el esquema de [plataform
 - RF-AUT-11 — **Canje con confirmación** (#11): el enlace abre una pantalla con un botón «Entrar»; solo ese botón gasta el token (`POST`). El token viaja en el fragmento de la URL y no llega a los registros.
 - ~~RF-AUT-12~~ (retirado #13: ya no hay solicitud ni rechazo).
 - ~~RF-AUT-13~~ (retirado #13: el curso lo fija la invitación; la conversión al curso guardado está en [courses](../courses/design.md)).
-- RF-AUT-14 — **Pantalla provisional** (#11): en `/`, «Entrar al campus» lleva al acceso. Con sesión se muestra el hospital, el rol y los cursos (o «Acceso no disponible»), la elección de hospital si hay varios y «Cerrar sesión» (#13). La portada definitiva es de [landing](../landing/README.md) y el menú, de [layout](../layout/README.md).
+- ~~RF-AUT-14~~ (retirado #26: la pantalla provisional la sustituyen la portada de [landing](../landing/README.md) y el Inicio de [layout](../layout/README.md), RF-NAV-09..11; al terminar el acceso se llega a `/inicio`).
 - RF-AUT-15 — Protección de las operaciones que cambian estado (#11): se rechaza un `Origin` distinto de `APP_URL`; la cookie de sesión es `HttpOnly; SameSite=Lax` y `Secure` cuando `APP_URL` es `https`.
 - RF-AUT-16 — **Hospitales archivados** (#11, RF-HOS-06): sus invitaciones y membresías no dan derecho a enlace, sesión, cambio de hospital ni aceptación, igual que una baja. El rol de plataforma no se ve afectado.
 - RF-AUT-17 — `APP_URL` es obligatoria, sin valor por defecto, y debe ser una URL `http` o `https` (#11): de ella dependen el enlace, el control de `Origin` y `Secure`.
@@ -49,7 +49,7 @@ Depende de: [rules-engine](../rules-engine/README.md) y el esquema de [plataform
 - CA-AUT-12 — Dado un enlace enviado, cuando algo solo abre la URL sin pulsar «Entrar», entonces el token sigue siendo válido (#11).
 - ~~CA-AUT-13~~ (retirado #13: cubierto por CA-CUR-02).
 - ~~CA-AUT-14~~ (retirado #13: no hay rechazo).
-- CA-AUT-15 — Dado el administrador sembrado de Valme, cuando pulsa «Entrar al campus» en `/`, pide el enlace y lo confirma, entonces ve su hospital y su rol y puede cerrar sesión (#11).
+- CA-AUT-15 — Dado el administrador sembrado de Valme, cuando pulsa «Entrar al campus» en `/`, pide el enlace y lo confirma, entonces llega a `/inicio`, ve su hospital y su rol y puede cerrar sesión (#11, #26).
 - CA-AUT-16 — Dada una sesión creada sin hospital, cuando después acepta su única invitación, entonces la siguiente petición trabaja en ese hospital sin volver a entrar (#11, #13).
 - CA-AUT-17 — Dada una operación que cambia estado con un `Origin` distinto de `APP_URL`, entonces 403 y no tiene efecto; la cookie lleva `Secure` si `APP_URL` es `https` (#11).
 - CA-AUT-18 — Dadas 21 solicitudes en una hora desde la misma IP (con correos distintos), entonces la vigésima primera da 429 (#11).
@@ -95,6 +95,7 @@ SSO institucional del hospital, vincular o desvincular cuentas externas, rellena
 
 ## Historial de cambios
 
+- 2026-12-30 — El acceso acaba en `/inicio`: retirado RF-AUT-14, ajustado CA-AUT-15 (#26)
 - 2026-12-30 — Consulta de plataforma: RF-AUT-09 y CA-AUT-10 cambiados; RF-AUT-26, CA-AUT-39, 40 (#27)
 - 2026-12-30 — Acceso con Google y LinkedIn (ampliable) y página de condiciones: RF-AUT-20..25, CA-AUT-28..38, [PENDIENTE] de SSO actualizado (#19)
 - 2026-12-30 — Registro del envío de correos de acceso y verificación SMTP al arrancar: RF-AUT-18, 19 y CA-AUT-22..27 (#16)

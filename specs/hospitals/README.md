@@ -1,6 +1,6 @@
 # Hospitales (`HOS`)
 
-Estado: borrador
+Estado: diseñado
 Origen: decisiones Q2, Q9–Q11 (#1), RF-PLAT-06, D5; issue #2. Módulo nuevo (no existe en `requisites.md`).
 Depende de: [plataforma](../plataforma/README.md)
 

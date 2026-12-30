@@ -1,25 +1,29 @@
 import { expect, test } from "@playwright/test";
-import { askForLink, enter, line, ownIp } from "./support/access";
+import { askForLink, enter, line, openUserMenu, ownIp } from "./support/access";
 import { inviteToValme, uniqueEmail } from "./support/db";
 
 const VALME = "Hospital Universitario de Valme";
 
 test.use({ extraHTTPHeaders: ownIp() });
 
-// Cubre: CA-AUT-15, CA-AUT-01
+// Cubre: CA-AUT-15, CA-AUT-01, CA-NAV-17
 test("el administrador sembrado entra, ve su hospital y su rol y cierra sesión", async ({
   page,
   request,
 }) => {
   await enter(page, await askForLink(page, request, "admin1@valme.example"));
 
+  await expect(page).toHaveURL(/\/inicio$/);
   await expect(line(page, VALME)).toBeVisible();
   await expect(line(page, "Administrador")).toBeVisible();
 
+  await openUserMenu(page);
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
+  // La portada muestra «Entrar al campus» también con sesión: no basta con verlo.
   await expect(page.getByRole("link", { name: "Entrar al campus" })).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole("link", { name: "Entrar al campus" })).toBeVisible();
+  await expect(page.getByText("Sesión iniciada")).toHaveCount(0);
+  await page.goto("/inicio");
+  await expect(page).toHaveURL(/\/acceso$/);
 });
 
 // Cubre: CA-AUT-12
@@ -41,7 +45,7 @@ test("abrir el enlace no consume el token", async ({ page, context, request }) =
 const RESIDENT_R2 = "Residente · R2 · Cirugía General y Digestiva";
 const RESIDENT_R1 = "Residente · R1 · Cirugía General y Digestiva";
 
-// Cubre: CA-AUT-15, CA-CUR-02
+// Cubre: CA-AUT-15, CA-CUR-02, CA-NAV-17
 test("invitado residente: pone nombre, apellidos y alias y queda activo", async ({
   page,
   request,
@@ -61,6 +65,7 @@ test("invitado residente: pone nombre, apellidos y alias y queda activo", async 
   await page.getByLabel("Alias").fill(email.slice(0, 15));
   await page.getByRole("button", { name: "Crear mi perfil" }).click();
 
+  await expect(page).toHaveURL(/\/inicio$/);
   await expect(line(page, RESIDENT_R2)).toBeVisible();
   await expect(line(page, VALME)).toBeVisible();
   await expect(page.getByRole("link", { name: "Crear mi perfil" })).toHaveCount(0);
@@ -75,7 +80,7 @@ test("elegir hospital con una cuenta de dos", async ({ page, request }) => {
   await expect(line(page, "Hospital de Prueba")).toBeVisible();
   await expect(line(page, RESIDENT_R1)).toBeVisible();
 
-  await page.getByRole("button", { name: VALME }).click();
+  await page.getByRole("combobox", { name: "Hospital" }).selectOption({ label: VALME });
   await expect(line(page, VALME)).toBeVisible();
   await expect(line(page, RESIDENT_R1)).toBeVisible();
 });

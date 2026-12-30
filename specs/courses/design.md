@@ -240,8 +240,8 @@ export const meResponseSchema = z.object({
 
 ## Web
 
-- `/`: con membresía activa, una línea (`<p>`) por concesión: «Administrador», «Residente · R2 · Cirugía General y Digestiva», «Tutor · R1 · Cirugía General y Digestiva»; sin ninguna, «Sin cursos asignados». Suspendida: «Acceso no disponible». Desaparece «Solicitud pendiente». Si `invitations` no está vacío: botón «Crear mi perfil».
-- `/acceso/perfil`: selector de hospital si hay varias invitaciones; bloque de solo lectura «Te han invitado como» con las mismas líneas; «Alias»; «Fecha de incorporación (opcional)» solo si concede «residente»; botón «Crear mi perfil» (`<button type="submit">`) → `/`. Sin campos de rol ni de curso. `react-hook-form` + `zodResolver(acceptInvitationSchema)`; no registrar campos que no estén en el esquema.
+- `/inicio` ([layout](../layout/design.md) §Inicio, #26): con membresía activa, una línea (`<p>`) por concesión: «Administrador», «Residente · R2 · Cirugía General y Digestiva», «Tutor · R1 · Cirugía General y Digestiva»; sin ninguna, «Sin cursos asignados». Suspendida: «Acceso no disponible». Desaparece «Solicitud pendiente». Si `invitations` no está vacío: botón «Crear mi perfil».
+- `/acceso/perfil`: selector de hospital si hay varias invitaciones; bloque de solo lectura «Te han invitado como» con las mismas líneas; «Alias»; «Fecha de incorporación (opcional)» solo si concede «residente»; botón «Crear mi perfil» (`<button type="submit">`) → `/inicio`. Sin campos de rol ni de curso. `react-hook-form` + `zodResolver(acceptInvitationSchema)`; no registrar campos que no estén en el esquema.
 
 ## Seed de pruebas
 
@@ -514,8 +514,8 @@ Textos y etiquetas exactos (los usa el e2e). Formularios con `react-hook-form` +
 
 | Ruta | Contenido |
 | --- | --- |
-| `root.tsx` | `AppNav` + `Outlet`. Con sesión y `pendingProfileStep(me) != null`, redirige a `/acceso/perfil` (`accept`) o `/completar-datos` (`complete`); no redirige en `/acceso` ni `/acceso/entrar` |
-| `AppNav` | solo con sesión y sin paso pendiente: «Inicio», «Mi perfil» y, si es administrador o tiene una inscripción de tutor, «Cursos» |
+| `root.tsx` | `Outlet`. Con sesión y `pendingProfileStep(me) != null`, redirige a `/acceso/perfil` (`accept`) o `/completar-datos` (`complete`); no redirige en `/`, `/acceso` ni `/acceso/entrar` (#26) |
+| Menú | el armazón y el menú son de [layout](../layout/design.md), que sustituye a `AppNav` (#26) |
 | `/acceso/perfil` | «Nombre», «Apellidos» (precargados si la cuenta los tiene), «Alias» (precargado con el de la invitación; cambia al cambiar de hospital); sin fecha; «Crear mi perfil»; «Cerrar sesión» |
 | `/completar-datos` | título «Completa tus datos», «Nombre», «Apellidos», «Guardar», «Cerrar sesión» → `/` |
 | `/mi-perfil` | «Nombre», «Apellidos», «Alias» (solo con membresía activa); de solo lectura: correo, hospital, líneas de `grantLines` y «Incorporación: dd/mm/aaaa»; «Guardar» → «Datos guardados.» |
@@ -579,6 +579,7 @@ export function readerOf(actor: Actor): ReadScope; // readScope(actor) o DomainE
 
 ## Historial de cambios
 
+- 2026-12-30 — `AppNav` lo sustituye el menú de `layout`; `/` no redirige; los roles y cursos se ven en `/inicio` y aceptar la invitación lleva allí (#26)
 - 2026-12-30 — Consulta de plataforma: `course.read`, `readerOf` y `withdrawable` (#27)
 - 2026-12-30 — Panel del curso, invitaciones, alumnos, perfil y primer acceso (#20)
 - 2026-12-30 — Revisión del arquitecto: PK de `invitation_course` con `role`, nombres editables con membresía suspendida, `CourseMismatch` al ampliar, suspensión oculta al tutor y `granted_on` en Europe/Madrid (#20)

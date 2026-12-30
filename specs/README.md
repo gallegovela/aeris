@@ -9,14 +9,14 @@ Estados: `borrador` → `requisitos listos` → `diseñado` → `en desarrollo` 
 | Carpeta | Prefijo | Módulos de `requisites.md` | Capa | Estado |
 | --- | --- | --- | --- | --- |
 | [plataforma](plataforma/README.md) | PLAT | Transversal: stack, despliegue, modelo de datos, RGPD, líneas paralelas | 1 Base | borrador |
-| [hospitals](hospitals/README.md) | HOS | Hospitales multi-hospital y rol de plataforma (nuevo, Q2) | 1 Base | borrador |
+| [hospitals](hospitals/README.md) | HOS | Hospitales multi-hospital y rol de plataforma (nuevo, Q2) | 1 Base | diseñado |
 | [rules-engine](rules-engine/README.md) | REG | M20 Permisos, fechas, avance, ritmo | 1 Base | diseñado |
 | [files](files/README.md) | FIL | M21 Ficheros e imágenes | 1 Base | borrador |
-| [layout](layout/README.md) | NAV | M03 Navegación y layout + M19 Vista de residente | 1 Base | borrador |
+| [layout](layout/README.md) | NAV | M03 Navegación y layout (M19 «Vista de residente», retirada en #26) | 1 Base | diseñado |
 | [auth](auth/README.md) | AUT | M02 Autenticación y solicitud de perfil | 2 Identidad | diseñado |
 | [courses](courses/README.md) | CUR | Itinerarios, cursos e inscripciones (nuevo, #13) | 2 Identidad | diseñado |
 | [profiles](profiles/README.md) | PER | M17 Administración de perfiles + M18 Mi perfil | 2 Identidad | borrador |
-| [landing](landing/README.md) | POR | M01 Portada pública | 2 Identidad | borrador |
+| [landing](landing/README.md) | POR | M01 Portada pública | 2 Identidad | diseñado |
 | [modules](modules/README.md) | MOD | M04 Catálogo + M05 Configuración + M06 Ficha | 3 Contenido | borrador |
 | [question-bank](question-bank/README.md) | BNK | M10 Banco de preguntas (CSV, versiones) | 3 Contenido | borrador |
 | [library](library/README.md) | BIB | M11 Biblioteca (solo enlaces por ahora) | 3 Contenido | borrador |
@@ -26,7 +26,7 @@ Estados: `borrador` → `requisitos listos` → `diseñado` → `en desarrollo` 
 | [achievements](achievements/README.md) | LOG | M14 Logros + M15 Validación | 5 Seguimiento | borrador |
 | [ranking](ranking/README.md) | RNK | M16 Ranking anual y baremo | 5 Seguimiento | borrador |
 
-Agrupaciones justificadas (CA-PLAT-01): M05+M10 comparten edición de contenido pero se separan en dos carpetas por tamaño; M07+M08 comparten el motor de preguntas; M12+M13 comparten el cálculo de avance; M14+M15 comparten la entidad `achievement`; M03+M19 comparten el layout y el modo de prueba.
+Agrupaciones justificadas (CA-PLAT-01): M05+M10 comparten edición de contenido pero se separan en dos carpetas por tamaño; M07+M08 comparten el motor de preguntas; M12+M13 comparten el cálculo de avance; M14+M15 comparten la entidad `achievement`.
 
 La carpeta de un módulo se resuelve por la etiqueta del issue: `module:plataforma` → `specs/plataforma/` (no `platform`).
 
@@ -41,6 +41,8 @@ La carpeta de un módulo se resuelve por la etiqueta del issue: `module:platafor
 
 ## Historial de cambios
 
+- 2026-12-30 — `layout` y `landing` diseñados: estructura del campus y portada; sin «Vista de residente»; ajustes en `auth` y `courses` (#26)
+- 2026-12-30 — `hospitals` diseñado: consulta de solo lectura del administrador de plataforma; ajustes en `rules-engine`, `auth`, `courses` y `plataforma` (#27)
 - 2026-12-30 — `courses`: panel del curso, invitaciones y alumnos, con la primera entrega de «Mi perfil»; ajustes en `profiles`, `plataforma`, `rules-engine` y `auth` (#20)
 - 2026-12-30 — `plataforma`: paso a producción y actualización de `CLAUDE.md` (RF-PLAT-29, CA-PLAT-24..28, PP-PLAT-34..39); «Fuera del piloto» en las specs de módulo significa ya «pendiente sin priorizar» (#21)
 - 2026-12-29 — `courses`: módulo nuevo (modelo Hospital → Itinerario → Curso → Inscripción); ajustes en `plataforma`, `rules-engine`, `auth`, `hospitals`, `profiles`, `modules`, `tracking`, `achievements`, `ranking`, `landing` y `layout` (#13)

@@ -170,5 +170,5 @@ export async function finishLogin(
     { event: "sso.ok", provider: provider.id, email: emailFingerprint(verified) },
     "acceso con proveedor externo",
   );
-  return { location: "/", session: created.token };
+  return { location: "/inicio", session: created.token };
 }

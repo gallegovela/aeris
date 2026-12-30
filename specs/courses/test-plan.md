@@ -198,7 +198,7 @@ Los casos de «Mi perfil» y del primer acceso (CA-PER-10 y 11) están en [profi
 
 ## Comprobaciones manuales
 
-- Textos y aspecto de la pantalla del invitado y de la portada provisional en un móvil.
+- Textos y aspecto de la pantalla del invitado y de Inicio en un móvil.
 - Panel del curso, «Mi perfil» y «Completa tus datos» en un móvil real (#20).
 - Tras desplegar (#20): invitar a una dirección propia desde un curso y comprobar que el correo llega y no cae en correo no deseado.
 - **Antes de fusionar**: copia `pg_dump` de la base de producción (la migración no es reversible).

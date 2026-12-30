@@ -1,13 +1,13 @@
 // Panel de un curso: alumnos, invitaciones e invitar.
 import type { InvitationsResponse, StudentsResponse } from "@aeris/shared";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createRoute, Navigate } from "@tanstack/react-router";
+import { createRoute } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { Button } from "../../components/ui/button";
 import { useCourses } from "../../hooks/use-courses";
 import { useMe } from "../../hooks/use-me";
 import { apiFetch, deleteJson } from "../../lib/api";
-import { rootRoute } from "../root";
+import { campusRoute } from "../campus";
 import { InviteForm } from "./invite-form";
 
 const STATUS = { active: "Activo", suspended: "Suspendido" } as const;
@@ -157,11 +157,8 @@ function CoursePage() {
   const me = useMe();
   const { courseId } = courseRoute.useParams();
 
-  if (me.data === null) return <Navigate to="/acceso" />;
-
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-6">
-      {me.isPending && <p className="text-muted">Cargando…</p>}
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-6">
       {me.data?.membership && (
         <Panel
           key={courseId}
@@ -171,12 +168,12 @@ function CoursePage() {
         />
       )}
       {me.data && !me.data.membership && <p>No tienes cursos que gestionar</p>}
-    </main>
+    </div>
   );
 }
 
 export const courseRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => campusRoute,
   path: "/cursos/$courseId",
   component: CoursePage,
 });

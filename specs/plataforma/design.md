@@ -293,7 +293,7 @@ export default defineConfig({
 });
 ```
 
-Dentro de `tests`, `APP_URL=http://aeris-web:3000` (#6) la fija `docker-compose.test.yml` (`environment`), sea cual sea el valor del `.env`. `e2e/smoke.spec.ts`: `page.goto("/")` y ve el texto «AERIS»; `request.get("/api/health")` devuelve 200 y `status: "ok"`. Solo URL relativas.
+Dentro de `tests`, `APP_URL=http://aeris-web:3000` (#6) la fija `docker-compose.test.yml` (`environment`), sea cual sea el valor del `.env`. `e2e/smoke.spec.ts`: `page.goto("/")` y ve el logo (imagen «AERIS», [landing](../landing/design.md), #26); `request.get("/api/health")` devuelve 200 y `status: "ok"`. Solo URL relativas.
 
 **Vitest no recoge los `*.spec.ts`**: su patrón por defecto los incluiría, así que `vitest.config.ts` fija `include` explícito. Proyecto `unit`: `include: ["{apps,packages,scripts}/**/*.test.ts"]`, con `exclude` de `**/node_modules/**`, `**/dist/**` y `packages/db/src/client.test.ts`. Proyecto `integration`: `include: ["packages/db/src/client.test.ts"]`.
 
@@ -755,6 +755,7 @@ El proyecto Vitest `integration` pasa a `include: ["{apps,packages}/**/*.int.tes
 
 ## Historial de cambios
 
+- 2026-12-30 — La prueba de humo busca el logo de la portada (#26)
 - 2026-12-30 — Consulta de plataforma de solo lectura en sesión, permisos, RGPD y pendientes de producción (#27)
 - 2026-12-30 — Revisión del arquitecto: el tutor ve el correo en sus invitaciones, `specs/` no cambia reglas del cliente sin decisión registrada, idioma de los commits y el bloque de `CLAUDE.md` es solo el texto inicial (#21)
 - 2026-12-30 — Paso a producción: SSO, Google y LinkedIn en RGPD, §Producción, texto completo de `CLAUDE.md` y filas de `requisites.md` §6; la demo deja de acotarse al piloto (#21)

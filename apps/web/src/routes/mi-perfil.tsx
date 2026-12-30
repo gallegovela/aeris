@@ -1,7 +1,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { type MeResponse, type ProfileUpdate, profileUpdateSchema } from "@aeris/shared";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createRoute, Navigate } from "@tanstack/react-router";
+import { createRoute } from "@tanstack/react-router";
 import { useForm } from "react-hook-form";
 import { Field } from "../components/field";
 import { Button } from "../components/ui/button";
@@ -9,7 +9,7 @@ import { ME_KEY, useMe } from "../hooks/use-me";
 import { patchJson } from "../lib/api";
 import { FIELD_ERRORS } from "../lib/field-errors";
 import { grantLines } from "../lib/grant";
-import { rootRoute } from "./root";
+import { campusRoute } from "./campus";
 
 /** `aaaa-mm-dd` → `dd/mm/aaaa`. */
 const shortDate = (date: string) => date.split("-").reverse().join("/");
@@ -101,29 +101,21 @@ function ReadOnly({ me }: { me: MeResponse }) {
 function MyProfilePage() {
   const me = useMe();
 
-  if (me.data === null) return <Navigate to="/acceso" />;
-
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-col gap-4 p-6">
+    <div className="mx-auto flex w-full max-w-sm flex-col gap-4 p-6">
       <h1 className="font-serif text-3xl text-ink">Mi perfil</h1>
-      {me.isPending && <p className="text-muted">Cargando…</p>}
-      {me.isError && (
-        <p role="alert" className="text-danger">
-          {me.error.message}
-        </p>
-      )}
       {me.data && (
         <>
           <ReadOnly me={me.data} />
           <EditForm key={me.data.membership?.id ?? "none"} me={me.data} />
         </>
       )}
-    </main>
+    </div>
   );
 }
 
 export const myProfileRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => campusRoute,
   path: "/mi-perfil",
   component: MyProfilePage,
 });

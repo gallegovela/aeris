@@ -23,7 +23,7 @@ function NamesForm({ account }: { account: MeResponse["account"] }) {
     onSuccess: async () => {
       // Antes de salir: con los datos antiguos se volvería aquí.
       await queryClient.invalidateQueries({ queryKey: ME_KEY });
-      await navigate({ to: "/" });
+      await navigate({ to: "/inicio" });
     },
   });
   const { errors } = form.formState;

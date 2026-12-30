@@ -416,7 +416,7 @@ Contiene, sin cambios, los pasos 2 a 5 de §Canjear (`canReceiveLink`, cerrojo p
 | --- | --- | --- |
 | `GET /api/auth/providers` | `public` · `public` | 200 `authProvidersResponseSchema` (lista vacía sin proveedores); 429 `RateLimited` |
 | `GET /api/auth/oidc/{provider}/start` | `public` · `public` | 302 al proveedor con `aeris_oidc`; 302 a `/acceso?error=limite\|fallo`; 404 `NotFound` si no está activo |
-| `GET /api/auth/oidc/{provider}/callback` | `public` · `public` | 302 a `/` con `aeris_session`, o a `/acceso?error=<código>`; 404 `NotFound` si no está activo |
+| `GET /api/auth/oidc/{provider}/callback` | `public` · `public` | 302 a `/inicio` con `aeris_session` (#26), o a `/acceso?error=<código>`; 404 `NotFound` si no está activo |
 
 ```ts
 // packages/shared/src/auth.schema.ts
@@ -452,7 +452,7 @@ Son más altos que los del enlace porque un hospital sale a Internet por una sol
 4. Consulta con `error`: `access_denied`, `user_cancelled_login` o `user_cancelled_authorize` → `cancelado`; otro → `fallo` (`sso.failed`, `stage: "canjear"`, `error: { name: "ProviderError", oauthError }`). No se llama al proveedor.
 5. `verifiedEmail(new URL(redirectUri + consulta), flow)`; si lanza (incluye `nonce` incorrecto y código ya usado) → `fallo`; `null` → `sin_correo`.
 6. Transacción con `openSession`; `false` → `sin_acceso`; si lanza → `fallo` (`stage: "sesion"`).
-7. `setSessionCookie` y 302 a `/`.
+7. `setSessionCookie` y 302 a `/inicio`.
 
 Ningún error de los pasos 3 a 6 llega a `handleError`: la persona está navegando y siempre vuelve a `/acceso`.
 
@@ -616,10 +616,10 @@ platformHospitals: z.array(z.object({ id: z.uuid(), name: z.string(), slug: z.st
 
 | Ruta | Contenido |
 | --- | --- |
-| `/` | Título «AERIS». Sin sesión: enlace «Entrar al campus» → `/acceso`. Con sesión: «Sesión iniciada», hospital y una línea por concesión («Administrador», «Residente · R2 · Cirugía General y Digestiva», «Tutor · …»; sin ninguna, «Sin cursos asignados»; «Plataforma» para el rol de plataforma) o «Acceso no disponible» si está suspendida; «Elige un hospital» si `membership` es nulo y hay varias membresías activas; un botón por hospital activo (su texto es el nombre del hospital) si hay varios; «Crear mi perfil» → `/acceso/perfil` si `invitations` no está vacío; «Cerrar sesión» |
+| `/`, `/inicio` | `/` es la portada ([landing](../landing/design.md)); el estado de la sesión se muestra en `/inicio` ([layout](../layout/design.md) §Inicio) (#26) |
 | `/acceso` | campo «Correo» y botón «Enviar enlace»; después «Revisa tu correo» («Si tu correo tiene acceso, te hemos enviado un enlace. Caduca en 15 minutos.»). 429 → su mensaje |
-| `/acceso/entrar` | lee `#token=` al montar (estado inicial perezoso), lo quita con `history.replaceState` y muestra el botón **«Entrar»**. **No llama a la API hasta que se pulsa.** Éxito → `/`. Sin token o 400 → mensaje de `InvalidToken` y enlace a `/acceso` |
-| `/acceso/perfil` | requiere sesión (401 → `/acceso`); selector de hospital si hay varias `invitations`; «Te han invitado como» (solo lectura); «Alias»; «Fecha de incorporación (opcional)» solo si concede «residente»; «Crear mi perfil» → `/` ([courses](../courses/design.md) §Web) |
+| `/acceso/entrar` | lee `#token=` al montar (estado inicial perezoso), lo quita con `history.replaceState` y muestra el botón **«Entrar»**. **No llama a la API hasta que se pulsa.** Éxito → `/inicio`. Sin token o 400 → mensaje de `InvalidToken` y enlace a `/acceso` |
+| `/acceso/perfil` | requiere sesión (401 → `/acceso`); selector de hospital si hay varias `invitations`; «Te han invitado como» (solo lectura); «Alias»; «Fecha de incorporación (opcional)» solo si concede «residente»; «Crear mi perfil» → `/inicio` ([courses](../courses/design.md) §Web) |
 
 - `lib/api.ts`: `apiFetch<T>(path, init?): Promise<T>`; mismo origen, JSON; lanza `ApiError { status, code, message }`.
 - `useMe()`: TanStack Query `["me"]`; 401 → `null` (sin reintentos). Entrar, salir, cambiar de hospital y aceptar la invitación invalidan la consulta.
@@ -685,6 +685,7 @@ Tokens y sesiones solo como hash; el token va en el fragmento y en el cuerpo del
 
 ## Historial de cambios
 
+- 2026-12-30 — La vuelta del proveedor lleva a `/inicio`; la pantalla provisional desaparece ([layout](../layout/design.md)) (#26)
 - 2026-12-30 — Consulta de plataforma: migración `0007` de `session`, repositorio, sesión, cambio de hospital, `platformHospitals` y tests (#27)
 - 2026-12-30 — Nota sobre los cambios de aceptación, `/api/me` y `Mailer` (#20)
 - 2026-12-30 — Revisión del arquitecto: `discoveryUrl` separada del emisor (LinkedIn), repetición y proveedor caído precisados, condiciones ampliadas y tests añadidos (#19)
