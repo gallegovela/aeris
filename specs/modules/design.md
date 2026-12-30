@@ -18,9 +18,11 @@ Sin migraciones, sin cambios de esquema y sin dependencias npm nuevas. Las tabla
 | crear | `apps/web/src/components/modules/{catalog.ts,covers.ts,ModuleCardView.tsx,ConfigureModuleDialog.tsx,save-module.ts}` | UI |
 | crear | `apps/web/src/hooks/use-modules.ts` | consultas |
 | crear | `apps/web/public/covers/{1..6}.svg` | portadas provisionales |
+| crear | `apps/web/src/components/modules/{catalog,save-module}.test.ts` | unitarios |
+| crear | `apps/server/test/modules.{access,publish,review,itinerary,platform,isolation}.int.test.ts`, `packages/shared/src/{modules,modules.schema}.test.ts`, `e2e/modules.spec.ts` | pruebas |
 | modificar | `apps/web/src/{main.tsx,lib/api.ts,components/layout/nav-items.ts}` | rutas, `putJson`, menú |
 | modificar | `apps/server/test/support/{privacy,fixtures}.ts`, `e2e/support/db.ts`, `e2e/layout.spec.ts` | pruebas |
-| modificar | `requisites.md` §6 | decisiones Q36–Q44 |
+| modificar | `requisites.md` §6, M05 y §5 | decisiones Q36–Q44 y cierre del [PENDIENTE] del ciclo de vida (ver §Cambios en `requisites.md`) |
 
 ## Regla de acceso (`shared/modules.ts`)
 
@@ -65,7 +67,8 @@ export const moduleCardSchema = z.object({ id: z.uuid(), name: z.string(), cover
   courses: z.array(z.object({ id: z.uuid(), name: z.string() })), // por `position`
   questionCount: z.number().int(),                                 // vigentes
   canEdit: z.boolean(),
-  progress: z.object({ done: z.number().int(), total: z.number().int() }).nullable() }); // el de quien llama, si `asResident`
+  progress: z.object({ done: z.number().int(), total: z.number().int() }).nullable(), // el de quien llama, si `asResident`
+  overdue: z.boolean() });                                         // «Fuera de plazo» de quien llama; `false` sin `progress`
 export const modulesResponseSchema = z.object({ modules: z.array(moduleCardSchema),
   staff: z.boolean(),      // pinta las pestañas: `asAdmin` o tutor de algún itinerario
   canCreate: z.boolean() });// membresía activa y (admin o tutor de algún itinerario)
@@ -126,11 +129,11 @@ export function updateModule(deps, actor, id, input: UpdateModule): Promise<void
 export function setPublished(deps, actor, id, published: boolean): Promise<void>;
 ```
 
-- **Lecturas**: `moduleAccess` por módulo. `progress` = `asResident ? { done, total: questionCount } : null`; nunca el de otra persona. `residents` = los de `module_resident`, construidos campo a campo desde `listResidents` del itinerario, con el curso actual (`currentCourseId`), ordenados por alias (`"es"`).
+- **Lecturas**: `moduleAccess` por módulo. `progress` = `asResident ? { done, total: questionCount } : null`; nunca el de otra persona. `overdue` = `progress !== null && paceState({ done, total, start: startDate, due: dueDate, today: madridToday(deps.now()) }).state === "overdue"`: se calcula en el servidor, igual para tarjeta y ficha (el día límite aún no está fuera de plazo; completado o sin preguntas, tampoco). `residents` = los de `module_resident`, construidos campo a campo desde `listResidents` del itinerario, con el curso actual (`currentCourseId`), ordenados por alias (`"es"`).
 - **Opciones**: itinerarios donde puede escribir (administrador: todos; tutor: `tutorScope(actor).itineraryIds`), con sus cursos y los residentes del itinerario. Objeto construido campo a campo: **nunca** `firstName`, `lastName` ni `email`, tampoco para el administrador.
 - **Crear**: en una transacción: el itinerario es de ese hospital → si no, `NotFound`; `decide(actor, "module.write", { hospitalId, itineraryId })` distinto de `allow` → `NotFound`; destinatarios; insertar módulo (uuid v7), destinatarios y enlaces.
 - **Editar**: en una transacción: `lockModule` → `NotFound`; permiso sobre su itinerario → `NotFound`; destinatarios; si está publicado y quedan 0 cursos y 0 residentes → `NoRecipients`; actualizar y sustituir destinatarios y enlaces.
-- **Destinatarios** (ids sin duplicados): cada `courseId` es de un curso del itinerario del módulo y cada `residentId` es residente de ese itinerario (`listResidents`) **o ya estaba asignado** al módulo; si no → `RecipientOutsideItinerary`.
+- **Destinatarios** (ids sin duplicados): cada `courseId` es de un curso del itinerario del módulo y cada `residentId` está en `listResidents(tx, hospitalId, itineraryId)`, que incluye a los suspendidos; si no → `RecipientOutsideItinerary`. Sin excepción para los ya asignados: la ficha y las opciones solo listan a los residentes actuales del itinerario, así que **al guardar se descartan las asignaciones de quien ya no es residente de ese itinerario**.
 - **Publicar**: en una transacción: `lockModule`; permiso `module.publish`. Solo al pasar de borrador a publicado: 0 preguntas vigentes → `NoQuestions`; 0 destinatarios → `NoRecipients` (en ese orden). Repetir la operación no es un error. Despublicar no comprueba nada.
 
 ## Endpoints (`modules.routes.ts`)
@@ -163,13 +166,32 @@ Textos exactos (los usa el e2e). Solo design tokens; sin desbordamiento horizont
 - `covers.ts`: `COVERS = [{ id: 1, label: "Intestino" }, …]` en este orden: Intestino, Instrumental, Tórax, Hígado, Colon, Estómago; imagen `/covers/<id>.svg`. Placeholders propios, sin copiar imágenes de `diseño/`.
 - `catalog.ts` (puro): `filterModules(modules, { tab: "all" | "published" | "draft", query })` (nombre, sin distinguir mayúsculas ni acentos) y `tabCounts(modules)` (no les afecta la búsqueda).
 
-**Catálogo**: `<h1>` «Módulos formativos»; «Crear módulo» si `canCreate`; si `staff`, botones `aria-pressed` «Todos N», «Publicados N», «Borradores N»; campo «Buscar módulo»; botones «Vista de tarjetas» y «Vista de lista» (`aria-pressed`). Cada módulo es un `<li>`: portada, «Publicado»/«Borrador» (solo si `staff`), nombre (enlace a la ficha), cursos «R1 · R2», «N preguntas» («1 pregunta»), avance «D de T preguntas» si `progress`, «Banco de preguntas» desactivado con «Próximamente» y botón «Configurar módulo» (nombre accesible «Configurar módulo {nombre}») si `canEdit`. Sin resultados: «No hay módulos».
+**Catálogo**: `<h1>` «Módulos formativos»; «Crear módulo» si `canCreate`; si `staff`, botones `aria-pressed` «Todos N», «Publicados N», «Borradores N»; campo «Buscar módulo»; botones «Vista de tarjetas» y «Vista de lista» (`aria-pressed`). Cada módulo es un `<li>`: portada, «Publicado»/«Borrador» (solo si `staff`), nombre (enlace a la ficha), cursos «R1 · R2», «N preguntas» («1 pregunta»), avance «D de T preguntas» si `progress`, «Fuera de plazo» si `overdue`. **Solo con `canEdit`** salen las dos acciones docentes: «Banco de preguntas» (desactivado, con «Próximamente») y «Configurar módulo» (nombre accesible «Configurar módulo {nombre}»); el residente no ve ninguna de las dos. Sin resultados: «No hay módulos».
 
-**Ficha**: portada, `<h1>` nombre, «Publicado»/«Borrador» (solo equipo docente: `residents !== null`), descripción, sección «Temario» (`topicsOf`; se omite vacía), cursos, «Inicio: dd/mm/aaaa» y «Fecha límite: dd/mm/aaaa» (o «Sin fecha»; se formatea la cadena, sin zonas horarias), «Estudio obligatorio» si `mandatory`, banda «Banco piloto pendiente de revisión docente» si `pilotNotice`. Con `progress`: «Tu avance: D de T preguntas (P %)» (`progressPercent`) y «Fuera de plazo» si `paceState(…, today: madridToday(new Date())).state === "overdue"`. Actividades, todas desactivadas (`disabled`) con «Próximamente»: «Continuar con el estudio», «Generar simulacro» (solo si `simulationsAllowed`), «Casos clínicos»; con `canEdit`, además «Banco de preguntas». Secciones «Bibliografía» y «Otras actividades» (se omiten vacías): enlaces con `target="_blank" rel="noopener noreferrer"`. Si `residents?.length`: sección «Destinatarios» con los alias. Con `canEdit`, botón «Configurar módulo». 403/404 → `role="alert"` con el mensaje.
+**Ficha**: portada, `<h1>` nombre, «Publicado»/«Borrador» (solo equipo docente: `residents !== null`), descripción, sección «Temario» (`topicsOf`; se omite vacía), cursos, «Inicio: dd/mm/aaaa» y «Fecha límite: dd/mm/aaaa» (o «Sin fecha»; se formatea la cadena, sin zonas horarias), «Estudio obligatorio» si `mandatory`, banda «Banco piloto pendiente de revisión docente» si `pilotNotice`. Con `progress`: «Tu avance: D de T preguntas (P %)» (`progressPercent`) y «Fuera de plazo» si `overdue` (el mismo dato que la tarjeta; la web no lo recalcula). Actividades, todas desactivadas (`disabled`) con «Próximamente»: «Continuar con el estudio», «Generar simulacro» (solo si `simulationsAllowed`), «Casos clínicos»; con `canEdit`, además «Banco de preguntas». Secciones «Bibliografía» y «Otras actividades» (se omiten vacías): enlaces con `target="_blank" rel="noopener noreferrer"`. Si `residents?.length`: sección «Destinatarios» con los alias. Con `canEdit`, botón «Configurar módulo». 403/404 → `role="alert"` con el mensaje.
 
 **Diálogo** (`<dialog aria-label="Configurar módulo">`, `showModal()`, botón «Cerrar»): «Itinerario» (solo al crear y con más de uno), «Nombre del módulo», «Portada» (6 radios con su etiqueta), «Descripción», «Temario trimestral» (marcador «Un tema por línea»); «Asignación y calendario»: casillas de cursos, casillas de residentes «{alias} · {curso}» (activos y los ya asignados; « · Suspendido»), «Inicio», «Fecha límite», «Estudio obligatorio», «Permitir simulacros»; «Otras actividades» («Añadir actividad», «Título», «Enlace HTTPS», «Quitar actividad»); «Bibliografía» («Añadir recurso», «Título», «Fuente», «Enlace HTTPS», «Quitar recurso»); «Publicar para residentes asignados», «Mostrar aviso de contenido piloto»; «Guardar».
 
-`save-module.ts`, `saveModule({ id, wasPublished, publish, input })`, en este orden: (1) si `wasPublished && !publish`, `unpublish`; (2) `PUT` o `POST`; (3) si `publish && !wasPublished`, `publish`. Si falla (3), el módulo queda guardado en borrador: el diálogo sigue abierto, ya como edición de ese id, y muestra «Los cambios se han guardado, pero no se ha publicado.» y el `message` del error. Cualquier otro error muestra su `message`.
+`save-module.ts` (importa `lib/api` con ruta relativa: Vitest no resuelve el alias `@/`):
+
+```ts
+export type SaveModuleArgs = { id: string | null; wasPublished: boolean; publish: boolean;
+  input: CreateModule | UpdateModule };            // CreateModule solo si id === null
+export type SaveModuleResult =
+  | { ok: true; id: string }
+  | { ok: false; id: string | null; wasPublished: boolean; notice: string | null; message: string };
+export type SaveModuleApi = { post<T = void>(path: string, body?: unknown): Promise<T>;
+  put(path: string, body: unknown): Promise<void> };
+export function saveModule(args: SaveModuleArgs, api?: SaveModuleApi): Promise<SaveModuleResult>; // por defecto postJson y putJson
+```
+
+No lanza: devuelve el resultado; `message` es el del error. En este orden:
+
+1. Si `id && wasPublished && !publish`: `unpublish`. Si falla → `{ id, wasPublished: true, notice: null }`.
+2. `PUT` (con `id`) o `POST`. Si falla y (1) se hizo → `{ id, wasPublished: false, notice: "El módulo se ha despublicado, pero no se han guardado los cambios." }`. Si falla sin (1) → `{ id, wasPublished, notice: null }`.
+3. Si `publish && !wasPublished`: `publish`. Si falla → `{ id (el creado, si era nuevo), wasPublished: false, notice: "Los cambios se han guardado, pero no se ha publicado." }`.
+
+Diálogo ante `ok: false`: sigue abierto, muestra `notice` (si hay) y `message` en `role="alert"`, adopta el `id` y el `wasPublished` devueltos para el reintento (si ya hay `id`, es una edición: envía `UpdateModule`, sin `itineraryId`). Con cualquier resultado, éxito o no, se invalida `["modules"]`.
 
 ## Errores
 
@@ -184,6 +206,14 @@ Los campos no válidos (incluidos fechas y enlaces) dan 422 `ValidationError`; l
 ## Seguridad y privacidad
 
 Todas las consultas con `hospital_id`; el residente nunca recibe borradores ni destinatarios individuales. Ninguna respuesta lleva avance o práctica de otra persona, ni nombres reales o correos. No se tocan tablas privadas ni se registran alias. El nombre accesible y el `href` de los enlaces docentes son los únicos datos externos que se pintan: React los escapa y el esquema solo admite `https://`.
+
+## Cambios en `requisites.md`
+
+En la misma PR:
+
+- §6: una fila por decisión, de Q36 a Q44 (9 filas), formato `| 2026-12-30 | <decisión> (Qnn) | <dónde> | Responsable del proyecto |`, con el texto del issue #31; cada fila cita un solo número Q.
+- M05, sustituir la línea «**[PENDIENTE]**: borrado/archivado de módulos, duplicar…» por: «Sin borrado ni archivado, duplicado, cierre de convocatoria ni copia del trimestre: para retirar un módulo basta con despublicarlo (Q43 de #1).»
+- §5, punto 7: «**Ciclo de vida del módulo**: resuelto (Q43 de #1): basta con despublicar.»
 
 ## Pruebas
 
@@ -203,12 +233,16 @@ Todas las consultas con `hospital_id`; el residente nunca recibe borradores ni d
 | CA-MOD-08 | `apps/server/test/modules.itinerary.int.test.ts` | Vitest + BD |
 | CA-MOD-10 | `apps/server/test/modules.platform.int.test.ts` | Vitest + BD |
 | CA-MOD-01, 05, 06 (puro) | `packages/shared/src/modules.test.ts` (matriz de `moduleAccess`) | unit |
-| CA-MOD-13 | `apps/web/src/components/modules/catalog.test.ts`; `e2e/modules.spec.ts` («catálogo») | unit + Playwright |
+| CA-MOD-13 | `apps/web/src/components/modules/catalog.test.ts` («acentos», «contadores»); `apps/server/test/modules.review.int.test.ts` («fuera de plazo»: ayer `true`; hoy, completado y docente `false`; en catálogo y ficha, con `h.clock.now`); `e2e/modules.spec.ts` («catálogo»: el residente ve «Fuera de plazo» en la tarjeta y no ve «Banco de preguntas» ni «Configurar módulo») | unit + BD + Playwright |
+| CA-MOD-03, 09 (diálogo) | `apps/web/src/components/modules/save-module.test.ts` («despublicado sin guardar», «guardado sin publicar»: con `api` falsa) | unit |
+| CA-REG-06 (otro hospital) | `apps/server/test/modules.isolation.int.test.ts` («otro hospital»: ficha, `PUT`, `publish` y `unpublish` desde A sobre un módulo de B → 404 y B sin cambios; catálogo y opciones de A sin nada de B; «itinerario de otro hospital»: `POST` con `itineraryId` de B → 404; «destinatario de otro hospital»: `courseId` y `residentId` de B → 422) | Vitest + BD |
+| CA-REG-06 (suspendido) | `modules.isolation.int.test.ts` («perfil suspendido»: administrador, tutor y residente suspendidos reciben 403 en las 7 operaciones y nada cambia) | Vitest + BD |
 | CA-MOD-14 | `e2e/modules.spec.ts` («ficha») | Playwright |
 | CA-MOD-02, 03, 09 (pantallas) | `e2e/modules.spec.ts` («crear y configurar», «publicar y despublicar», «390») | Playwright |
 
 ## Historial de cambios
 
+- 2026-12-30 — Revisión del arquitecto: `overdue` en tarjeta y ficha, avisos de fallo parcial en `saveModule`, destinatarios sin excepción, acciones docentes solo con `canEdit`, pruebas de otro hospital y suspendido (#31)
 - 2026-12-30 — Diseño completo: `moduleAccess`, contratos, repositorio, endpoints (opciones de destinatarios en `/api/module-options`, filtros en el cliente), web y pruebas (#31)
 - 2026-12-29 — Itinerario y destinatarios por curso (#13)
 - 2026-12-25 — Creado (#2)

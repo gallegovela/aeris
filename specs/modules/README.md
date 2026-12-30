@@ -21,7 +21,7 @@ Con varios roles se suma lo que da cada uno. «Empezó» = tiene al menos una pr
 
 ## Requisitos funcionales
 
-- RF-MOD-01 — Catálogo «Módulos formativos»: pestañas Todos/Publicados/Borradores con contador (docentes), buscador por nombre y conmutador tarjetas/lista. El residente no tiene pestañas y solo ve los módulos de la tabla anterior.
+- RF-MOD-01 — Catálogo «Módulos formativos»: pestañas Todos/Publicados/Borradores con contador (docentes), buscador por nombre y conmutador tarjetas/lista. El residente no tiene pestañas, solo ve los módulos de la tabla anterior, su tarjeta indica «Fuera de plazo» cuando no lo ha completado pasado el límite y no muestra las herramientas docentes (#31).
 - RF-MOD-02 — Crear módulo: nace borrador.
 - RF-MOD-03 — Configurar módulo con los campos y límites de M05: nombre ≤ 90, portada (1–6), descripción ≤ 1.500, temario ≤ 15.000 (un tema por línea), cursos del itinerario, residentes concretos del mismo itinerario (#13), inicio y límite (límite ≥ inicio; pueden quedar abiertas), estudio obligatorio, permitir simulacros, otras actividades (título y enlace HTTPS), bibliografía (título y enlace HTTPS obligatorios, fuente opcional), publicar para residentes asignados y aviso de contenido piloto. El itinerario se elige al crear y no cambia. El tutor elige residentes por alias, sin nombres ni correos (#31).
 - RF-MOD-04 — Publicar exige ≥ 1 pregunta vigente y ≥ 1 destinatario (curso o residente). Un módulo publicado no puede quedarse sin destinatarios (#31).
@@ -46,7 +46,7 @@ Con varios roles se suma lo que da cada uno. «Empezó» = tiene al menos una pr
 - CA-MOD-10 — Dado un administrador de plataforma en consulta de solo lectura, cuando intenta crear, editar, publicar o despublicar un módulo, entonces se rechaza; el catálogo y la ficha sí los ve como el administrador, sin botones de edición (#31).
 - CA-MOD-11 — Dado un tutor, cuando elige destinatarios, entonces la respuesta no incluye nombres reales ni correos (#31).
 - CA-MOD-12 — Dado `requisites.md` §6, entonces constan las decisiones Q36 a Q44 de #1 con su fecha y «Responsable del proyecto» (#31).
-- CA-MOD-13 — Dado un docente en el catálogo, entonces las pestañas muestran el número de módulos de cada estado, el buscador filtra por nombre sin distinguir mayúsculas ni acentos y puede alternar tarjetas y lista; un residente no ve pestañas (#31).
+- CA-MOD-13 — Dado un docente en el catálogo, entonces las pestañas muestran el número de módulos de cada estado, el buscador filtra por nombre sin distinguir mayúsculas ni acentos y puede alternar tarjetas y lista; un residente no ve pestañas ni las acciones «Banco de preguntas» y «Configurar módulo», y la tarjeta de un módulo sin completar con el límite pasado muestra «Fuera de plazo» (#31).
 - CA-MOD-14 — Dada la ficha, entonces muestra los datos de RF-MOD-05, las actividades sin construir salen desactivadas con «Próximamente» y los enlaces se abren como externos (#31).
 
 ## Decisiones
