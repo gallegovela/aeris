@@ -22,6 +22,8 @@ import {
   type InvitationsResponse,
   madridToday,
   managedCourseIds,
+  readScope,
+  type ReadScope,
   type StudentsResponse,
 } from "@aeris/shared";
 import type { AppDeps } from "../app.js";
@@ -31,6 +33,13 @@ export type CourseDeps = Pick<AppDeps, "db"> & { now: () => Date };
 export function membershipOf(actor: Actor): NonNullable<Actor["membership"]> {
   if (!actor.membership) throw new DomainError("Forbidden");
   return actor.membership;
+}
+
+/** Las lecturas alcanzan también a la consulta de plataforma, sin membresía. */
+export function readerOf(actor: Actor): ReadScope {
+  const scope = readScope(actor);
+  if (!scope) throw new DomainError("Forbidden");
+  return scope;
 }
 
 /** El curso debe ser del hospital de la sesión. */
@@ -46,7 +55,7 @@ export async function loadCourse(
 }
 
 export async function listCourses(deps: CourseDeps, actor: Actor): Promise<CoursesResponse> {
-  const courses = await findCourses(deps.db, membershipOf(actor).hospitalId);
+  const courses = await findCourses(deps.db, readerOf(actor).hospitalId);
   const managed = new Set(managedCourseIds(actor, courses));
   return { courses: courses.filter((course) => managed.has(course.id)) };
 }
@@ -57,7 +66,7 @@ export async function listStudents(
   actor: Actor,
   courseId: string,
 ): Promise<StudentsResponse> {
-  const { hospitalId, isAdmin } = membershipOf(actor);
+  const { hospitalId, asAdmin } = readerOf(actor);
   const { course, courses } = await loadCourse(deps.db, hospitalId, courseId);
   const today = madridToday(deps.now());
   const residents = await listResidents(deps.db, hospitalId, course.itineraryId);
@@ -69,7 +78,7 @@ export async function listStudents(
       membershipId,
       alias,
       status,
-      ...(isAdmin ? { firstName, lastName, email } : {}),
+      ...(asAdmin ? { firstName, lastName, email } : {}),
     }));
   return { students };
 }
@@ -80,10 +89,16 @@ export async function listCourseInvitations(
   actor: Actor,
   courseId: string,
 ): Promise<InvitationsResponse> {
-  const { id, hospitalId, isAdmin } = membershipOf(actor);
+  const { hospitalId, membershipId, asAdmin } = readerOf(actor);
+  const { membership } = actor;
   const { courses } = await loadCourse(deps.db, hospitalId, courseId);
   const today = madridToday(deps.now());
-  const found = await listInvitations(deps.db, hospitalId, isAdmin ? {} : { createdBy: id });
+  // Sin `asAdmin` siempre hay membresía.
+  const found = await listInvitations(
+    deps.db,
+    hospitalId,
+    asAdmin ? {} : { createdBy: membershipId ?? "" },
+  );
   const invitations: InvitationsResponse["invitations"] = found.flatMap((invitation) => {
     const pending = invitation.usedAt === null;
     return invitation.courses.flatMap((item) => {
@@ -98,8 +113,12 @@ export async function listCourseInvitations(
           alias: invitation.alias,
           role: item.role,
           status: pending ? ("pending" as const) : ("accepted" as const),
+          // Lo que puede hacer quien llama con su membresía, no lo que ve.
           withdrawable:
-            pending && canInvite(actor, { admin: false, courses: [{ ...item, courseId }] }),
+            pending &&
+            membership !== null &&
+            (membership.isAdmin || invitation.createdBy === membership.id) &&
+            canInvite(actor, { admin: false, courses: [{ ...item, courseId }] }),
         },
       ];
     });

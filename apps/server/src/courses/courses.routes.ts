@@ -30,6 +30,9 @@ const manage = {
   "x-audience": "staff",
 } as const;
 
+/** Lectura de un curso: la alcanza también la consulta de plataforma. */
+const read = { ...manage, auth: { ...manage.auth, action: "course.read" } } as const;
+
 const course = z.object({ courseId: z.uuid() });
 
 const json = <T>(schema: T) => ({ content: { "application/json": { schema } } });
@@ -66,7 +69,7 @@ export function courseRoutes(app: AppDeps): OpenAPIHono {
 
   router.openapi(
     defineRoute({
-      ...manage,
+      ...read,
       method: "get",
       path: "/courses/{courseId}/students",
       request: { params: course },
@@ -80,7 +83,7 @@ export function courseRoutes(app: AppDeps): OpenAPIHono {
 
   router.openapi(
     defineRoute({
-      ...manage,
+      ...read,
       method: "get",
       path: "/courses/{courseId}/invitations",
       request: { params: course },
