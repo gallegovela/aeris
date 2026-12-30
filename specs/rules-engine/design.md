@@ -174,6 +174,7 @@ Sin `resource`, el servicio filtra por `membership.id` de la sesión (lo propio)
 | `ranking.read` | R T A | — | itinerary |
 | `rubric.write` | A | — | — |
 | `file.read` | R T A | — (`files` añade la comprobación de titular; justificantes: `achievement.read`) | — |
+| `image.upload` (#30) | T A | — | — (la imagen aún no pertenece a un itinerario) |
 
 `profile.approve` y `profile.reject` se eliminan (#13).
 
@@ -425,6 +426,7 @@ Dos conexiones distintas, 20 rondas por caso. En cada ronda ambas hacen `BEGIN`,
 
 ## Historial de cambios
 
+- 2026-12-30 — Acción `image.upload` (#30)
 - 2026-12-30 — `PLATFORM_READS`, `Actor.platformView`, `readScope`, acción `course.read`, guarda de `defineRoute` y prueba de privacidad con la consulta de plataforma (#27)
 - 2026-12-30 — Acciones `course.list`, `course.manage` y `enrollment.create` (#20)
 - 2026-12-29 — Actor con inscripciones y `isAdmin`, alcance por curso e itinerario, `canInvite`, curso actual sobre cursos como datos; sin `approve`/`reject` (#13)

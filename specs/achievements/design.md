@@ -21,7 +21,7 @@ export type AchievementStaffRow = AchievementRow & { alias:string; courseName:st
 
 ## Servicio y repositorio
 
-`apps/server/src/achievements/achievements.service.ts`: `create(session, input)`; `listMine(session, year)`; `update(session, id, input)` (solo `pending|returned`; vuelve a `pending`); `remove(session, id)` (solo `pending`); `listForReview(scope, {year,status?,q?}): {rows; counts}`; `review(scope, id, input)` — `UPDATE … SET status=… WHERE id=$1 AND hospital_id=$2 AND status IN ('pending','returned') RETURNING`; 0 filas → 409. Año = `madridYear` de `done_on` (fecha pura → año de la cadena). `packages/db/src/achievements.ts`. El permiso de lectura del justificante lo concede `files.readFile` consultando `achievement`.
+`apps/server/src/achievements/achievements.service.ts`: `create(session, input)`; `listMine(session, year)`; `update(session, id, input)` (solo `pending|returned`; vuelve a `pending`); `remove(session, id)` (solo `pending`); `listForReview(scope, {year,status?,q?}): {rows; counts}`; `review(scope, id, input)` — `UPDATE … SET status=… WHERE id=$1 AND hospital_id=$2 AND status IN ('pending','returned') RETURNING`; 0 filas → 409. Año = `madridYear` de `done_on` (fecha pura → año de la cadena). `packages/db/src/achievements.ts`. El permiso de lectura del justificante lo aplica `files.readFile` con el titular del fichero y sus cursos actuales, sin consultar `achievement` ([files](../files/design.md), #30). Antes de guardar `proofFileId`, el servicio llama a `assertUsableFile` con el `ownerMembershipId` del residente.
 
 ## Endpoints
 
@@ -61,6 +61,7 @@ Los logros **no son práctica privada**: pueden leerlos el administrador del hos
 
 ## Historial de cambios
 
+- 2026-12-30 — Contrato de `files` para el justificante (#30)
 - 2026-12-29 — Alcance del tutor por curso (#13)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — Membresías, solo alias, reenvío de devueltos (Q9, Q16, Q17) (#2)
