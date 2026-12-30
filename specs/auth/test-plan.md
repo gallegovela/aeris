@@ -215,6 +215,76 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
   2. `npm run test:stack:logs -- web`
 - **Resultado esperado**: 1 → salida 0 (con servidor inaccesible: `mail.verify_failed` con `error.code` y `/api/health` 200); 2 → `mail.config` con `"host":"aeris-mailpit"`, `"port":1025`, `"secure":false`, `"hasCredentials":false`, `"appOrigin":"http://aeris-web:3000"`, y `mail.verify_ok`. Si aparece `mail.verify_failed`, comprobar antes que `aeris-mailpit` estaba arrancado (`web` no lo espera) y reiniciar `web` antes de darlo por un defecto.
 
+### PP-AUT-30 — Invitado entra con un proveedor
+- **Cubre**: CA-AUT-28 · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/oidc.int.test.ts -t "invitado sin cuenta verificada"`
+- **Resultado esperado**: salida 0.
+
+### PP-AUT-31 — Miembro activo con Google o LinkedIn
+- **Cubre**: CA-AUT-29 · **Tipo**: Vitest + BD (proveedor simulado)
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/oidc.int.test.ts -t "miembro activo"`
+- **Resultado esperado**: salida 0.
+
+### PP-AUT-32 — Correo sin acceso con un proveedor
+- **Cubre**: CA-AUT-30 · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/oidc.int.test.ts -t "sin acceso"`
+- **Resultado esperado**: salida 0.
+
+### PP-AUT-33 — Correo ausente o no verificado
+- **Cubre**: CA-AUT-31 · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/oidc.int.test.ts -t "correo no verificado"`
+- **Resultado esperado**: salida 0.
+
+### PP-AUT-34 — Vuelta no válida
+- **Cubre**: CA-AUT-32 · **Tipo**: Vitest
+- **Pasos**:
+  1. `npm run test:stack:run -- npx vitest run apps/server/test/oidc.int.test.ts -t "intercambio no válido"`
+  2. `npm run test:stack:run -- npx vitest run apps/server/src/auth/oidc-flow.test.ts apps/server/src/auth/oidc.test.ts`
+- **Resultado esperado**: salida 0 en ambos.
+
+### PP-AUT-35 — Sin credenciales (aplicación arrancada)
+- **Cubre**: CA-AUT-33 · **Tipo**: curl + Vitest (imagen `runtime`)
+- **Pasos**:
+  1. `npm run test:stack:run -- curl -fsS http://aeris-web:3000/api/auth/providers`
+  2. `npm run test:stack:run -- curl -s -o /dev/null -w "%{http_code}" http://aeris-web:3000/api/auth/oidc/google/start`
+  3. `npm run test:stack:run -- curl -s -o /dev/null -w "%{http_code}" http://aeris-web:3000/api/auth/oidc/linkedin/callback`
+  4. `npm run test:stack:run -- npx vitest run apps/server/src/config.test.ts -t "sin credenciales"`
+  5. `npm run test:stack:run -- npx vitest run apps/server/test/oidc-startup.int.test.ts`
+- **Resultado esperado**: 1 → `{"providers":[]}`; 2 y 3 → `404`; 4 y 5 → salida 0 (con solo las credenciales de Google la imagen `runtime` arranca, `/api/health` da 200, lista solo `google` y LinkedIn da 404).
+
+### PP-AUT-36 — Proveedor añadido por configuración, de principio a fin
+- **Cubre**: CA-AUT-34, CA-AUT-28 · **Tipo**: Vitest + Playwright
+- **Precondiciones**: `db:seed:test`.
+- **Pasos**:
+  1. `npm run test:stack:run -- npx vitest run apps/server/test/oidc.int.test.ts -t "proveedor adicional"`
+  2. `npm run test:stack:run -- npx playwright test e2e/sso.spec.ts`
+- **Resultado esperado**: salida 0 en ambos; el e2e ve «Continuar con Proveedor de pruebas», entra y ve «Sesión iniciada», y al cancelar ve «Has cancelado el acceso».
+
+### PP-AUT-37 — Registro sin datos personales ni secretos
+- **Cubre**: CA-AUT-35 · **Tipo**: Vitest + BD + registro
+- **Pasos**:
+  1. `npm run test:stack:run -- npx vitest run apps/server/test/oidc.int.test.ts -t "sin datos personales"`
+  2. `npm run test:stack:run -- curl -s -o /dev/null -w "%{http_code}" "http://aeris-web:3000/api/auth/oidc/google/callback?code=pp37-codigo&state=pp37-state"`
+  3. `npm run test:stack:logs -- web`
+- **Resultado esperado**: 1 → salida 0; 2 → `404`; 3 → la salida no contiene `pp37-codigo` ni `pp37-state`, y hay una línea `"event":"sso.config"` con `"providers":[]`.
+
+### PP-AUT-38 — Límite por IP en las rutas nuevas
+- **Cubre**: CA-AUT-36 · **Tipo**: Vitest + BD
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/oidc.int.test.ts -t "límite por IP"`
+- **Resultado esperado**: salida 0.
+
+### PP-AUT-39 — Página de condiciones
+- **Cubre**: CA-AUT-37 · **Tipo**: curl + Playwright
+- **Pasos**:
+  1. `npm run test:stack:run -- curl -fsS -D - http://aeris-web:3000/condiciones.html`
+  2. `npm run test:stack:run -- npx playwright test e2e/sso.spec.ts -g "condiciones"`
+- **Resultado esperado**: 1 → `200`, `content-type` `text/html` y el texto contiene `Condiciones y privacidad`, `Responsable del tratamiento` y `Acceso con Google o LinkedIn` (no es el `index.html` de la aplicación: sin `id="root"`); 2 → salida 0.
+
+### PP-AUT-40 — Proveedor caído
+- **Cubre**: CA-AUT-38 · **Tipo**: Vitest + BD + Mailpit
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/oidc.int.test.ts -t "proveedor caído"`
+- **Resultado esperado**: salida 0.
+
 ## Pruebas globales del módulo
 
 ## Comprobaciones manuales
@@ -224,12 +294,17 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
 - Tras desplegar: pedir un enlace a un administrador real y comprobar que llega.
 - Tras desplegar (#16): en `docker compose -p aeris-prod logs app`, revisar `mail.config`, `mail.verify_ok` o `mail.verify_failed`, y las líneas de la huella de ese administrador.
 
+- **Antes de usar Google o LinkedIn en producción** (#19): aplicaciones creadas con las direcciones de retorno de [design](design.md) §Aplicación y configuración; las variables `OIDC_*` en el `.env` de producción; textos «[COMPLETAR: …]» de `condiciones.html` rellenados y validados por el delegado de protección de datos; conviene que el nginx del host no registre la consulta de `/api/auth/oidc/`.
+- **Tras desplegar** (#19): un acceso real con Google y otro con LinkedIn, y uno cancelado. No verificado en diseño: emisor, permisos, PKCE, `nonce` y `email_verified` de LinkedIn, y los requisitos de publicación de ambos. Si LinkedIn falla, revisar `sso.failed` en `docker compose -p aeris-prod logs app`.
+- Aspecto de la pantalla de acceso y de las condiciones a 390 px.
+
 ## Limpieza
 
 La hace el workflow.
 
 ## Historial de cambios
 
+- 2026-12-30 — PP-AUT-30..40 (Google, LinkedIn, proveedor simulado y condiciones) y comprobaciones manuales (#19)
 - 2026-12-30 — Revisión del arquitecto: PP-AUT-27 precisado y nota en PP-AUT-29 (#16)
 - 2026-12-30 — PP-AUT-24..29 (registro del envío y verificación al arrancar); PP-AUT-20 ampliado (#16)
 - 2026-12-29 — Retirados PP-AUT-13 y 14; PP-AUT-02, 04, 12, 16 y 21 ajustados al modelo de inscripciones (#13)
