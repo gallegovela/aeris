@@ -84,8 +84,7 @@ export interface AppDeps extends HealthDeps {
   now?: () => Date;             // reloj inyectable; por defecto () => new Date()
 }
 // auth/mailer.ts
-export interface Mailer { sendMagicLink(to: string, url: string): Promise<void> }
-export function createMailer(options: { smtpUrl: string; from: string }): Mailer;
+// Mailer, createMailer y el registro del envío: §Registro del envío (#16)
 // auth/session.ts
 export const SESSION_COOKIE = "aeris_session";
 export function sessionResolver(deps: { db: AppDeps["db"]; now?: () => Date }): ActorResolver;
@@ -97,7 +96,8 @@ export function originGuard(appUrl: string): MiddlewareHandler;
 export function clientIp(c: Context): string;
 // auth/rate-limit.ts
 export const MAGIC_LINK_LIMITS = { perEmail: 5, perIp: 20, windowMs: 3_600_000 } as const;
-export function allowMagicLink(db: AppDeps["db"], input: { email: string; ip: string }, now: Date): Promise<boolean>;
+export type RateLimitKind = "ip" | "correo";
+export function allowMagicLink(db: AppDeps["db"], input: { email: string; ip: string }, now: Date): Promise<RateLimitKind | null>; // null: permitida (#16)
 ```
 
 - `index.ts` pasa `resolveActor: sessionResolver({ db })`, `mailer: createMailer(…)` y `appUrl`. Es la **única** vía para fijar el actor.
@@ -139,8 +139,8 @@ export function isUniqueViolation(error: unknown, constraint: string): boolean; 
 ### Pedir enlace
 
 1. La ruta llama a `allowMagicLink`. Clave `ip:<sha256>` primero (si pasa de 20 → 429 y **no** se cuenta el correo); después `email:<sha256 del correo en minúsculas>` (si pasa de 5 → 429). Se aplica igual tenga o no acceso el correo. Las peticiones rechazadas también cuentan.
-2. Responde 202 y lanza **sin esperar** `issueMagicLink(deps, email): Promise<void>` (`void …catch`): `canReceiveLink` → si no, termina; `newToken`, `insertMagicLink` (caduca en 15 min) y `mailer.sendMagicLink(email, url)`. Todo el trabajo que depende del acceso queda fuera del tiempo de respuesta.
-3. El fallo se registra con `{ error: error.name, email: <8 hex del SHA-256> }`; nunca el correo, el token ni la URL.
+2. Responde 202 y lanza **sin esperar** `issueMagicLink(deps, email, trace): Promise<void>` (`void`; la función no rechaza nunca): `canReceiveLink` → si no, termina; `newToken`, `insertMagicLink` (caduca en 15 min) y `mailer.sendMagicLink(email, url)`. Todo el trabajo que depende del acceso queda fuera del tiempo de respuesta.
+3. Cada paso y cada fallo se registran según §Registro del envío (#16); nunca el correo, el token ni la URL.
 
 `url = <origen de APP_URL>/acceso/entrar#token=<token>`. Correo de texto plano, asunto «Tu enlace de acceso a AERIS», cuerpo: «Pulsa este enlace para entrar en AERIS. Caduca en 15 minutos y solo sirve una vez.», la URL y «Si no lo has pedido, ignora este correo.».
 
@@ -186,6 +186,99 @@ proxy_set_header X-Real-IP $remote_addr;
 
 Sin esa directiva un cliente podría fijarla, o todos compartirían el límite de 20/hora: es requisito previo a fusionar. La app solo publica en `127.0.0.1`.
 
+## Registro del envío (#16)
+
+Solo `apps/server`. Sin migraciones, dependencias, variables de entorno ni cambios en `web`, en `packages/*` o en las respuestas HTTP. Se usa el `logger` de `src/logger.ts` (sin cambios), llamando siempre `logger.<nivel>(objeto, mensaje)`.
+
+### Ficheros
+
+| Acción | Ruta (`apps/server/`) | Contenido |
+| --- | --- | --- |
+| crear | `src/auth/mail-log.ts` | huella, identificador, saneado, diagnóstico, resumen de `SMTP_URL` y verificación al arrancar |
+| crear | `src/auth/mail-log.test.ts` | tests unitarios |
+| modificar | `src/auth/mailer.ts` | devuelve el acuse y expone `verify` |
+| modificar | `src/auth/rate-limit.ts` | devuelve qué límite se supera |
+| modificar | `src/auth/auth.service.ts`, `auth.routes.ts` | líneas de cada solicitud |
+| modificar | `src/app.ts` | `AppDeps.smtpSecrets?` y `smtpUnreliable?` |
+| modificar | `src/index.ts` | pasa `smtpSecrets` y `smtpUnreliable`; `void checkMail(…)` tras `serve` |
+| modificar | `test/support/auth.ts` | `withAuth` admite `{ smtpUrl }` y pasa a la app `smtpSecrets` y `smtpUnreliable` |
+| modificar | `src/health.test.ts`, `test/authorize.test.ts`, `test/origin.test.ts`, `test/privacy.int.test.ts`, `test/routes.test.ts` | el mailer falso devuelve `{}` |
+| crear | `test/mail-log.int.test.ts` | CA-AUT-22..26 con BD |
+| crear | `test/mail-startup.int.test.ts` | CA-AUT-27 sobre `AERIS_RUNTIME_DIR` |
+| crear | `test/support/smtp.ts` | servidor SMTP falso y captura del `logger` |
+
+### Contratos
+
+```ts
+// auth/mailer.ts
+export interface MailReceipt { messageId?: string; response?: string }
+export interface Mailer { sendMagicLink(to: string, url: string): Promise<MailReceipt> }
+export interface SmtpMailer extends Mailer { verify(): Promise<void> }
+export function createMailer(options: { smtpUrl: string; from: string }): SmtpMailer;
+// AppDeps.mailer sigue siendo `Mailer`. verify = `await transport.verify()`.
+
+// auth/mail-log.ts
+export function emailFingerprint(email: string): string;   // hashToken(email.toLowerCase()).slice(0, 8)
+export function newRequestId(): string;                    // randomBytes(8).toString("hex")
+export interface MailTrace { email: string; requestId: string } // email = huella, nunca la dirección
+export interface SmtpSummary {
+  parsed: boolean;
+  host?: string; port?: number; secure?: boolean; hasCredentials?: boolean;
+}
+export function describeSmtpUrl(smtpUrl: string): SmtpSummary;
+export function smtpSecrets(smtpUrl: string): string[];
+export function addressSecrets(address: string): string[];  // [dirección, parte local si tiene 3 caracteres o más]
+export function sanitize(text: string, secrets?: readonly string[]): string;
+export interface MailDiagnostic {
+  name: string; code?: string; command?: string; responseCode?: number; message?: string;
+}
+export function diagnose(
+  error: unknown,
+  secrets?: readonly string[],
+  options?: { omitMessage?: boolean },
+): MailDiagnostic;
+export function checkMail(deps: { mailer: SmtpMailer; smtpUrl: string; appUrl: string }): Promise<void>; // no rechaza nunca
+```
+
+`AppDeps` y `AuthDeps` añaden, opcionales, `smtpSecrets?: readonly string[]` y `smtpUnreliable?: boolean`. `index.ts` pasa `smtpSecrets(config.smtpUrl)` y `!describeSmtpUrl(config.smtpUrl).parsed`; `authRoutes` los copia a `AuthDeps`.
+
+- **`describeSmtpUrl`**: `new URL(smtpUrl)` dentro de `try`. La URL **no es fiable** (`{ parsed: false }`, sin más campos) si lanza, si el protocolo no es `smtp:` o `smtps:`, si no hay `hostname`, si hay un `@` en `pathname`, `search` o `hash`, o si el texto contiene `@` y `url.username` está vacío. Motivo: un `#`, `/` o `?` sin codificar en la contraseña no hace fallar el análisis, sino que convierte un trozo de ella en nombre de servidor (`smtp://usuario:P@ss#1@smtp.example.org:587` da contraseña `P` y servidor `ss`). Si es fiable: `host = hostname`; `secure = protocol === "smtps:"` o parámetro `secure=true`; `port = Number(url.port)` o, sin puerto, 465 si `secure` y 587 si no; `hasCredentials = username !== ""`.
+- **`smtpSecrets`**: la URL completa; y el usuario y la contraseña, codificados y decodificados (`decodeURIComponent` en `try`). Siempre que la URL **no sea fiable** (`describeSmtpUrl(…).parsed === false`, no solo cuando `new URL` lanza), se toman por texto: la parte entre `://` y el último `@`, separada por el primer `:`. Se descartan los valores de menos de 3 caracteres.
+- **`addressSecrets`**: la dirección y, si tiene 3 caracteres o más, su parte local (una respuesta como «user juan.perez unknown» escribiría un nombre). Puede tapar palabras inofensivas como `info`; se acepta.
+- **`sanitize`**, en este orden: (1) cada secreto, de más largo a más corto y sin distinguir mayúsculas → `[oculto]`; (2) `[a-z][a-z0-9+.-]*://\S+` → `[url]`; (3) `token=[^\s&"'<>]+` → `token=[oculto]`; (4) `[^\s<>"'(),;:]+@[^\s<>"'(),;:]+` → `[correo]`; (5) secuencias `[A-Za-z0-9+/_=-]{24,}` (tokens, hashes, base64 de credenciales) → `[oculto]`; (6) saltos y espacios seguidos → un espacio; (7) recorte a 300 caracteres. El recorte va **al final**, para no dejar medio secreto.
+- **`diagnose`**: si el valor no es `Error` → `{ name: "unknown" }`. Solo si es el error de consulta de Drizzle (tiene las propiedades `query` y `params`; su mensaje lleva la consulta y sus **parámetros**: correo y hash del token) la fuente es `error.cause`; si ese error no tiene un `cause` de tipo `Error`, se devuelve solo `name` (y `code` si lo hay), **sin `message`**. En cualquier otro error, incluidos los de Nodemailer aunque traigan `cause`, la fuente es `error`. Copia solo `name`, `code` y `command` (texto, saneados), `responseCode` (número) y `message = sanitize(response ?? message)`. Con `omitMessage: true` (URL no fiable) no incluye `message`: un `ENOTFOUND ss` filtraría un trozo de la contraseña. Nada más: ni `stack` ni el objeto (Nodemailer añade `rejected` y `rejectedErrors` con la dirección).
+- **Secretos de cada solicitud**: `issueMagicLink` usa `[...(deps.smtpSecrets ?? []), ...addressSecrets(address)]` en el diagnóstico de `mail.failed` (con `omitMessage: deps.smtpUnreliable`) y en el `response` de `mail.accepted`.
+
+### Sucesos
+
+`T` = `{ email: <huella>, requestId }`. La clave `event` es estable (los tests filtran por ella); el mensaje es el texto en español.
+
+| `event` | Nivel | Campos además de `event` | Mensaje |
+| --- | --- | --- | --- |
+| `mail.config` | info | `SmtpSummary` + `appOrigin` | `configuración de correo` |
+| `mail.verify_ok` | info | ídem | `servidor de correo verificado` |
+| `mail.verify_failed` | error | ídem + `error: MailDiagnostic` | `no se ha podido verificar el servidor de correo` |
+| `mail.requested` | info | `T` | `solicitud de enlace recibida` |
+| `mail.rate_limited` | warn | `T`, `limit: "ip" \| "correo"` | `solicitud de enlace rechazada por límite` |
+| `mail.no_access` | info | `T` | `no se envía el enlace: el correo no tiene acceso` |
+| `mail.sending` | info | `T` | `enviando el enlace` |
+| `mail.accepted` | info | `T`, `durationMs`, `messageId?`, `response?` (saneada) | `enlace aceptado por el servidor de correo` |
+| `mail.failed` | error | `T`, `stage`, `durationMs`, `error` | `no se ha podido enviar el enlace` |
+
+- `stage`: `"comprobar acceso"` (`canReceiveLink`), `"guardar enlace"` (`insertMagicLink`) o `"enviar"` (`sendMagicLink`). `durationMs`: desde que empieza `issueMagicLink` hasta el resultado (`performance.now()`, redondeado; no el reloj inyectable).
+- `messageId` se registra tal cual (lo genera Nodemailer con el dominio del remitente; lleva `@` pero no es la dirección del destinatario). Ningún texto dice «entregado»: que el servidor acepte no significa que llegue al buzón.
+- La ruta genera `T` tras la validación Zod (un 422 no registra líneas de correo), registra `mail.requested`, llama a `allowMagicLink` y, si devuelve un límite, registra `mail.rate_limited` y lanza `RateLimited`. Si `allowMagicLink` falla (BD caída), se comporta como hoy (500, `handleError`).
+- `issueMagicLink(deps: AuthDeps, email: string, trace: MailTrace): Promise<void>`.
+- `checkMail` calcula `appOrigin = new URL(appUrl).origin`, registra `mail.config`, ejecuta `mailer.verify()` y registra el resultado, con `smtpSecrets(smtpUrl)` en el diagnóstico y `omitMessage: !describeSmtpUrl(smtpUrl).parsed`. `index.ts`: `const mailer = createMailer(…)`, se pasa a `createApp` y, **después** de `serve`, `void checkMail({ mailer, smtpUrl, appUrl })`. Ni se espera ni participa en `/api/health`. Se usan los tiempos de espera por defecto de Nodemailer (cambiarlos está fuera de alcance).
+- Si `createTransport` lanzase con una `SMTP_URL` ilegible, el comportamiento de arranque no cambia respecto a hoy.
+
+### Cómo seguir un correo
+
+```sh
+printf '%s' correo@dominio | sha256sum | cut -c1-8   # correo en minúsculas
+docker compose -p aeris-prod logs app | grep <huella>
+```
+
 ## Web
 
 | Ruta | Contenido |
@@ -211,11 +304,11 @@ Sin esa directiva un cliente podría fijarla, o todos compartirían el límite d
 
 ## Dependencias
 
-Nodemailer ya está (7.0.13). El desarrollador ejecuta `npm audit`: si sigue avisando sobre `nodemailer`, sube a la primera versión sin aviso (exacta) y lo anota en [stack](../plataforma/stack.md). Si el paquete no trae tipos, añade `@types/nodemailer` (devDependency, versión exacta).
+Nodemailer 10.1.4 (ver [stack](../plataforma/stack.md)). #16 no añade dependencias.
 
 ## Seguridad y privacidad
 
-Tokens y sesiones solo como hash; el token va en el fragmento y en el cuerpo del `POST`, nunca en ruta ni consulta; no se registran correos, cuerpos ni cookies; `GET /api/me` solo devuelve datos de quien llama; ninguna consulta toca datos de práctica ni de pacientes.
+Tokens y sesiones solo como hash; el token va en el fragmento y en el cuerpo del `POST`, nunca en ruta ni consulta; no se registran correos, cuerpos ni cookies (del envío solo lo de §Registro del envío: la huella, nunca la dirección); `GET /api/me` solo devuelve datos de quien llama; ninguna consulta toca datos de práctica ni de pacientes.
 
 ## Tests
 
@@ -236,7 +329,20 @@ Tokens y sesiones solo como hash; el token va en el fragmento y en el cuerpo del
 | CA-AUT-15 | `e2e/login.spec.ts` («administrador sembrado»; además «invitado residente», CA-CUR-02) | Playwright |
 | CA-AUT-08 (pantalla) | `e2e/login.spec.ts` («elegir hospital»: `multi@aeris.example` ve «Elige un hospital», pulsa uno y ve su nombre y rol; pulsa el otro y cambia) | Playwright |
 | CA-AUT-17 | `apps/server/test/origin.test.ts` (origen y atributos de la cookie, con `http` y `https`) | Vitest `unit` |
+| CA-AUT-22 | `apps/server/test/mail-log.int.test.ts` («aceptado») | Vitest + BD + Mailpit |
+| CA-AUT-23 | `mail-log.int.test.ts` («sin acceso») | Vitest + BD |
+| CA-AUT-24 | `mail-log.int.test.ts` («límite por correo», «límite por IP») | Vitest + BD |
+| CA-AUT-25 | `mail-log.int.test.ts` («servidor inaccesible», «mensaje rechazado», «fallo antes de enviar») | Vitest + BD |
+| CA-AUT-26 | `mail-log.int.test.ts` («sin datos personales») y `apps/server/src/auth/mail-log.test.ts` | Vitest + BD y `unit` |
+| CA-AUT-27 | `apps/server/test/mail-startup.int.test.ts` («servidor inaccesible», «servidor correcto») | Vitest + BD |
 
+- Registro (#16): el `logger` está en `silent` en test; `test/support/smtp.ts` captura con `vi.spyOn(logger, "info" | "warn" | "error")` y devuelve las líneas `{ level, fields, message }`. Cada test comprueba, por `event`, el conjunto **exacto** de claves de `fields`, y que `JSON.stringify` de todas las líneas no contiene la dirección, el token, `/acceso/entrar`, `SMTP_URL`, el usuario ni la contraseña. Como `issueMagicLink` no se espera, se aguarda la línea final con `expect.poll`.
+- `test/support/smtp.ts` exporta `startFakeSmtp(): Promise<{ port: number; close(): Promise<void> }>`, `closedPort(): Promise<number>` (puerto libre sin escucha) y `captureLogs(): { lines(): { level: "info" | "warn" | "error"; fields: Record<string, unknown>; message: string }[]; restore(): void }`.
+- El servidor falso usa `node:net` en `127.0.0.1` (puerto libre): saluda `220`, responde a `EHLO` anunciando `AUTH PLAIN`, acepta la autenticación (`235`) y `MAIL FROM`, responde a `RCPT TO` con `550 5.1.1 <dirección> usuario usuario-ficticio clave clave-ficticia rechazado, ver http://aeris-web:3000/acceso/entrar#token=<43 caracteres>` (en una sola línea) y atiende `RSET` y `QUIT`. El mailer se crea con `smtp://usuario-ficticio:clave-ficticia@127.0.0.1:<puerto>?ignoreTLS=true`. «Servidor inaccesible» usa `closedPort()`.
+- `test/support/auth.ts`: `withAuth(fn, options?: { smtpUrl?: string })`; la URL (por defecto `process.env.SMTP_URL`) se usa para el mailer y para pasar `smtpSecrets` y `smtpUnreliable` a `createApp`.
+- «Fallo antes de enviar»: con un correo con acceso, el test renombra la tabla del esquema temporal (`alter table magic_link rename to magic_link_oculta`) y pide el enlace. Espera `mail.failed` con `stage: "guardar enlace"` y `error.code: "42P01"`, y comprueba que las líneas no contienen la dirección ni el hash del token (ninguna coincidencia con `/[0-9a-f]{64}/`) ni `insert into`. Es el caso real de fuga del error de Drizzle.
+- `mail-log.test.ts`, además del saneado y del recorte al final: `describeSmtpUrl` y `smtpSecrets` con `smtp://usuario:P@ss#1@smtp.example.org:587` y `smtp://usuario:P@ss/1@smtp.example.org:587` (`parsed: false`, sin `host`, y la contraseña completa entre los secretos); `diagnose` con `omitMessage`, con un error tipo Drizzle (con y sin `cause`) y con un error tipo Nodemailer que trae `cause` (conserva `command`, `responseCode` y `response`); `addressSecrets` con `sanitize("user juan.perez unknown", …)` → `user [oculto] unknown`.
+- `mail-startup.int.test.ts`: como `startup-migrations.int.test.ts` (proceso de `runtime`, `NODE_ENV=production`, esquema temporal), con `SMTP_URL=smtp://usuario-ficticio:clave-ficticia@127.0.0.1:<puerto sin escucha>` y, en el segundo caso, el `SMTP_URL` del stack. Lee las líneas JSON reales de la salida.
 - Las pruebas de integración usan `withTempSchema`, `createApp` con `sessionResolver` real, un mailer real hacia `aeris-mailpit` (direcciones únicas) y reloj inyectado. Las invitaciones se insertan como dato.
 - Las rutas de prueba con acción de hospital viven en el test, no en la aplicación.
 - `e2e/login.spec.ts` lee el correo en `http://aeris-mailpit:8025` y, para el invitado, inserta una invitación (`invitation` e `invitation_course`) con correo único usando `pg` (`e2e/support/db.ts`, `search_path` = `DB_SCHEMA`); requiere `db:seed:test`. Envía un `X-Real-IP` propio de cada ejecución (`extraHTTPHeaders`) para no agotar el límite por IP.
@@ -246,6 +352,8 @@ Tokens y sesiones solo como hash; el token va en el fragmento y en el cuerpo del
 
 ## Historial de cambios
 
+- 2026-12-30 — Revisión del arquitecto: URL SMTP no fiable, `error.cause` solo para Drizzle, parte local de la dirección oculta, `test/support/auth.ts` y tests precisados (#16)
+- 2026-12-30 — Registro del envío y verificación SMTP al arrancar: `mail-log.ts`, `Mailer` con acuse, `allowMagicLink` devuelve el límite superado, sucesos, saneado y tests; Nodemailer 10.1.4 (#16)
 - 2026-12-29 — Aceptación de invitación en lugar de solicitud de perfil; actor con inscripciones; repositorio, sesión, web y tests reescritos tras la revisión del arquitecto (#13)
 - 2026-12-29 — Revisión del arquitecto: hospitales archivados, actor con `membership: null`, `APP_URL` obligatoria y validada, limpieza de enlaces caducados, cuentas fijas del e2e y tests añadidos (#11)
 - 2026-12-29 — Diseño de 1a: `POST /api/auth/redeem` sustituye al callback, contratos, repositorio, sesión y actor, origen, IP, correo, pantallas y configuración; sin migraciones (#11)

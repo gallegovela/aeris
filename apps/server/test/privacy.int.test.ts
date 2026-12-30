@@ -14,7 +14,7 @@ const appFor = (f: Fixture) =>
     checkDb: async () => true,
     checkStorage: async () => true,
     resolveActor: testResolver(f.actors),
-    mailer: { sendMagicLink: async () => {} },
+    mailer: { sendMagicLink: async () => ({}) },
     appUrl: "http://localhost:3000",
   });
 

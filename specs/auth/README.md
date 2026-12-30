@@ -1,7 +1,7 @@
 # Autenticación y solicitud de perfil (`AUT`) · M02
 
 Estado: diseñado
-Origen: `requisites.md` M02, §4 «Acceso», Q1; issues #2 y #11.
+Origen: `requisites.md` M02, §4 «Acceso», Q1; issues #2, #11 y #16.
 Depende de: [rules-engine](../rules-engine/README.md) y el esquema de [plataforma](../plataforma/data-model.md) (no de [hospitals](../hospitals/README.md): el alta de hospitales no es necesaria para entrar)
 
 ## Requisitos funcionales
@@ -23,6 +23,8 @@ Depende de: [rules-engine](../rules-engine/README.md) y el esquema de [plataform
 - RF-AUT-15 — Protección de las operaciones que cambian estado (#11): se rechaza un `Origin` distinto de `APP_URL`; la cookie de sesión es `HttpOnly; SameSite=Lax` y `Secure` cuando `APP_URL` es `https`.
 - RF-AUT-16 — **Hospitales archivados** (#11, RF-HOS-06): sus invitaciones y membresías no dan derecho a enlace, sesión, cambio de hospital ni aceptación, igual que una baja. El rol de plataforma no se ve afectado.
 - RF-AUT-17 — `APP_URL` es obligatoria, sin valor por defecto, y debe ser una URL `http` o `https` (#11): de ella dependen el enlace, el control de `Origin` y `Secure`.
+- RF-AUT-18 — **Registro del envío** (#16): cada solicitud de enlace que pasa la validación deja en el registro del servidor su resultado: limitada (y por qué límite, `ip` o `correo`), sin acceso, aceptada por el servidor de correo o fallida (con fase y diagnóstico). Las líneas de una solicitud comparten la huella del correo y un identificador aleatorio. Nunca contienen la dirección (ni su parte local, si tiene 3 caracteres o más), el token, la URL de acceso, `SMTP_URL`, el usuario ni la contraseña. No cambia la respuesta ni su tiempo (RF-AUT-02).
+- RF-AUT-19 — **Comprobación del correo al arrancar** (#16): se registra la configuración de correo sin secretos y el resultado de verificar el servidor SMTP, sin impedir ni retrasar el arranque y sin afectar a `/api/health`.
 
 ## Criterios de aceptación
 
@@ -47,6 +49,12 @@ Depende de: [rules-engine](../rules-engine/README.md) y el esquema de [plataform
 - CA-AUT-19 — Dado un hospital archivado, cuando una cuenta que solo tiene acceso por él pide enlace, entonces 202 sin correo; sus sesiones en él dan 401 y no puede cambiar a él ni aceptar invitaciones en él (#11, #13).
 - CA-AUT-20 — Dada una cuenta de plataforma sin membresías, cuando pide el enlace y lo confirma, entonces tiene sesión y `GET /api/me` devuelve `membership: null` y `platform_admin` (#11).
 - CA-AUT-21 — Dado un entorno sin `APP_URL`, o con un valor que no es una URL `http` o `https`, cuando arranca la aplicación, entonces falla nombrando `APP_URL` (#11).
+- CA-AUT-22 — Dado un correo con acceso, cuando pide el enlace y el servidor SMTP lo acepta, entonces el registro muestra solicitud, envío y aceptación con la misma huella y el mismo identificador (#16).
+- CA-AUT-23 — Dado un correo sin acceso, cuando pide el enlace, entonces el registro dice que no se envía por falta de acceso y la respuesta sigue siendo 202 (#16).
+- CA-AUT-24 — Dada una solicitud por encima del límite, entonces el registro indica cuál se ha superado (`ip` o `correo`) y la respuesta sigue siendo 429 (#16).
+- CA-AUT-25 — Dado un fallo al enviar (servidor inaccesible o mensaje rechazado), entonces el registro muestra la fase y el diagnóstico (`code` y, si los hay, `command` y `responseCode`) (#16).
+- CA-AUT-26 — Dado cualquiera de los casos anteriores, incluido un rechazo del servidor cuyo texto contiene la dirección y el enlace, entonces ninguna línea contiene la dirección, el token, la URL de acceso, `SMTP_URL`, el usuario ni la contraseña (#16).
+- CA-AUT-27 — Dado un servidor SMTP inaccesible, cuando arranca la aplicación, entonces registra el fallo de verificación, la aplicación arranca y `GET /api/health` responde 200 (#16).
 
 ## [PENDIENTE]
 
@@ -60,6 +68,7 @@ Crear, listar o retirar invitaciones; aprobar, rechazar o suspender perfiles; Mi
 
 ## Historial de cambios
 
+- 2026-12-30 — Registro del envío de correos de acceso y verificación SMTP al arrancar: RF-AUT-18, 19 y CA-AUT-22..27 (#16)
 - 2026-12-29 — Sin elección de rol, cola de aprobación ni rechazo: retirados RF-AUT-03, 12, 13 y CA-AUT-13, 14; ajustados RF-AUT-01, 05, 06, 09, 14, 16 y CA-AUT-04, 16, 19 (#13)
 - 2026-12-29 — Revisión del arquitecto: hospitales archivados, `APP_URL` obligatoria, rechazada en CA-AUT-04; RF-AUT-16, 17 y CA-AUT-19..21 (#11)
 - 2026-12-29 — Diseño de 1a: canje con confirmación, quién recibe enlace, nueva solicitud tras rechazo, curso actual, pantalla provisional, protección de origen; RF-AUT-11..15, CA-AUT-12..18; CA-AUT-04 y 08 sin `/api/modules`; resuelto el [PENDIENTE] de `course` (#11)

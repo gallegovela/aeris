@@ -30,18 +30,37 @@ import { sql } from "drizzle-orm";
 import type { AppDeps } from "../app.js";
 import { logger } from "../logger.js";
 import { toMembershipView } from "../me/me.service.js";
+import { addressSecrets, diagnose, type MailTrace, sanitize } from "./mail-log.js";
 import { sessionExpiry } from "./session.js";
 import { hashToken, newToken } from "./tokens.js";
 
 const LINK_MS = 15 * 60_000;
 
-export type AuthDeps = Pick<AppDeps, "db" | "mailer" | "appUrl"> & { now: () => Date };
+export type AuthDeps = Pick<
+  AppDeps,
+  "db" | "mailer" | "appUrl" | "smtpSecrets" | "smtpUnreliable"
+> & { now: () => Date };
 
 /** Todo lo que depende de si hay acceso: se lanza sin esperarlo (RF-AUT-02). */
-export async function issueMagicLink(deps: AuthDeps, email: string): Promise<void> {
+export async function issueMagicLink(
+  deps: AuthDeps,
+  email: string,
+  trace: MailTrace,
+): Promise<void> {
   const address = email.toLowerCase();
+  const secrets = [...(deps.smtpSecrets ?? []), ...addressSecrets(address)];
+  const started = performance.now();
+  const durationMs = () => Math.round(performance.now() - started);
+  let stage: "comprobar acceso" | "guardar enlace" | "enviar" = "comprobar acceso";
   try {
-    if (!(await canReceiveLink(deps.db, address))) return;
+    if (!(await canReceiveLink(deps.db, address))) {
+      logger.info(
+        { event: "mail.no_access", ...trace },
+        "no se envía el enlace: el correo no tiene acceso",
+      );
+      return;
+    }
+    stage = "guardar enlace";
     const { token, hash } = newToken();
     const now = deps.now();
     await insertMagicLink(deps.db, {
@@ -52,12 +71,27 @@ export async function issueMagicLink(deps: AuthDeps, email: string): Promise<voi
     });
     // En el fragmento: no llega a los registros.
     const url = `${new URL(deps.appUrl).origin}/acceso/entrar#token=${token}`;
-    await deps.mailer.sendMagicLink(address, url);
+    stage = "enviar";
+    logger.info({ event: "mail.sending", ...trace }, "enviando el enlace");
+    const { messageId, response } = await deps.mailer.sendMagicLink(address, url);
+    logger.info(
+      {
+        event: "mail.accepted",
+        ...trace,
+        durationMs: durationMs(),
+        ...(messageId ? { messageId } : {}),
+        ...(response ? { response: sanitize(response, secrets) } : {}),
+      },
+      "enlace aceptado por el servidor de correo",
+    );
   } catch (error) {
     logger.error(
       {
-        error: error instanceof Error ? error.name : "unknown",
-        email: hashToken(address).slice(0, 8),
+        event: "mail.failed",
+        ...trace,
+        stage,
+        durationMs: durationMs(),
+        error: diagnose(error, secrets, { omitMessage: deps.smtpUnreliable }),
       },
       "no se ha podido enviar el enlace",
     );

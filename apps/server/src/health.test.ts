@@ -9,7 +9,7 @@ const down = async (): Promise<boolean> => {
   throw new Error("detalle interno que no debe salir");
 };
 
-const access = { mailer: { sendMagicLink: async () => {} }, appUrl: "http://localhost:3000" };
+const access = { mailer: { sendMagicLink: async () => ({}) }, appUrl: "http://localhost:3000" };
 
 async function health(checkDb: () => Promise<boolean>, checkStorage: () => Promise<boolean>) {
   const app = createApp({ db, checkDb, checkStorage, ...access });
