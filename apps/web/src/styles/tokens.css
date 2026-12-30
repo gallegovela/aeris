@@ -12,4 +12,6 @@
   --color-success-soft: #eaf4f1;
   --font-serif: "Lora Variable", serif;
   --font-sans: "Inter Variable", sans-serif;
+  /* Variante `desk:`: hasta 940 px, versión móvil. */
+  --breakpoint-desk: 941px;
 }
