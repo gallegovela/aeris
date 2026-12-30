@@ -11,6 +11,7 @@ import type { Context } from "hono";
 import { getCookie } from "hono/cookie";
 import type { AppDeps } from "../app.js";
 import { createRouter, defineRoute } from "../http/route.js";
+import { logger } from "../logger.js";
 import {
   acceptInvitation,
   type AuthDeps,
@@ -20,6 +21,7 @@ import {
   switchHospital,
 } from "./auth.service.js";
 import { clientIp } from "./client-ip.js";
+import { emailFingerprint, newRequestId } from "./mail-log.js";
 import { allowMagicLink } from "./rate-limit.js";
 import { clearSessionCookie, SESSION_COOKIE, setSessionCookie } from "./session.js";
 
@@ -40,6 +42,8 @@ export function authRoutes(app: AppDeps): OpenAPIHono {
     db: app.db,
     mailer: app.mailer,
     appUrl: app.appUrl,
+    smtpSecrets: app.smtpSecrets,
+    smtpUnreliable: app.smtpUnreliable,
     now: app.now ?? (() => new Date()),
   };
 
@@ -53,10 +57,18 @@ export function authRoutes(app: AppDeps): OpenAPIHono {
     }),
     async (c) => {
       const { email } = c.req.valid("json");
-      const allowed = await allowMagicLink(deps.db, { email, ip: clientIp(c) }, deps.now());
-      if (!allowed) throw new DomainError("RateLimited");
+      const trace = { email: emailFingerprint(email), requestId: newRequestId() };
+      logger.info({ event: "mail.requested", ...trace }, "solicitud de enlace recibida");
+      const limit = await allowMagicLink(deps.db, { email, ip: clientIp(c) }, deps.now());
+      if (limit) {
+        logger.warn(
+          { event: "mail.rate_limited", ...trace, limit },
+          "solicitud de enlace rechazada por límite",
+        );
+        throw new DomainError("RateLimited");
+      }
       // Sin esperar: el tiempo de respuesta no delata quién tiene acceso.
-      void issueMagicLink(deps, email);
+      void issueMagicLink(deps, email, trace);
       return c.body(null, 202);
     },
   );

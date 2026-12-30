@@ -9,7 +9,7 @@ const appFor = (appUrl: string) =>
     db: {} as AppDeps["db"],
     checkDb: async () => true,
     checkStorage: async () => true,
-    mailer: { sendMagicLink: async () => {} },
+    mailer: { sendMagicLink: async () => ({}) },
     appUrl,
   });
 

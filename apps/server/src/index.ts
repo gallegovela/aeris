@@ -2,6 +2,7 @@ import { createDb, createPool, describeError, runMigrations } from "@aeris/db";
 import { HeadBucketCommand, S3Client } from "@aws-sdk/client-s3";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.js";
+import { checkMail, describeSmtpUrl, smtpSecrets } from "./auth/mail-log.js";
 import { createMailer } from "./auth/mailer.js";
 import { sessionResolver } from "./auth/session.js";
 import { loadConfig } from "./config.js";
@@ -34,11 +35,15 @@ const s3 = new S3Client({
 
 const db = createDb(pool);
 
+const mailer = createMailer({ smtpUrl: config.smtpUrl, from: config.mailFrom });
+
 const app = createApp({
   db,
   resolveActor: sessionResolver({ db }),
-  mailer: createMailer({ smtpUrl: config.smtpUrl, from: config.mailFrom }),
+  mailer,
   appUrl: config.appUrl,
+  smtpSecrets: smtpSecrets(config.smtpUrl),
+  smtpUnreliable: !describeSmtpUrl(config.smtpUrl).parsed,
   checkDb: async () => {
     await pool.query("select 1");
     return true;
@@ -51,6 +56,8 @@ const app = createApp({
 
 const server = serve({ fetch: app.fetch, port: config.port });
 logger.info({ port: config.port }, "servidor iniciado");
+// Sin esperarlo: un fallo del correo no impide arrancar ni afecta a la salud.
+void checkMail({ mailer, smtpUrl: config.smtpUrl, appUrl: config.appUrl });
 
 // Como PID 1 del contenedor, Node no termina solo al recibir la señal.
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

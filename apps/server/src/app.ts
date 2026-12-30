@@ -15,6 +15,10 @@ export interface AppDeps extends HealthDeps {
   resolveActor?: ActorResolver;
   mailer: Mailer;
   appUrl: string;
+  /** Valores de `SMTP_URL` que no pueden aparecer en el registro. */
+  smtpSecrets?: readonly string[];
+  /** `SMTP_URL` ilegible: los errores de envío se registran sin texto. */
+  smtpUnreliable?: boolean;
   /** Reloj inyectable. */
   now?: () => Date;
 }

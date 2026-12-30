@@ -1,14 +1,23 @@
 import { createTransport } from "nodemailer";
 
-export interface Mailer {
-  sendMagicLink(to: string, url: string): Promise<void>;
+export interface MailReceipt {
+  messageId?: string;
+  response?: string;
 }
 
-export function createMailer(options: { smtpUrl: string; from: string }): Mailer {
+export interface Mailer {
+  sendMagicLink(to: string, url: string): Promise<MailReceipt>;
+}
+
+export interface SmtpMailer extends Mailer {
+  verify(): Promise<void>;
+}
+
+export function createMailer(options: { smtpUrl: string; from: string }): SmtpMailer {
   const transport = createTransport(options.smtpUrl);
   return {
     async sendMagicLink(to, url) {
-      await transport.sendMail({
+      const { messageId, response } = await transport.sendMail({
         from: options.from,
         to,
         subject: "Tu enlace de acceso a AERIS",
@@ -18,6 +27,10 @@ export function createMailer(options: { smtpUrl: string; from: string }): Mailer
           "Si no lo has pedido, ignora este correo.",
         ].join("\n\n"),
       });
+      return { messageId, response };
+    },
+    async verify() {
+      await transport.verify();
     },
   };
 }

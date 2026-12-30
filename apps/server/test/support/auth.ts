@@ -20,6 +20,7 @@ import { z } from "@hono/zod-openapi";
 import { expect } from "vitest";
 import { withTempSchema } from "../../../../packages/db/src/testing/temp-schema.js";
 import { createApp } from "../../src/app.js";
+import { describeSmtpUrl, smtpSecrets } from "../../src/auth/mail-log.js";
 import { createMailer } from "../../src/auth/mailer.js";
 import { sessionResolver } from "../../src/auth/session.js";
 import { createRouter, defineRoute } from "../../src/http/route.js";
@@ -81,7 +82,7 @@ export async function mailCount(email: string): Promise<number> {
   return (await mailIds(email)).length;
 }
 
-function createHarness(db: Database) {
+function createHarness(db: Database, smtpUrl: string) {
   const clock = { now: new Date("2026-06-15T10:00:00Z") };
   const now = () => clock.now;
   const appUrl = "http://aeris-web:3000";
@@ -90,10 +91,9 @@ function createHarness(db: Database) {
     checkDb: async () => true,
     checkStorage: async () => true,
     resolveActor: sessionResolver({ db, now }),
-    mailer: createMailer({
-      smtpUrl: process.env.SMTP_URL ?? "",
-      from: "AERIS <no-responder@aeris.example>",
-    }),
+    mailer: createMailer({ smtpUrl, from: "AERIS <no-responder@aeris.example>" }),
+    smtpSecrets: smtpSecrets(smtpUrl),
+    smtpUnreliable: !describeSmtpUrl(smtpUrl).parsed,
     appUrl,
     now,
   });
@@ -243,13 +243,17 @@ function createHarness(db: Database) {
 
 export type Harness = ReturnType<typeof createHarness>;
 
-export async function withAuth(fn: (harness: Harness) => Promise<void>): Promise<void> {
+export async function withAuth(
+  fn: (harness: Harness) => Promise<void>,
+  options: { smtpUrl?: string } = {},
+): Promise<void> {
+  const smtpUrl = options.smtpUrl ?? process.env.SMTP_URL ?? "";
   const databaseUrl = process.env.DATABASE_URL ?? "";
   await withTempSchema(async (schema) => {
     await runMigrations(databaseUrl, schema);
     const pool = createPool(databaseUrl, schema);
     try {
-      await fn(createHarness(createDb(pool)));
+      await fn(createHarness(createDb(pool), smtpUrl));
     } finally {
       await pool.end();
     }
