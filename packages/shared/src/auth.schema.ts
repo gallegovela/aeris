@@ -42,6 +42,16 @@ export const membershipSchema = z.object({
 });
 export type MembershipView = z.infer<typeof membershipSchema>;
 
+/** Proveedores externos activos, en el orden de los botones. */
+export const authProvidersResponseSchema = z.object({
+  providers: z.array(z.object({ id: z.string(), label: z.string() })),
+});
+export type AuthProvidersResponse = z.infer<typeof authProvidersResponseSchema>;
+
+/** Valores de `?error=` al volver a `/acceso` desde un proveedor. */
+export const SSO_ERRORS = ["cancelado", "sin_correo", "sin_acceso", "fallo", "limite"] as const;
+export type SsoError = (typeof SSO_ERRORS)[number];
+
 export const meResponseSchema = z.object({
   account: z.object({
     email: z.string(),

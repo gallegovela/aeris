@@ -13,6 +13,34 @@ const env: NodeJS.ProcessEnv = {
   APP_URL: "https://aeris.example",
 };
 
+// Cubre: CA-AUT-33
+describe("proveedores de acceso externos", () => {
+  it("sin credenciales arranca y no activa ninguno", () => {
+    expect(loadConfig(env).oidc).toEqual({ providers: [], incomplete: [] });
+    const blank = { ...env, OIDC_GOOGLE_CLIENT_ID: "", OIDC_GOOGLE_CLIENT_SECRET: "  " };
+    expect(loadConfig(blank).oidc).toEqual({ providers: [], incomplete: [] });
+  });
+
+  it("con las dos credenciales lo activa, en el orden del catálogo", () => {
+    const { providers } = loadConfig({
+      ...env,
+      OIDC_LINKEDIN_CLIENT_ID: "id-linkedin",
+      OIDC_LINKEDIN_CLIENT_SECRET: "secreto-linkedin",
+      OIDC_GOOGLE_CLIENT_ID: "id-google",
+      OIDC_GOOGLE_CLIENT_SECRET: "secreto-google",
+    }).oidc;
+
+    expect(providers.map((provider) => provider.id)).toEqual(["google", "linkedin"]);
+  });
+
+  it("con solo una credencial queda inactivo y nombra la que falta", () => {
+    expect(loadConfig({ ...env, OIDC_GOOGLE_CLIENT_ID: "id-google" }).oidc).toEqual({
+      providers: [],
+      incomplete: [{ provider: "google", missing: "OIDC_GOOGLE_CLIENT_SECRET" }],
+    });
+  });
+});
+
 // Cubre: CA-AUT-21
 describe("APP_URL", () => {
   it.each([undefined, "", "no es una url", "localhost:3000", "ftp://aeris.example"])(

@@ -2,6 +2,7 @@ import type { createDb } from "@aeris/db";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import type { Hono } from "hono";
 import type { Mailer } from "./auth/mailer.js";
+import type { ExternalProvider } from "./auth/oidc.js";
 import { registerHealth, type HealthDeps } from "./health.js";
 import { actorContext, type ActorResolver } from "./http/authorize.js";
 import { handleError } from "./http/errors.js";
@@ -19,6 +20,8 @@ export interface AppDeps extends HealthDeps {
   smtpSecrets?: readonly string[];
   /** `SMTP_URL` ilegible: los errores de envío se registran sin texto. */
   smtpUnreliable?: boolean;
+  /** Proveedores de acceso externos activos; por defecto, ninguno. */
+  providers?: readonly ExternalProvider[];
   /** Reloj inyectable. */
   now?: () => Date;
 }

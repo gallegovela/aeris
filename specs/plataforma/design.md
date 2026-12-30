@@ -49,7 +49,7 @@ Nombres de host en `gvinfra`: PostgreSQL es `shared-postgres` (decisión del res
 3. **Hospital activo (Q9)**: si la cuenta tiene **una** membresía activa, la sesión nace con ese hospital; si tiene **varias**, nace sin hospital y la interfaz muestra el selector (no se recuerda el último usado; propuesta por defecto); si solo tiene rol de plataforma, no necesita hospital. `POST /api/session/switch {hospitalId}` valida la membresía activa y **emite una sesión nueva** (cookie nueva, la anterior se invalida): ninguna consulta usa un `hospital_id` enviado por el cliente. Sin hospital activo, los endpoints de negocio responden 409 `NoActiveHospital`.
 4. Límite de 5 solicitudes/hora por correo y 20/hora por IP (tabla en BD; sin dependencia extra).
 5. **Baja completa** = `membership.status='suspended'` + `invitation.revoked_at` de ese hospital + borrar las sesiones activas en ese hospital.
-6. SSO: fuera de alcance; no se crea `IdentityProvider` (YAGNI).
+6. **SSO** (decisión del 2026-12-30, #18): acceso con Google y LinkedIn, ampliable a más proveedores, además del enlace, con la misma regla de acceso y la misma sesión. Su diseño pertenece a [`auth`](../auth/design.md) (#19).
 
 ## Permisos (M20, ver `rules-engine`)
 
@@ -109,12 +109,14 @@ Preguntas y casos: `*_version` inmutables; confirmaciones, intentos y decisiones
 
 | Aspecto | Propuesta | Estado |
 | --- | --- | --- |
-| Base legal | Misión de interés público / relación formativa del Servicio; datos mínimos (correo, alias, curso) | Hipótesis, validar con el DPD |
-| Datos tratados | Cuenta, perfil, actividad de estudio, logros y justificantes | Cerrado |
+| Base legal | Misión de interés público / relación formativa del Servicio; datos mínimos (correo, nombre y apellidos, alias, curso) | Hipótesis, validar con el DPD |
+| Datos tratados | Cuenta (nombre y apellidos desde #20), perfil, actividad de estudio, logros y justificantes | Cerrado |
+| Terceros de acceso: Google | Proveedor de SSO: recibe la petición de acceso de quien elige esa opción (cuenta, IP, navegador); AERIS solo usa el correo verificado que devuelve (#19) | **Validación del DPD pendiente** |
+| Terceros de acceso: LinkedIn | Igual que Google (#19) | **Validación del DPD pendiente** |
 | Conservación | Activo: mientras dure la residencia. Tras la baja: 12 meses; luego **anonimización** (alias → `Residente anónimo`, correo → hash, se borran respuestas privadas y justificantes) | Hipótesis (Q6) |
 | Supresión | Borrar perfil = borrar justificantes y datos privados inmediatamente; confirmaciones agregadas se anonimizan | Hipótesis |
-| Copias | Diaria de BD y bucket (`rclone`), 30 días, cifrada, en la UE; una supresión llega a las copias en ≤ 30 días | Hipótesis |
-| Derechos | Exportación de los datos propios (`GET /api/me/export`) y supresión a petición del administrador del hospital | Fuera del piloto |
+| Copias | Diaria de BD y bucket (`rclone`), 30 días, cifrada, en la UE; una supresión llega a las copias en ≤ 30 días | Hipótesis; **sin implementar** (§Producción) |
+| Derechos | Exportación de los datos propios (`GET /api/me/export`) y supresión a petición del administrador del hospital | Pendiente sin priorizar |
 | Sin datos de pacientes | Avisos en subida; seeds y pruebas solo ficticios | Cerrado |
 | Encargado de tratamiento | Proveedor del servidor y del correo en la UE; contrato de encargo | Validar |
 
@@ -272,7 +274,7 @@ export function createApp(deps: { checkDb: () => Promise<boolean>; checkStorage:
 
   Ningún `.css` ni `.tsx` fuera de `tokens.css` contiene un literal `#rrggbb` (lo comprueba PP-PLAT-16 con `grep`). Las variables de shadcn (`--primary`, `--background`…) se mapean a estos tokens en `index.css`.
 - `index.html` lleva `<title>AERIS</title>` (así `curl` puede comprobarlo sin ejecutar JavaScript).
-- `src/routes/`: ruta raíz `/` con una página mínima («AERIS», texto provisional sin datos reales) y `src/components/ui/` con `button.tsx`. TanStack Router con carpeta de rutas por módulo (`routes/<modulo>/`) aún vacía. Sin PWA (después del piloto).
+- `src/routes/`: ruta raíz `/` con una página mínima («AERIS», texto provisional sin datos reales) y `src/components/ui/` con `button.tsx`. TanStack Router con carpeta de rutas por módulo (`routes/<modulo>/`) aún vacía. Sin PWA (pendiente sin priorizar).
 - Sin test de componentes (evita `@testing-library`, no justificado en `stack.md`): la raíz se cubre con el e2e de Playwright (§Playwright).
 
 ### Playwright
@@ -508,7 +510,7 @@ No crea módulos, preguntas ni ningún dato ficticio. Salida: `OK: hospital <cre
 - Módulos de Valme (7, `requisites.md` §1.3): «Urgencias básico» (R1; `published`, `mandatory`, `simulations_allowed`, `pilot_notice`; temario: Apendicitis, Colecistitis, Obstrucción intestinal, Diverticulitis, una por línea) y en borrador «Urgencias avanzado» (R2–R5), «ATLS y trauma» (R4–R5), «Hepatobiliopancreática» (R3–R5), «Cirugía colorrectal» (R3–R5), «Tracto digestivo superior» (R3–R5), «Cirugía endocrina» (R2–R5). Sin fechas. `cover` 1–6 en orden y 1 el séptimo.
 - En «Urgencias básico»: 12 preguntas ficticias (posiciones 1–12, 3 por tema, 4 opciones, con comentario); 4 referencias (`kind='bibliography'`, `https://example.org/…`): «WSES 2020 · Apendicitis aguda», «WSES 2020 · Diverticulitis aguda», «WSES 2020 · Obstrucción intestinal», «Guías de Bolonia 2017 · Colecistitis aguda»; 2 casos publicados: «Dolor en hipocondrio derecho» y «Dolor en fosa ilíaca izquierda» (3 opciones).
 
-El contenido real del piloto no lo carga ningún seed: lo introducen los docentes (o una pieza posterior).
+El contenido docente real no lo carga ningún seed: lo introducen los docentes (o una pieza posterior).
 
 ### Cómo usan los tests las utilidades de `packages/db`
 
@@ -543,34 +545,175 @@ Si falta el permiso en desarrollo, el programador pregunta con `needs-info`; no 
 | `AdminsRequired` | el alta no escribe nada (API: 422, 0d) |
 | `hospital_without_admin` (`23514`, `hospital_min_admin`) | la transacción no confirma (API: 409 `LastAdmin`, 0d) |
 
-## Demo del piloto (CA-PLAT-06)
+## Demo con el cliente (CA-PLAT-06)
 
-Recorrido: (1) `/` → «Acceder» con enlace mágico (Mailpit en pruebas); (2) residente R1 ve «Urgencias básico» → ficha → Estudio (12 preguntas, 3 por tema) → falla una, sale y vuelve; (3) simulacro; (4) 2 casos; (5) tutor: Seguimiento y Banco de preguntas; (6) admin: Perfiles; Logros y Ranking con datos ficticios. **Fuera del piloto**: campana de notificaciones, Biblioteca con ficheros, histórico de trimestres, SSO, exportación de datos propios.
+Recorrido: (1) `/` → «Acceder» con enlace mágico (Mailpit en pruebas); (2) residente R1 ve «Urgencias básico» → ficha → Estudio (12 preguntas, 3 por tema) → falla una, sale y vuelve; (3) simulacro; (4) 2 casos; (5) tutor: Seguimiento y Banco de preguntas; (6) admin: Perfiles; Logros y Ranking con datos ficticios.
 
-## Propuesta para `CLAUDE.md` § «Stack y comandos» (RF-PLAT-11; a aprobar por el responsable)
+**Pendiente sin priorizar** (no es obligatorio; cada función necesitará su issue): campana de notificaciones, ficheros en la Biblioteca, histórico de trimestres y exportación de datos propios. Las secciones de otros módulos tituladas «Fuera del piloto» se leen con este mismo sentido.
 
+## Producción (RF-PLAT-29, #21)
+
+AERIS está en modo producción desde el 2026-12-30. La base de datos aún no contiene datos importantes y se prepara la demo con el cliente. Fusionar en `main` despliega (`deploy.yml`) y la aplicación migra al arrancar.
+
+| Pendiente de producción | Estado | Referencia |
+| --- | --- | --- |
+| Copias de seguridad y restauración | **Sin hacer**; no prioritarias por ahora (responsable, #18). Previstas antes de cargar datos reales | Pieza 0f, [`lines.md`](lines.md) |
+| CI en las PR | **Sin activar**: el flujo está en `scripts/ci/ci.yml`; lo copia el responsable a `.github/workflows/` | §CI |
+| RGPD | **Sin validar** con el DPD: plazos de conservación, Google y LinkedIn | §RGPD |
+
+## `CLAUDE.md` (RF-PLAT-11, #21)
+
+El desarrollador sustituye **todo** el contenido de `CLAUDE.md` por este texto:
+
+> Texto inicial de #21. Desde su fusión manda `CLAUDE.md`; este bloque no se mantiene.
+
+````markdown
+# CLAUDE.md · AERIS
+
+Instrucciones para trabajar en este proyecto. Léelas al empezar cada sesión.
+
+## Contexto
+
+AERIS es el campus de formación de los residentes de Cirugía General y del Aparato Digestivo del H. U. de Valme. **Lo construimos desde cero.** El cliente ya definió cómo funciona: no hay que rediseñar las reglas de negocio, sino implementarlas con fidelidad.
+
+## Modo producción
+
+AERIS está en **producción** (decisión del 2026-12-30); ya no hay piloto.
+
+- Fusionar en `main` despliega, y la aplicación aplica las migraciones al arrancar. No se editan las migraciones ya aplicadas.
+- La base de datos aún no contiene datos importantes; se prepara la demo con el cliente.
+- **Acceso**: enlace por correo y SSO con Google y LinkedIn, ampliable a más proveedores (diseño y estado en `specs/auth`). Solo entra quien ha sido invitado, con cualquier dirección de correo; no hay registro público.
+- **Pendiente**: copias de seguridad (no prioritarias por ahora), activar la CI en las PR y validar el RGPD con el delegado de protección de datos (`specs/plataforma/design.md` §Producción).
+
+## Fuentes de verdad (por orden de prioridad)
+
+1. **Decisiones registradas** en `requisites.md` §6 «Registro de decisiones». Prevalecen sobre todo lo demás.
+2. `specs/`: requisitos y diseño vigentes de cada módulo, incluidas sus tablas de decisiones (índice en `specs/README.md`). Si una spec contradice una regla del cliente sin una decisión registrada, se pregunta.
+3. `requisites.md`: análisis de requisitos, módulos (M01–M21), criterios de aceptación y cuestiones abiertas.
+4. `aeris.md` y `Guia_modulos_AERIS.md`: definición funcional del cliente.
+5. `diseño/`: capturas de referencia visual (vista de administrador).
+6. `original/`: HTML guardado de la app de ChatGPT. **Solo como referencia** de textos, campos y estilos. No copiar su arquitectura (dependía del alojamiento de ChatGPT).
+
+No modificar `diseño/`, `original/` ni los documentos del cliente.
+
+## Forma de trabajar
+
+### Agentes y flujo de trabajo
+
+El trabajo de los issues lo hacen tres agentes (`.claude/agents/`) que avanzan por etapas marcadas con etiquetas. Dentro de ese flujo mandan las etiquetas, las ramas `issue-<n>` y el prompt de cada etapa. Las reglas «esperar el visto bueno» y «commit y push solo cuando se pida» son para el trabajo manual fuera de él.
+
+### Ciclo por módulo
+
+Se avanza **módulo a módulo**. Para cada uno:
+
+1. **Revisar** el módulo y sus dependencias en `specs/` y `requisites.md`.
+2. **Resolver los [PENDIENTE]** que le afecten: preguntar al usuario antes de implementar. Nunca inventar una regla de negocio que las fuentes no definan.
+3. **Proponer un plan breve** (modelo de datos, endpoints, pantallas, pruebas) y esperar el visto bueno antes de escribir código.
+4. **Implementar** en un cambio acotado al módulo.
+5. **Probar**: pruebas automáticas de las reglas del módulo y de sus criterios de aceptación.
+6. **Actualizar la documentación**: marcar el estado del módulo, registrar las decisiones tomadas y quitar los [PENDIENTE] resueltos.
+
+### Orden previsto de construcción
+
+1. Base: stack, estructura del repositorio, layout, sistema visual (M03, M21).
+2. Acceso y perfiles (M02, M17, M18).
+3. Módulos y contenido (M04, M05, M10, M11).
+4. Experiencia del residente (M06, M07, M08, M09, M19).
+5. Seguimiento (M12, M13).
+6. Logros y ranking (M14, M15, M16).
+7. Portada pública (M01) y notificaciones.
+
+El orden se puede cambiar si el usuario lo pide.
+
+### Decisiones
+
+- Toda decisión que cierre una cuestión abierta se anota en `requisites.md` §6 con la fecha, la decisión y quién la tomó.
+- Si al implementar aparece una ambigüedad nueva, se añade como [PENDIENTE] y se pregunta. No se resuelve en silencio.
+
+## Reglas de negocio invariantes
+
+Hay que respetarlas en todo el código y cubrirlas con pruebas:
+
+- **El avance cuenta preguntas confirmadas, no aciertos.** Cada pregunta cuenta una sola vez por membresía. Una pregunta retirada sale del total y sus confirmaciones se conservan, pero dejan de contar.
+- **La práctica es privada.** Respuestas elegidas, aciertos y fallos, favoritas y dudosas, notas de simulacro y decisiones de casos **nunca** salen hacia tutores, administradores ni el rol de plataforma. Esto se garantiza en el servidor, no solo ocultándolo en la interfaz.
+- **Permisos comprobados en el servidor** en cada operación (rol + estado activo + propiedad del dato).
+- **Datos separados por hospital.** El correo define una cuenta única; rol, estado, curso y alias son de cada hospital. El rol de plataforma gestiona hospitales y no ve datos de negocio.
+- **Plazos y año natural en Europe/Madrid.**
+- **Mínimo un administrador activo por hospital.** Ninguna operación puede dejar un hospital sin administrador; un administrador puede suspender a otro mientras quede uno. Los administradores no entran en el ranking.
+- **Alias único por hospital**, sin distinguir mayúsculas. Es el identificador en las vistas compartidas. El nombre real de los alumnos solo lo ven los administradores; su correo, los administradores y, en las invitaciones que haya creado, el tutor.
+- **Los simulacros, los casos y la vista de residente no afectan** al avance obligatorio ni al ranking.
+- **Sin datos de pacientes.** Usar solo datos ficticios en seeds, pruebas y ejemplos.
+
+## Convenciones
+
+- **Idioma**
+  - Interfaz, documentación y mensajes al usuario: **español**.
+  - Código (identificadores, nombres de tablas y columnas): **inglés**.
+  - Comentarios del código: español o inglés, de forma coherente dentro de cada archivo.
+- **Textos de la interfaz**: reutilizar los textos del cliente que aparecen en las guías y en las capturas (por ejemplo «Entrar al campus», «Vista de residente», «Fuera de plazo»).
+- **Diseño**: seguir el sistema visual de `requisites.md` §1.5 (Lora + Inter, paleta teal/tinta/oro, barra lateral, tarjetas). Los colores y las tipografías están como *design tokens* en `apps/web/src/styles/tokens.css`; ningún componente usa colores literales.
+- **Simplicidad**: no añadir funcionalidades, dependencias ni abstracciones que no pida un requisito.
+
+## Git
+
+- El repositorio está en GitHub; la rama principal es `main`.
+- Usar una rama por issue o tarea (`issue-<n>` en el flujo de agentes; `feat/…` o `fix/…` en el trabajo manual).
+- Formato *conventional commits* (`feat:`, `fix:`, `docs:`, `test:`…). En español en el trabajo manual; en inglés en el flujo de agentes.
+- En el trabajo manual, hacer commit y push **solo cuando el usuario lo pida**.
+- No subir secretos (`.env`, credenciales) ni ficheros subidos por los usuarios.
+
+## Stack y comandos
+
+- **Lenguaje y monorepo**: TypeScript sobre Node 22, npm workspaces con versiones exactas.
+  - `apps/server`: API con Hono; sirve también la SPA.
+  - `apps/web`: React, Vite, TanStack Router y Query, Tailwind 4 y shadcn/ui.
+  - `packages/shared`: esquemas Zod y reglas de dominio.
+  - `packages/db`: Drizzle, migraciones y repositorios.
+- **Servicios**: PostgreSQL 18 y Garage (S3) del servidor, fuera del `docker-compose` del repo, en la red Docker externa `gvinfra`.
+- No se usa Next.js ni Prisma. Detalle en `specs/plataforma/stack.md`.
+- **Configuración**: fichero `.env` no versionado (plantillas `.env.template` para desarrollo y pruebas, `.env.example` para producción).
+
+| Para | Comando |
+| --- | --- |
+| Instalar | `npm ci` |
+| Desarrollo (API y web) | `npm run dev` · `npm run dev:web` |
+| Comprobar | `npm run lint` · `npm run typecheck` · `npm test` |
+| Compilar y arrancar | `npm run build` · `npm run start` |
+| Entorno de pruebas | `npm run test:stack:up` · `npm run test:stack:logs` · `npm run test:stack:down` |
+| Pruebas con base de datos | `npm run test:stack:run -- npm run test:integration` |
+| Extremo a extremo | `npm run test:stack:run -- npm run e2e` |
+| Generar y comprobar migraciones | `npm run db:generate` · `npm run db:check` |
+| Aplicar migraciones (tras compilar) | `npm run db:migrate` |
+| Seed de producción (tras compilar) | `npm run db:seed` |
+| Seed ficticio de pruebas | `npm run db:seed:test` |
+| Specs y versiones | `npm run check:specs` · `npm run check:versions` |
+
+## Comunicación
+
+- Responder en español.
+- Al terminar un módulo, resumir qué se ha hecho, qué pruebas pasan y qué queda pendiente.
+- Si una prueba falla o un paso se omite, decirlo de forma explícita.
+````
+
+## `requisites.md` §6 (RF-PLAT-29, #21)
+
+El desarrollador **añade** estas filas al final de la tabla, sin cambiar ninguna otra parte del fichero:
+
+```markdown
+| 2026-12 | Mínimo un administrador activo por hospital (sustituye «exactamente dos»): un administrador puede suspender a otro mientras quede uno activo; los administradores siguen fuera del ranking (Q11). | M17, `specs/hospitals` (#2) | Responsable del proyecto |
+| 2026-12-30 | Fin del piloto: AERIS pasa a modo producción. | Alcance (#18) | Responsable del proyecto |
+| 2026-12-30 | Lo que quedó fuera del primer alcance (campana, ficheros en la Biblioteca, histórico de trimestres y exportación de datos propios) pasa a pendiente sin priorizar. | Alcance (#18) | Arquitecto |
+| 2026-12-30 | SSO con Google y LinkedIn, ampliable a más proveedores, además del enlace por correo. De Q1 solo cambia el «SSO más adelante». | M02 (#18) | Responsable del proyecto |
+| 2026-12-30 | No se restringen correos: el acceso depende de la invitación. No hay registro público. | M02 (#18) | Responsable del proyecto |
+| 2026-12-30 | Al invitar se crea el usuario y quien invita le asigna el alias; nombre, apellidos y alias se completan en el primer acceso y se pueden modificar. | M02, M17, M18 (#18) | Responsable del proyecto |
+| 2026-12-30 | Las invitaciones se hacen desde el panel de cada curso, donde se consultan las pendientes, las aceptadas y los alumnos del curso. | `specs/courses` (#18) | Responsable del proyecto |
+| 2026-12-30 | Página de condiciones en HTML. | M02 (#18) | Responsable del proyecto |
+| 2026-12-30 | Las copias de seguridad no son prioritarias por ahora. | NF-13 (#18) | Responsable del proyecto |
 ```
-Stack: TypeScript, Node 22, monorepo npm workspaces (apps/server Hono, apps/web React+Vite+Tailwind 4+shadcn/ui,
-packages/shared Zod+reglas, packages/db Drizzle). PostgreSQL 18 y Garage (S3) instalados en el servidor Ubuntu,
-fuera del docker-compose del repo, en la red Docker externa gvinfra; los contenedores del repo se unen a ella.
-Versiones exactas en package-lock.json.
-Comandos: npm ci · npm run dev · npm run lint · npm run typecheck · npm test · npx playwright test
-          npm run db:migrate · npm run db:seed · npm run build · npm run test:stack:up
-Aclaración de flujo: bajo el pipeline por etiquetas mandan las etiquetas y las ramas issue-<n>;
-la regla «esperar visto bueno / commit a petición» aplica al trabajo manual fuera del pipeline.
-```
-
-### Redacción nueva de las invariantes de `CLAUDE.md` (RF-PLAT-11; a aprobar por el responsable)
-
-- **Cada pregunta cuenta una sola vez por membresía.** El avance cuenta preguntas confirmadas, no aciertos. Una pregunta retirada sale del total y sus confirmaciones se conservan pero dejan de contar (numerador y denominador salen juntos).
-- **Mínimo un administrador activo por hospital.** Ninguna operación (suspender, cambiar rol, baja) puede dejar un hospital sin administrador; un administrador puede suspender a otro mientras quede uno activo. Los administradores no entran en el ranking.
-- **Alias único por hospital**, sin distinguir mayúsculas. El alias se usa en todas las pantallas; correo y nombre real solo en Perfiles (M17), para administradores.
-- **Cuenta global y membresías.** El correo define una cuenta única; el rol, el estado, el curso y el alias son de la membresía en cada hospital. El rol de plataforma gestiona hospitales y no ve práctica privada ni datos de negocio.
-- La práctica privada no sale hacia tutores, administradores **ni el rol de plataforma**.
 
 ## Preguntas abiertas
 
-Cerradas: Q9–Q17 y las respuestas del responsable del 2026-12-26 (cuenta de plataforma inicial por variable de un solo uso, administradores se pueden suspender entre sí mientras quede uno, nota de simulacro congelada, redacción de `CLAUDE.md` propuesta aquí, Garage y PostgreSQL fuera del compose en `gvinfra`).
+Cerradas: Q9–Q17 y las respuestas del responsable del 2026-12-26 (cuenta de plataforma inicial por variable de un solo uso, administradores se pueden suspender entre sí mientras quede uno, nota de simulacro congelada, redacción inicial de `CLAUDE.md` en este documento, Garage y PostgreSQL fuera del compose en `gvinfra`).
 
 Cerrada en #4: Q-E (`shared-postgres` y `garage`; las credenciales van en el `.env` de `SOURCE_APP_PATH`).
 
@@ -605,11 +748,14 @@ Abiertas, con propuesta por defecto: Q-A versiones exactas sin acceso al registr
 | CA-PLAT-21 | `apps/server/test/seed-once.int.test.ts` sobre `AERIS_RUNTIME_DIR` (PP-PLAT-29) | Vitest + BD |
 | CA-PLAT-22 | `apps/server/test/isolation-runs.int.test.ts`, `scripts/test-stack.test.ts` (PP-PLAT-30, 31) | Vitest |
 | CA-PLAT-23 | `apps/server/test/startup-migrations.int.test.ts` (PP-PLAT-32) | Vitest + BD |
+| CA-PLAT-24..28 (#21) | pieza solo de documentación, sin tests nuevos: comprobaciones sobre los ficheros (PP-PLAT-34..38) | Script |
 
 El proyecto Vitest `integration` pasa a `include: ["{apps,packages}/**/*.int.test.ts", "packages/db/src/client.test.ts"]`, y `unit` excluye además `**/*.int.test.ts`. `apps/server/tsconfig.json` incluye `test/`.
 
 ## Historial de cambios
 
+- 2026-12-30 — Revisión del arquitecto: el tutor ve el correo en sus invitaciones, `specs/` no cambia reglas del cliente sin decisión registrada, idioma de los commits y el bloque de `CLAUDE.md` es solo el texto inicial (#21)
+- 2026-12-30 — Paso a producción: SSO, Google y LinkedIn en RGPD, §Producción, texto completo de `CLAUDE.md` y filas de `requisites.md` §6; la demo deja de acotarse al piloto (#21)
 - 2026-12-29 — Autenticación sin solicitud de perfil, ranking por itinerario y remisión a `courses` para las migraciones `0002`–`0004` (#13)
 - 2026-12-29 — Autenticación: canje con `POST`, sin membresía al canjear, quién recibe enlace y `Secure` según `APP_URL`; claves `MAIL_FROM` y `SMTP_URL` obligatorias y `X-Real-IP` en nginx, detalladas en `auth` (#11)
 - 2026-12-29 — Declaración de rutas con `defineRoute` y `Actor` remitidos a `rules-engine` (#9)

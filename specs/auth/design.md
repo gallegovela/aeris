@@ -281,6 +281,276 @@ printf '%s' correo@dominio | sha256sum | cut -c1-8   # correo en minúsculas
 docker compose -p aeris-prod logs app | grep <huella>
 ```
 
+## Proveedores externos (#19)
+
+**Sin migraciones.** Una dependencia nueva, aprobada en #18: `openid-client` 6.x en `apps/server`, con versión exacta (`npm install --save-exact -w @aeris/server openid-client@6`).
+
+```mermaid
+sequenceDiagram
+  participant N as Navegador
+  participant A as AERIS
+  participant P as Proveedor
+  N->>A: GET /api/auth/oidc/{id}/start
+  A->>N: 302 y cookie aeris_oidc (10 min)
+  N->>P: autenticación
+  P->>N: 302 con code y state
+  N->>A: GET /api/auth/oidc/{id}/callback
+  A->>P: canje del código (servidor a servidor)
+  P->>A: ID token / userinfo
+  A->>N: 302 a / con aeris_session, o a /acceso?error=…
+```
+
+### Ficheros
+
+| Acción | Ruta | Contenido |
+| --- | --- | --- |
+| crear | `apps/server/src/auth/providers.ts` | catálogo y credenciales |
+| crear | `apps/server/src/auth/oidc.ts` | adaptador OpenID Connect (único que importa `openid-client`) |
+| crear | `apps/server/src/auth/oidc-flow.ts` | cookie del intento |
+| crear | `apps/server/src/auth/oidc.service.ts` | lógica de inicio y vuelta, y registro |
+| crear | `apps/server/src/auth/oidc.routes.ts` | rutas |
+| crear | `apps/server/src/auth/open-session.ts` | regla de acceso y sesión, compartida con el canje |
+| modificar | `apps/server/src/auth/auth.service.ts` | `redeemToken` usa `openSession` (sin cambiar su comportamiento) |
+| modificar | `apps/server/src/auth/rate-limit.ts` | `OIDC_LIMITS`, `allowOidc` |
+| modificar | `apps/server/src/{app,routes,index,config}.ts`, `http/route.ts` | dependencias, registro, configuración y `PUBLIC_ROUTES` |
+| modificar | `packages/shared/src/auth.schema.ts` | contratos nuevos (ya reexportado) |
+| modificar | `apps/web/src/routes/acceso/email.tsx` | botones, mensajes y enlace a condiciones |
+| crear | `apps/web/public/condiciones.html` | condiciones y privacidad |
+| modificar | `.env.example`, `.env.template`, `docker-compose.test.yml` | variables opcionales |
+| crear/modificar | tests (§Tests de #19) | |
+
+### Catálogo y credenciales (`providers.ts`)
+
+```ts
+export interface ProviderDefinition {
+  id: string;        // /^[a-z][a-z0-9-]*$/; forma la URL y el nombre de las variables
+  label: string;     // texto del botón: «Continuar con <label>»
+  issuer: string;    // emisor que declaran los metadatos y el ID token, https
+  discoveryUrl?: string; // documento de descubrimiento (URL completa con /.well-known/), https; solo si no cuelga del emisor
+  scope: string;
+  pkce: boolean;
+  nonce: boolean;
+  authParams?: Readonly<Record<string, string>>;
+}
+export interface ProviderCredentials { clientId: string; clientSecret: string }
+export type EnabledProvider = ProviderDefinition & ProviderCredentials;
+export const PROVIDERS: readonly ProviderDefinition[];
+export function providerEnvKeys(id: string): { clientId: string; clientSecret: string };
+// "OIDC_<ID en mayúsculas, "-" → "_">_CLIENT_ID" y "…_CLIENT_SECRET"
+export function enabledProviders(
+  env: NodeJS.ProcessEnv,
+  catalog?: readonly ProviderDefinition[],   // por defecto PROVIDERS
+): { providers: EnabledProvider[]; incomplete: { provider: string; missing: string }[] };
+```
+
+| `id` | `label` | `issuer` | `discoveryUrl` | `scope` | `pkce` | `nonce` | `authParams` |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `google` | Google | `https://accounts.google.com` | — | `openid email` | sí | sí | `prompt=select_account` |
+| `linkedin` | LinkedIn | `https://www.linkedin.com` | `https://www.linkedin.com/oauth/.well-known/openid-configuration` | `openid email` | no | no | — |
+
+- Un valor vacío o solo de espacios cuenta como ausente. Con las dos variables → activo; con una → inactivo y figura en `incomplete` (`missing` = nombre de la variable que falta); sin ninguna → inactivo.
+- El orden de `providers` es el del catálogo (orden de los botones).
+- Añadir un proveedor OpenID Connect: una entrada en `PROVIDERS` y sus dos variables. Nada más.
+- **LinkedIn**, según su [documentación oficial](https://learn.microsoft.com/en-us/linkedin/consumer/integrations/self-serve/sign-in-with-linkedin-v2) (actualizada en 2024-08, consultada en la revisión del arquitecto): el descubrimiento está bajo `/oauth` pero declara `issuer: "https://www.linkedin.com"` (de ahí `discoveryUrl`); permisos `openid` y `email`; `email` y `email_verified` (booleano) son opcionales; no menciona PKCE ni `nonce`, que quedan desactivados. `state` más el secreto de cliente protegen el intercambio.
+- **Sin verificar:** que el documento público de LinkedIn declare hoy lo mismo. Se consulta antes de usarlo en producción y se prueba con un acceso real tras el despliegue (Comprobaciones manuales); cualquier ajuste es un cambio de esa entrada.
+
+### Adaptador (`oidc.ts`)
+
+```ts
+export interface FlowChecks { state: string; nonce?: string; codeVerifier?: string }
+export interface ExternalProvider {
+  id: string;
+  label: string;
+  pkce: boolean;
+  nonce: boolean;
+  secrets: readonly string[];   // para sanear el registro
+  authorizationUrl(checks: FlowChecks, redirectUri: string): Promise<URL>;
+  /** `callbackUrl` es `redirectUri` más la consulta recibida. `null`: sin correo verificado. */
+  verifiedEmail(callbackUrl: URL, checks: FlowChecks): Promise<string | null>;
+}
+export function createOidcProvider(
+  provider: EnabledProvider,
+  options?: { allowInsecureIssuer?: boolean },
+): ExternalProvider;
+```
+
+- `createOidcProvider` lanza `Error` si `issuer` o `discoveryUrl` no son `https` y no lleva `allowInsecureIssuer`. Esa opción **solo se pasa desde los tests** (argumento de función): no hay variable de entorno, ajuste ni `NODE_ENV` que la active, e `index.ts` no la usa.
+- Descubrimiento perezoso en el primer uso (nunca al arrancar) y en caché; si falla no se guarda y se reintenta en la siguiente petición: `client.discovery(new URL(discoveryUrl ?? issuer), clientId, clientSecret, undefined, { timeout: 10, execute: [client.enableNonRepudiationChecks, …(allowInsecureIssuer ? [client.allowInsecureRequests] : [])] })`. La autenticación del cliente es la de la librería por defecto (`client_secret_post`).
+- **Emisor y descubrimiento distintos:** con una URL que contiene `/.well-known/`, `openid-client` 6 la pide tal cual y no compara ese texto con el `issuer` declarado; el `iss` del ID token se sigue validando contra los metadatos. **El desarrollador lo confirma en el código de la librería.** En todos los casos, tras el descubrimiento el adaptador exige `config.serverMetadata().issuer === issuer`; si no, lanza `Error` y no guarda la configuración. Si la librería no se comporta así, se pregunta antes de saltarse ninguna comprobación.
+- `authorizationUrl`: `client.buildAuthorizationUrl` con `redirect_uri`, `scope`, `state`, `authParams`; `nonce` si `checks.nonce`; `code_challenge` (`calculatePKCECodeChallenge`) y `code_challenge_method=S256` si `checks.codeVerifier`. `response_type=code` lo pone la librería.
+- `verifiedEmail`: `client.authorizationCodeGrant(config, callbackUrl, { expectedState: checks.state, expectedNonce: checks.nonce, pkceCodeVerifier: checks.codeVerifier, idTokenExpected: true })`. Fuente del correo: las *claims* del ID token si traen `email` **y** `email_verified`; si no, y hay `userinfo_endpoint`, `client.fetchUserInfo(config, access_token, claims.sub)`. No se mezclan las dos fuentes.
+- Se acepta solo si `email_verified` es `true` o la cadena `"true"` y `email` pasa `z.email().max(254)`; devuelve el correo en minúsculas. En otro caso, `null`.
+- Los tokens no salen de la función.
+
+### Cookie del intento (`oidc-flow.ts`)
+
+```ts
+export const OIDC_COOKIE = "aeris_oidc";
+export const OIDC_TTL_MS = 600_000;
+export interface OidcFlow extends FlowChecks { provider: string; expiresAt: number }
+export function sealFlow(flow: OidcFlow, key: Buffer): string;   // base64url(JSON) + "." + HMAC-SHA256 base64url
+export function openFlow(value: string | undefined, key: Buffer, now: Date): OidcFlow | null;
+// null: ausente, firma distinta (timingSafeEqual), JSON no válido o expiresAt <= now
+```
+
+- `key = randomBytes(32)`, creada al montar las rutas: sin variable nueva. Un reinicio anula los intentos a medias (se vuelve a pulsar el botón). La app es un solo proceso.
+- Atributos: `HttpOnly; SameSite=Lax; Path=/api/auth/oidc; Max-Age=600` y `Secure` como la cookie de sesión. `Lax` la envía en la vuelta, que es una navegación `GET`.
+- `state`, `nonce` y `codeVerifier` son `newToken().token` (43 caracteres base64url, válido como verificador PKCE).
+- El servidor **no anota los intentos usados**. Una repetición la impiden el borrado de la cookie en el navegador y el código de un solo uso del proveedor: con una copia de la cookie, el canje del mismo código falla (`fallo`).
+
+### Regla de acceso y sesión (`open-session.ts`)
+
+```ts
+/** false: el correo no tiene acceso; no escribe nada. Se llama dentro de una transacción. */
+export function openSession(
+  tx: Tx,
+  i: { email: string; previousSession: string | undefined; sessionHash: string; now: Date },
+): Promise<boolean>;
+```
+
+Contiene, sin cambios, los pasos 2 a 5 de §Canjear (`canReceiveLink`, cerrojo por cuenta, `ensureAccount`, `markEmailVerified`, borrado de la sesión anterior y `createSession`). `redeemToken` lanza `InvalidToken` si devuelve `false`.
+
+### Rutas (`oidc.routes.ts`)
+
+| Método y ruta | `auth` · audiencia | Respuesta |
+| --- | --- | --- |
+| `GET /api/auth/providers` | `public` · `public` | 200 `authProvidersResponseSchema` (lista vacía sin proveedores); 429 `RateLimited` |
+| `GET /api/auth/oidc/{provider}/start` | `public` · `public` | 302 al proveedor con `aeris_oidc`; 302 a `/acceso?error=limite\|fallo`; 404 `NotFound` si no está activo |
+| `GET /api/auth/oidc/{provider}/callback` | `public` · `public` | 302 a `/` con `aeris_session`, o a `/acceso?error=<código>`; 404 `NotFound` si no está activo |
+
+```ts
+// packages/shared/src/auth.schema.ts
+export const authProvidersResponseSchema = z.object({
+  providers: z.array(z.object({ id: z.string(), label: z.string() })),
+});
+export type AuthProvidersResponse = z.infer<typeof authProvidersResponseSchema>;
+export const SSO_ERRORS = ["cancelado", "sin_correo", "sin_acceso", "fallo", "limite"] as const;
+export type SsoError = (typeof SSO_ERRORS)[number];
+```
+
+- Parámetro de ruta declarado con `request: { params: z.object({ provider: z.string() }) }` (`z` de `@hono/zod-openapi`). La consulta de la vuelta no se declara (depende del proveedor): se lee de `c.req.url`.
+- `PUBLIC_ROUTES` añade `"GET /api/auth/providers"`, `"GET /api/auth/oidc/{provider}/start"` y `"GET /api/auth/oidc/{provider}/callback"`.
+- `start` y `callback` responden con `Cache-Control: no-store`. `redirectUri = <origen de APP_URL>/api/auth/oidc/<id>/callback`; nunca se toma de la petición. Las redirecciones a la web son rutas relativas fijas (sin redirección abierta).
+
+**Límites** (`rate-limit.ts`, con `countRateHit`; las rechazadas también cuentan):
+
+```ts
+export const OIDC_LIMITS = { providers: 600, start: 100, callback: 100, windowMs: 3_600_000 } as const;
+export function allowOidc(db: AppDeps["db"], kind: "providers" | "start" | "callback", ip: string, now: Date): Promise<boolean>;
+// clave: `oidc-<kind>:<sha256 de la IP>`
+```
+
+Son más altos que los del enlace porque un hospital sale a Internet por una sola IP.
+
+**Inicio** (`startLogin`): 1) proveedor activo; si no, `NotFound` (sin tocar la BD). 2) límite. 3) `state`, y `nonce` y `codeVerifier` si el proveedor los admite. 4) `authorizationUrl`; si falla → `sso.failed` (`stage: "iniciar"`) y `error=fallo`. 5) cookie y 302.
+
+**Vuelta** (`finishLogin`), en este orden:
+
+1. Proveedor activo; si no, `NotFound`.
+2. Límite → `limite`.
+3. `openFlow`; **se borra la cookie siempre**. Sin intento válido, `flow.provider` distinto del de la ruta o `state` de la consulta distinto de `flow.state` → `fallo` (`sso.rejected`, `reason: "estado"`).
+4. Consulta con `error`: `access_denied`, `user_cancelled_login` o `user_cancelled_authorize` → `cancelado`; otro → `fallo` (`sso.failed`, `stage: "canjear"`, `error: { name: "ProviderError", oauthError }`). No se llama al proveedor.
+5. `verifiedEmail(new URL(redirectUri + consulta), flow)`; si lanza (incluye `nonce` incorrecto y código ya usado) → `fallo`; `null` → `sin_correo`.
+6. Transacción con `openSession`; `false` → `sin_acceso`; si lanza → `fallo` (`stage: "sesion"`).
+7. `setSessionCookie` y 302 a `/`.
+
+Ningún error de los pasos 3 a 6 llega a `handleError`: la persona está navegando y siempre vuelve a `/acceso`.
+
+**Proveedor caído:** el descubrimiento queda en caché. Si el proveedor cae después, el inicio redirige a él y la persona ve el error del proveedor, no `/acceso`. Vuelven a `/acceso` los fallos al descubrir (inicio) y al canjear (vuelta); el enlace por correo no depende del proveedor.
+
+### Registro
+
+Mismo `logger` y forma que §Registro del envío. Nunca `message`, `stack`, la URL, la consulta ni el objeto de error.
+
+| `event` | Nivel | Campos además de `event` | Mensaje |
+| --- | --- | --- | --- |
+| `sso.config` | info | `providers: string[]` | `proveedores de acceso externos` |
+| `sso.incomplete_config` | warn | `provider`, `missing` (nombre de la variable) | `proveedor desactivado: falta configuración` |
+| `sso.ok` | info | `provider`, `email` (huella) | `acceso con proveedor externo` |
+| `sso.rejected` | info | `provider`, `reason` (`cancelado`, `sin_correo`, `sin_acceso`, `estado`, `limite`); `email` (huella) solo con `sin_acceso` | `acceso con proveedor externo rechazado` |
+| `sso.failed` | error | `provider`, `stage` (`iniciar`, `canjear`, `sesion`), `error: { name, code?, oauthError? }` | `no se ha podido completar el acceso externo` |
+
+`code` = `error.code` o, si no hay, `error.cause.code`; `oauthError` = `error.error` (texto). Los tres pasan por `sanitize(…, provider.secrets)`. El límite de `GET /api/auth/providers` no registra línea propia (queda el 429 del registro de peticiones). `sso.config` y `sso.incomplete_config` las escribe `index.ts`.
+
+### Aplicación y configuración
+
+- `AppDeps.providers?: readonly ExternalProvider[]` (por defecto `[]`); `index.ts` pasa `config.oidc.providers.map((p) => createOidcProvider(p))`. `routes.ts` monta `oidcRoutes(deps)` con `app.route("/api", …)`.
+- `Config.oidc: { providers: EnabledProvider[]; incomplete: { provider: string; missing: string }[] }`, de `enabledProviders(env)`. Las variables son opcionales: no entran en `REQUIRED_ENV_KEYS` ni hacen fallar `loadConfig`.
+
+| Variable | Plantillas | Stack de pruebas |
+| --- | --- | --- |
+| `OIDC_GOOGLE_CLIENT_ID`, `OIDC_GOOGLE_CLIENT_SECRET` | las dos, vacías, con comentario de la URL de retorno | `""` en `environment` de `web` y `tests` |
+| `OIDC_LINKEDIN_CLIENT_ID`, `OIDC_LINKEDIN_CLIENT_SECRET` | ídem | ídem |
+
+El `""` del stack impide que unas credenciales del `.env` activen en las pruebas un proveedor real.
+
+**Para el responsable** — direcciones de retorno que hay que registrar (con el dominio de `APP_URL`):
+
+- Google: `https://<dominio>/api/auth/oidc/google/callback`
+- LinkedIn: `https://<dominio>/api/auth/oidc/linkedin/callback` (producto «Sign In with LinkedIn using OpenID Connect»)
+- Página de privacidad y condiciones que piden ambos: `https://<dominio>/condiciones.html`
+
+### Web de #19 (`/acceso`)
+
+- `useQuery({ queryKey: ["auth-providers"] })` sobre `GET /api/auth/providers`; si falla o está vacío no se muestran botones ni separador, y el formulario de correo funciona igual.
+- Por proveedor, `<Button asChild variant="outline"><a href="/api/auth/oidc/<id>/start">Continuar con <label></a></Button>` (navegación completa). Después, el separador «o» y el formulario actual.
+- `validateSearch`: `(search): { error?: SsoError }`, solo valores de `SSO_ERRORS`. Con `error`, un `<p role="alert">` encima de los botones:
+
+| `error` | Texto |
+| --- | --- |
+| `cancelado` | Has cancelado el acceso. Puedes volver a intentarlo o entrar con tu correo. |
+| `sin_correo` | No hemos podido confirmar tu correo con ese proveedor. Entra con el enlace por correo. |
+| `sin_acceso` | Esa cuenta no tiene acceso a AERIS. Usa el correo con el que te invitaron o pide el enlace por correo. |
+| `fallo` | No se ha podido completar el acceso. Vuelve a intentarlo o entra con el enlace por correo. |
+| `limite` | Demasiados intentos. Inténtalo más tarde. |
+
+- Al pie (también en «Revisa tu correo»): `<a href="/condiciones.html">Condiciones y privacidad</a>`.
+
+### Página de condiciones
+
+`apps/web/public/condiciones.html` (carpeta `public` de Vite: se copia a `dist` y la sirve `serveStatic`; no hay código de servidor). HTML autónomo en español: `lang="es"`, `meta charset` y `viewport`, `<title>Condiciones y privacidad · AERIS</title>`, CSS mínimo en la propia página solo de disposición (ancho máximo, márgenes, fuente del sistema; **sin colores**), sin scripts ni recursos externos, enlace «Volver al acceso» a `/acceso`. Editarla es cambiar ese fichero y desplegar.
+
+Contenido: `<h1>Condiciones y privacidad</h1>`, aviso «Borrador pendiente de revisión» y estos `<h2>`:
+
+1. «Condiciones de uso»: campus de formación de los residentes de Cirugía General y del Aparato Digestivo del H. U. de Valme; acceso solo por invitación, personal e intransferible; prohibido introducir o subir datos de pacientes.
+2. «Responsable del tratamiento»: `[COMPLETAR: responsable del tratamiento]`, `[COMPLETAR: contacto del delegado de protección de datos]`.
+3. «Datos que tratamos y para qué»: correo, nombre y apellidos (perfil, #20), alias, curso y actividad de formación; `[COMPLETAR: base legal]`.
+4. «Acceso con Google o LinkedIn»: es opcional (siempre se puede usar el enlace por correo); si se elige, ese proveedor sabe que se está entrando en AERIS y AERIS recibe su correo y si está verificado; no se guardan la cuenta externa, el nombre, la foto ni los tokens; el proveedor trata los datos según su propia política.
+5. «Cookies»: solo técnicas (sesión e intento de acceso); sin analítica ni publicidad.
+6. «Conservación y derechos»: `[COMPLETAR: plazos de conservación]`, `[COMPLETAR: cómo ejercer los derechos de acceso, rectificación y supresión]`.
+7. «Encargados del tratamiento»: el proveedor del servidor, `[COMPLETAR: proveedor del servidor]`, y el del correo, `[COMPLETAR: proveedor del correo]`.
+
+No se inventa ningún dato legal.
+
+### Tests de #19
+
+| CA | Test (nombre que debe contener) | Tipo |
+| --- | --- | --- |
+| 28 | `apps/server/test/oidc.int.test.ts` («invitado sin cuenta verificada»: sesión, `email_verified_at` y aceptación de la invitación) | Vitest + BD |
+| 29 | `oidc.int.test.ts` («miembro activo»: proveedores `google` y `linkedin` del catálogo apuntados al falso, correo en mayúsculas, `/api/me` igual que con el enlace; uno da el correo en el ID token y otro en userinfo) | ídem + Mailpit |
+| 29 | `oidc.int.test.ts` («descubrimiento en subruta»: entrada `linkedin` contra un falso con el documento en `/oauth/.well-known/openid-configuration` que declara como `issuer` el origen: entra; si `issuer` de la entrada no coincide con el declarado → `error=fallo`) | Vitest + BD |
+| 30 | `oidc.int.test.ts` («sin acceso»: cinco casos; `error=sin_acceso`, sin `aeris_session` y sin filas nuevas en `account` ni `session`) | ídem |
+| 31 | `oidc.int.test.ts` («correo no verificado»: sin `email`, sin `email_verified`, `false`, `"false"`; y `"true"` sí entra) | ídem |
+| 32 | `oidc.int.test.ts` («intercambio no válido»: `state`, `nonce`, PKCE, caducada con el reloj, cookie alterada, sin cookie, de otro proveedor, repetida con la misma cookie, cancelada) | ídem |
+| 33 | `apps/server/src/config.test.ts` («sin credenciales»), `apps/server/test/oidc-startup.int.test.ts` (imagen `runtime`) y `e2e/sso.spec.ts` («sin proveedores») | unit, Vitest + BD y Playwright |
+| 34 | `oidc.int.test.ts` («proveedor adicional»: entrada `pruebas` pasada por `enabledProviders`) y `e2e/sso.spec.ts` | Vitest + Playwright |
+| 35 | `oidc.int.test.ts` («sin datos personales», con `captureLogs`, también con el fallo de canje y el de `error_description` que cita correo y secreto) | Vitest + BD |
+| 36 | `oidc.int.test.ts` («límite por IP»: las tres rutas; el falso no recibe peticiones tras el límite) | ídem |
+| 37 | `e2e/sso.spec.ts` («condiciones») | Playwright |
+| 38 | `oidc.int.test.ts` («proveedor caído»: emisor en un puerto cerrado → `error=fallo` al iniciar, el enlace funciona y al volver el falso entra sin reiniciar; y falso cerrado entre el inicio y la vuelta → `error=fallo`) | Vitest + BD + Mailpit |
+| — | `apps/server/src/auth/oidc-flow.test.ts`; `oidc.test.ts` (`issuer` o `discoveryUrl` con `http` rechazados sin la opción; los del catálogo son `https`) | unit |
+
+- `apps/server/test/support/oidc.ts`: `startFakeOidc(options: { clientId: string; clientSecret: string; port?: number; interactive?: boolean; discoveryPath?: string })` → `{ issuer: string; discoveryUrl: string; setUser(claims); set(behaviour: { claimsIn?: "id_token" | "userinfo"; nonce?: "wrong" | "omit"; authorizeError?: string }); hits: { token: number; authorize: number }; close(): Promise<void> }`. Con `node:http` y `node:crypto` (RS256, `generateKeyPairSync`), sin dependencias: descubrimiento, `authorize`, `token` (comprueba secreto, código de un solo uso y PKCE), `userinfo` y `jwks`. Con `interactive`, `authorize` devuelve un formulario con el campo «Correo» y los botones «Autorizar» y «Cancelar». `issuer` es siempre el origen (`http://127.0.0.1:<puerto>`, también en el `iss` del ID token); `discoveryPath` es el prefijo del documento (por defecto `""`; con `"/oauth"` se sirve en `/oauth/.well-known/openid-configuration` y declara el mismo `issuer`, la forma de LinkedIn). `discoveryUrl` es la URL completa del documento.
+- `test/support/auth.ts`: `withAuth(fn, { providers? })` pasa `providers` a `createApp`; `call` devuelve además `location` y `setCookies` (`response.headers.getSetCookie()`).
+- `test/support/privacy.ts` (`PROBES`): `"GET /api/auth/oidc/{provider}/start"` y `"…/callback"` con `{ params: { provider: "google" } }`.
+- `e2e/sso.spec.ts` arranca en `beforeAll` `npx tsx --conditions=aeris-source e2e/support/sso-app.ts` y lo detiene en `afterAll`: proveedor falso interactivo en `http://127.0.0.1:3101` y AERIS en `http://localhost:3100` (misma base y esquema del stack, `createApp` con `sessionResolver` real y un único proveedor `pruebas`, «Proveedor de pruebas», con `allowInsecureIssuer`; `checkDb`/`checkStorage` devuelven `true`). Son sitios distintos, así que prueba las cookies `SameSite=Lax`. Usa `inviteToValme` y un correo único. El caso «sin proveedores» va contra `aeris-web` (`baseURL`, sin credenciales): abre `/acceso`, espera la respuesta de `GET /api/auth/providers` y comprueba que están el campo «Correo» y «Enviar enlace» y que no hay ningún texto «Continuar con».
+
+### Seguridad y privacidad de #19
+
+- Terceros nuevos: Google y LinkedIn, solo si la persona elige su botón: saben que entra en AERIS y AERIS recibe el correo y si está verificado (la tabla de [plataforma](../plataforma/design.md) §RGPD la actualiza #21).
+- Un correo verificado hace tiempo puede haber cambiado de dueño: asumido en #18 al no restringir correos.
+- El código de autorización viaja en la consulta de la vuelta. La app solo registra la ruta; el nginx del host puede registrar la consulta (el código es de un solo uso y sin el secreto no sirve): ver Comprobaciones manuales.
+
 ## Web
 
 | Ruta | Contenido |
@@ -355,6 +625,8 @@ Tokens y sesiones solo como hash; el token va en el fragmento y en el cuerpo del
 ## Historial de cambios
 
 - 2026-12-30 — Nota sobre los cambios de aceptación, `/api/me` y `Mailer` (#20)
+- 2026-12-30 — Revisión del arquitecto: `discoveryUrl` separada del emisor (LinkedIn), repetición y proveedor caído precisados, condiciones ampliadas y tests añadidos (#19)
+- 2026-12-30 — Acceso con proveedores externos (OpenID Connect), `openSession` compartida, cookie del intento, rutas, límites, registro, pantalla de acceso, página de condiciones y tests (#19)
 - 2026-12-30 — Revisión del arquitecto: URL SMTP no fiable, `error.cause` solo para Drizzle, parte local de la dirección oculta, `test/support/auth.ts` y tests precisados (#16)
 - 2026-12-30 — Registro del envío y verificación SMTP al arrancar: `mail-log.ts`, `Mailer` con acuse, `allowMagicLink` devuelve el límite superado, sucesos, saneado y tests; Nodemailer 10.1.4 (#16)
 - 2026-12-29 — Aceptación de invitación en lugar de solicitud de perfil; actor con inscripciones; repositorio, sesión, web y tests reescritos tras la revisión del arquitecto (#13)

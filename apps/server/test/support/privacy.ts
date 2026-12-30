@@ -61,6 +61,8 @@ export const PROBES: Record<string, (f: Fixture) => Probe> = {
         );
     },
   }),
+  "GET /api/auth/oidc/{provider}/start": () => ({ params: { provider: "google" } }),
+  "GET /api/auth/oidc/{provider}/callback": () => ({ params: { provider: "google" } }),
 };
 
 /** Excepciones a las claves prohibidas, cada una con su motivo en un comentario. */

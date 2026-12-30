@@ -4,6 +4,7 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppDeps } from "./app.js";
 import { authRoutes } from "./auth/auth.routes.js";
 import { courseRoutes } from "./courses/courses.routes.js";
+import { oidcRoutes } from "./auth/oidc.routes.js";
 import { meRoutes } from "./me/me.routes.js";
 
 // Vale tanto desde `src/` como desde `dist/`.
@@ -12,6 +13,7 @@ const webDist = fileURLToPath(new URL("../../web/dist", import.meta.url));
 export function registerRoutes(app: OpenAPIHono, deps: AppDeps): void {
   // Routers de módulo: una línea por módulo, con rutas de `defineRoute`.
   app.route("/api", authRoutes(deps));
+  app.route("/api", oidcRoutes(deps));
   app.route("/api", meRoutes(deps));
   app.route("/api", courseRoutes(deps));
 

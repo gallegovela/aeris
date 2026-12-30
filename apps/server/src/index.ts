@@ -4,6 +4,7 @@ import { serve } from "@hono/node-server";
 import { createApp } from "./app.js";
 import { checkMail, describeSmtpUrl, smtpSecrets } from "./auth/mail-log.js";
 import { createMailer } from "./auth/mailer.js";
+import { createOidcProvider } from "./auth/oidc.js";
 import { sessionResolver } from "./auth/session.js";
 import { loadConfig } from "./config.js";
 import { logger } from "./logger.js";
@@ -44,6 +45,7 @@ const app = createApp({
   appUrl: config.appUrl,
   smtpSecrets: smtpSecrets(config.smtpUrl),
   smtpUnreliable: !describeSmtpUrl(config.smtpUrl).parsed,
+  providers: config.oidc.providers.map((provider) => createOidcProvider(provider)),
   checkDb: async () => {
     await pool.query("select 1");
     return true;
@@ -56,6 +58,16 @@ const app = createApp({
 
 const server = serve({ fetch: app.fetch, port: config.port });
 logger.info({ port: config.port }, "servidor iniciado");
+logger.info(
+  { event: "sso.config", providers: config.oidc.providers.map((provider) => provider.id) },
+  "proveedores de acceso externos",
+);
+for (const { provider, missing } of config.oidc.incomplete) {
+  logger.warn(
+    { event: "sso.incomplete_config", provider, missing },
+    "proveedor desactivado: falta configuración",
+  );
+}
 // Sin esperarlo: un fallo del correo no impide arrancar ni afecta a la salud.
 void checkMail({ mailer, smtpUrl: config.smtpUrl, appUrl: config.appUrl });
 

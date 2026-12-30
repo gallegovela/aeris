@@ -1,7 +1,7 @@
 # Autenticación y solicitud de perfil (`AUT`) · M02
 
 Estado: diseñado
-Origen: `requisites.md` M02, §4 «Acceso», Q1; issues #2, #11 y #16.
+Origen: `requisites.md` M02, §4 «Acceso», Q1; issues #2, #11, #16 y #19 (decisiones del responsable en #18).
 Depende de: [rules-engine](../rules-engine/README.md) y el esquema de [plataforma](../plataforma/data-model.md) (no de [hospitals](../hospitals/README.md): el alta de hospitales no es necesaria para entrar)
 
 ## Requisitos funcionales
@@ -25,6 +25,12 @@ Depende de: [rules-engine](../rules-engine/README.md) y el esquema de [plataform
 - RF-AUT-17 — `APP_URL` es obligatoria, sin valor por defecto, y debe ser una URL `http` o `https` (#11): de ella dependen el enlace, el control de `Origin` y `Secure`.
 - RF-AUT-18 — **Registro del envío** (#16): cada solicitud de enlace que pasa la validación deja en el registro del servidor su resultado: limitada (y por qué límite, `ip` o `correo`), sin acceso, aceptada por el servidor de correo o fallida (con fase y diagnóstico). Las líneas de una solicitud comparten la huella del correo y un identificador aleatorio. Nunca contienen la dirección (ni su parte local, si tiene 3 caracteres o más), el token, la URL de acceso, `SMTP_URL`, el usuario ni la contraseña. No cambia la respuesta ni su tiempo (RF-AUT-02).
 - RF-AUT-19 — **Comprobación del correo al arrancar** (#16): se registra la configuración de correo sin secretos y el resultado de verificar el servidor SMTP, sin impedir ni retrasar el arranque y sin afectar a `/api/health`.
+- RF-AUT-20 — **Acceso con proveedores externos** (#19): además del enlace por correo, la pantalla de acceso ofrece «Continuar con Google» y «Continuar con LinkedIn». El intercambio (OpenID Connect, código de autorización) lo hace el servidor: ni el secreto ni los tokens llegan al navegador y no se cargan scripts de terceros. Se pueden añadir proveedores sin cambiar el modelo de datos: uno OpenID Connect es una entrada de configuración más sus credenciales; otro tipo, un adaptador que entregue un correo verificado.
+- RF-AUT-21 — **Misma regla de acceso y sesión que el enlace** (#19): entra quien recibiría el enlace (RF-AUT-01, 16), con la misma sesión y el mismo hospital activo (RF-AUT-09). Sin registro público y sin restringir dominios. Solo cuenta el correo que el proveedor marca **explícitamente** como verificado, comparado sin distinguir mayúsculas. No se guarda la cuenta externa, ni nombre, foto ni tokens (sin migraciones).
+- RF-AUT-22 — **Activación por configuración** (#19): un proveedor está activo solo si tiene identificador y secreto. Inactivo no tiene botón ni rutas. Ni la falta de credenciales ni un proveedor caído impiden arrancar la aplicación o usar el enlace.
+- RF-AUT-23 — **Protección del intercambio** (#19): `state` siempre; `nonce` y PKCE cuando el proveedor los admite; datos del intento en una cookie de 10 minutos que el navegador no puede alterar y que se borra en la vuelta (con el código de un solo uso del proveedor, impide repetirla). Una vuelta incorrecta, caducada, repetida o cancelada no crea sesión y devuelve a `/acceso` con un mensaje y la opción del enlace, sin el correo en la URL.
+- RF-AUT-24 — **Límite y registro** (#19): las rutas nuevas de la API tienen límite por IP. El registro de la aplicación no contiene correos, códigos, `state`, `nonce`, tokens ni secretos; para seguir un caso se usa la huella del correo (RF-AUT-18).
+- RF-AUT-25 — **Condiciones y privacidad** (#19): una página HTML estática en `/condiciones.html`, accesible sin sesión, enlazada desde el acceso y editable sin tocar el código de la aplicación. Es un borrador: los datos legales que no conocemos quedan marcados «[COMPLETAR: …]».
 
 ## Criterios de aceptación
 
@@ -55,19 +61,38 @@ Depende de: [rules-engine](../rules-engine/README.md) y el esquema de [plataform
 - CA-AUT-25 — Dado un fallo al enviar (servidor inaccesible o mensaje rechazado), entonces el registro muestra la fase y el diagnóstico (`code` y, si los hay, `command` y `responseCode`) (#16).
 - CA-AUT-26 — Dado cualquiera de los casos anteriores, incluido un rechazo del servidor cuyo texto contiene la dirección y el enlace, entonces ninguna línea contiene la dirección, el token, la URL de acceso, `SMTP_URL`, el usuario ni la contraseña (#16).
 - CA-AUT-27 — Dado un servidor SMTP inaccesible, cuando arranca la aplicación, entonces registra el fallo de verificación, la aplicación arranca y `GET /api/health` responde 200 (#16).
+- CA-AUT-28 — Dado un correo invitado sin cuenta verificada, cuando entra con un proveedor que lo entrega verificado, entonces tiene sesión, su correo queda verificado y puede completar su perfil (#19).
+- CA-AUT-29 — Dado un miembro activo, cuando entra con Google o con LinkedIn con el mismo correo (sin distinguir mayúsculas), entonces `GET /api/me` devuelve lo mismo que entrando con el enlace (#19).
+- CA-AUT-30 — Dado un correo sin acceso (desconocido, suspendido sin invitación, invitación retirada o usada, hospital archivado), cuando entra con un proveedor, entonces no se crea cuenta ni sesión y ve un mensaje claro con la opción del enlace (#19).
+- CA-AUT-31 — Dado un proveedor que no entrega correo o no lo marca como verificado, entonces no hay sesión y se ofrece el enlace (#19).
+- CA-AUT-32 — Dada una vuelta con `state` o `nonce` incorrectos, caducada, repetida o cancelada por el usuario, entonces no hay sesión (#19).
+- CA-AUT-33 — Dado un entorno sin credenciales de un proveedor, entonces su botón no aparece, sus rutas dan 404 y la aplicación arranca (#19).
+- CA-AUT-34 — Dado un proveedor adicional dado de alta por configuración (en pruebas), entonces aparece su botón y funciona sin código específico (#19).
+- CA-AUT-35 — Dado cualquiera de los casos anteriores, entonces el registro no contiene correos, códigos, tokens ni secretos (#19).
+- CA-AUT-36 — Dadas más solicitudes por hora desde una IP que las permitidas en una ruta nueva de la API, entonces se rechazan sin llamar al proveedor (#19).
+- CA-AUT-37 — Dado un visitante sin sesión, entonces puede abrir la página de condiciones desde la pantalla de acceso (#19).
+- CA-AUT-38 — Dado un proveedor caído, entonces la aplicación arranca, el enlace funciona, y un intento que falle al descubrir el proveedor o al canjear el código vuelve a `/acceso` con un mensaje (#19).
 
 ## [PENDIENTE]
 
-SSO institucional (fuera de alcance). Q9 resuelta (cuenta global y membresías). Propuesta por defecto aceptada: no recordar el último hospital usado.
+- SSO institucional del hospital (SAML o servicio de salud): fuera de alcance. Google y LinkedIn entran con #19 (cuentas personales, no SSO institucional).
+- Datos legales de la página de condiciones (responsable del tratamiento, contacto, plazos, base legal): los completa el responsable con el delegado de protección de datos antes de usar Google o LinkedIn en producción.
+
+Resuelto: Q9 (cuenta global y membresías). Propuesta por defecto aceptada: no recordar el último hospital usado.
 
 Resuelto (#13): el curso lo fija la invitación (curso actual) y la inscripción guarda el equivalente en la fecha de incorporación.
 
 ## Fuera de alcance de #11
 
-Crear, listar o retirar invitaciones; aprobar, rechazar o suspender perfiles; Mi perfil; portada definitiva; menú lateral; gestión de hospitales; SSO; notificaciones.
+Crear, listar o retirar invitaciones; aprobar, rechazar o suspender perfiles; Mi perfil; portada definitiva; menú lateral; gestión de hospitales; SSO institucional; notificaciones.
+
+## Fuera de alcance de #19
+
+SSO institucional del hospital, vincular o desvincular cuentas externas, rellenar el perfil con datos del proveedor, invitaciones y perfil (pieza de [courses](../courses/README.md)).
 
 ## Historial de cambios
 
+- 2026-12-30 — Acceso con Google y LinkedIn (ampliable) y página de condiciones: RF-AUT-20..25, CA-AUT-28..38, [PENDIENTE] de SSO actualizado (#19)
 - 2026-12-30 — Registro del envío de correos de acceso y verificación SMTP al arrancar: RF-AUT-18, 19 y CA-AUT-22..27 (#16)
 - 2026-12-29 — Sin elección de rol, cola de aprobación ni rechazo: retirados RF-AUT-03, 12, 13 y CA-AUT-13, 14; ajustados RF-AUT-01, 05, 06, 09, 14, 16 y CA-AUT-04, 16, 19 (#13)
 - 2026-12-29 — Revisión del arquitecto: hospitales archivados, `APP_URL` obligatoria, rechazada en CA-AUT-04; RF-AUT-16, 17 y CA-AUT-19..21 (#11)

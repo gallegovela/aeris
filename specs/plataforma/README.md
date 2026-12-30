@@ -1,7 +1,7 @@
 # Plataforma (`PLAT`)
 
 Estado: borrador
-Origen: issue #2, padre #1. Fuentes: `requisites.md`, `aeris.md`, `CLAUDE.md`.
+Origen: issue #2, padre #1; paso a producción en #21, padre #18. Fuentes: `requisites.md`, `aeris.md`, `CLAUDE.md`.
 Depende de: ninguno
 
 ## Objetivo
@@ -12,13 +12,13 @@ Definir el diseño técnico global de AERIS (21 módulos, multi-hospital) antes 
 
 | Fecha | Decisión | Afecta a | Decidido por |
 | --- | --- | --- | --- |
-| 2026-12 | Q1: aplicación en servidor de la UE con BD local; acceso por enlace mágico con lista de correos invitados; SSO más adelante | M02, PLAT | Responsable (#1) |
+| 2026-12 | Q1: aplicación en servidor de la UE con BD local; acceso por enlace mágico con lista de correos invitados; SSO más adelante (esto último, sustituido el 2026-12-30) | M02, PLAT | Responsable (#1) |
 | 2026-12 | Q2: multi-hospital desde el inicio, con CRUD de hospitales; el seed incluye Valme | todos | Responsable (#1) |
 | 2026-12 | Q3: ranking con 20 puntos repartidos por avance global del año (Σ hechas / Σ total de los obligatorios) | M16 | Responsable (#1) |
 | 2026-12 | Q4: simulacro 0–10, sin penalización; nota = aciertos / total de preguntas del intento; en blanco no acierta | M08 | Responsable (#1) |
 | 2026-12 | Q5: editar una pregunta crea versión nueva; la realización confirmada se conserva y cuenta | M07, M10 | Responsable (#1) |
 | 2026-12 | Q6: copia diaria de BD y ficheros, 30 días; tras la baja datos 12 meses y luego anonimización; justificantes borrados al borrar el perfil (**hipótesis**, validar con el DPD) | RGPD | Responsable (#1) |
-| 2026-12 | Q7: piloto = Urgencias básico (R1), 12 preguntas, 2 casos; fuera del primer alcance: campana, Biblioteca con ficheros, histórico de trimestres | alcance | Responsable (#1) |
+| 2026-12 | Q7: piloto = Urgencias básico (R1), 12 preguntas, 2 casos; fuera del primer alcance: campana, Biblioteca con ficheros, histórico de trimestres (sustituida el 2026-12-30: fin del piloto) | alcance | Responsable (#1) |
 | 2026-12 | Q8: stack libre en TypeScript; moderno, frontend fluido, backend API robusto y ligero | PLAT | Responsable (#1) |
 | 2026-12 | Q9: cuenta global única por correo; `membership` por hospital (rol, estado, curso, fecha, alias); la sesión lleva el hospital activo y se puede cambiar | M02, M17, M18, M12–M16 | Responsable (#1) |
 | 2026-12 | Q10: RBAC con ámbito plataforma/hospital; rol de plataforma gestiona hospitales y no ve práctica privada; `PLATFORM_ADMIN_EMAILS` desaparece | M20, PLAT | Responsable (#1) |
@@ -33,6 +33,11 @@ Definir el diseño técnico global de AERIS (21 módulos, multi-hospital) antes 
 | 2026-12-26 | Primera cuenta de plataforma por variable de un solo uso en `db:seed`; nota de simulacro congelada con las versiones usadas; el analista propone la redacción de `CLAUDE.md` | M20, M08 | Responsable (#2) |
 | 2026-12-28 | Cada entorno tiene su base de datos y su bucket: desarrollo y pruebas usan siempre los configurados en `.env`, sin nombres fijos | PLAT, M21 | Responsable (#4) |
 | 2026-12-29 | La base de datos es PostgreSQL 18 (la del servidor, 18.7), no la 17; Garage 2.5.0 | PLAT, M21 | Responsable (#4) |
+| 2026-12-30 | Fin del piloto: AERIS pasa a modo producción | alcance | Responsable (#18) |
+| 2026-12-30 | SSO con Google y LinkedIn, ampliable a más proveedores, además del enlace por correo | M02 | Responsable (#18) |
+| 2026-12-30 | No se restringen correos: el acceso depende de la invitación; no hay registro público. Al invitar se crea el usuario y quien invita asigna el alias; nombre, apellidos y alias se completan en el primer acceso y se pueden modificar | M02, M17, M18 | Responsable (#18) |
+| 2026-12-30 | Invitaciones desde el panel de cada curso, con pendientes, aceptadas y alumnos del curso; página de condiciones en HTML | M02, `courses` | Responsable (#18) |
+| 2026-12-30 | Las copias de seguridad no son prioritarias por ahora | PLAT | Responsable (#18) |
 
 ## Requisitos funcionales
 
@@ -42,11 +47,11 @@ Definir el diseño técnico global de AERIS (21 módulos, multi-hospital) antes 
 - RF-PLAT-04 — [`data-model.md`](data-model.md): entidades multi-hospital, claves únicas, versionado, índices y datos privados.
 - RF-PLAT-05 — [`design.md`](design.md) §Autenticación y §Permisos.
 - RF-PLAT-06 — [`../hospitals/README.md`](../hospitals/README.md): CRUD de hospitales y reglas por hospital.
-- RF-PLAT-07 — un `design.md` por carpeta de módulo, con lo excluido del piloto.
+- RF-PLAT-07 — un `design.md` por carpeta de módulo, con lo que queda pendiente sin priorizar (#21).
 - RF-PLAT-08 — un `test-plan.md` por carpeta, con al menos un caso por criterio de aceptación.
 - RF-PLAT-09 — [`design.md`](design.md) §RGPD.
 - RF-PLAT-10 — [`lines.md`](lines.md).
-- RF-PLAT-11 — [`design.md`](design.md) §Propuesta para `CLAUDE.md`.
+- RF-PLAT-11 — `CLAUDE.md` refleja las decisiones vigentes (modo producción, SSO, mínimo un administrador, stack, comandos y repositorio), y el propio `CLAUDE.md` es el texto vigente (#21).
 
 ### Esqueleto 0a-1 (issue #4)
 
@@ -73,6 +78,10 @@ Detalle en [`design.md`](design.md) §Base de datos, aislamiento y seed y [`data
 - RF-PLAT-26 — Seed de producción (`db:seed`): Valme, sus administradores y la cuenta de plataforma inicial desde `SEED_HOSPITAL_ADMINS` y `PLATFORM_BOOTSTRAP_EMAIL`; idempotente, sin datos ficticios, ejecutable en la imagen `runtime`.
 - RF-PLAT-27 — Seed de pruebas (`db:seed:test`) con datos ficticios; idempotente y sin sobrescribir; nunca en producción.
 - RF-PLAT-28 — La base de datos impide que un hospital activo quede sin administrador activo (también al crearlo, reactivarlo o con cambios concurrentes).
+
+### Paso a producción (issue #21)
+
+- RF-PLAT-29 — AERIS está en **modo producción**, sin piloto. Lo que quedó fuera del primer alcance (campana, ficheros en la Biblioteca, histórico de trimestres, exportación de datos propios) está **pendiente sin priorizar**, no es obligatorio. Los pendientes de producción (copias de seguridad, CI sin activar, RGPD sin validar) constan como tales en [`design.md`](design.md) §Producción. `requisites.md` §6 registra las decisiones.
 
 ## Requisitos no funcionales
 
@@ -102,17 +111,24 @@ Detalle en [`design.md`](design.md) §Base de datos, aislamiento y seed y [`data
 - CA-PLAT-22 (#6) — Dadas dos ejecuciones simultáneas del stack con migraciones distintas, cuando ambas corren las pruebas, entonces cada una usa su esquema y su propia aplicación, y al terminar no queda nada suyo en la BD.
 - CA-PLAT-23 (#6) — Dado el arranque de la aplicación con migraciones pendientes, cuando arranca, entonces las aplica antes de responder; si fallan, sale con error.
 
+- CA-PLAT-24 (#21) — Dado `CLAUDE.md`, entonces no contiene «exactamente dos administradores», ni el [PENDIENTE] de stack, ni dice que el proyecto no es un repositorio; declara el modo producción, el SSO con Google y LinkedIn y el mínimo de un administrador activo por hospital.
+- CA-PLAT-25 (#21) — Dado `CLAUDE.md`, entonces cada script de npm que cita existe en `package.json` y no cita comandos `npx`.
+- CA-PLAT-26 (#21) — Dado `requisites.md` §6, entonces constan, con fecha 2026-12-30 y «Responsable del proyecto»: fin del piloto y modo producción; SSO con Google y LinkedIn; correos sin restringir y sin registro público; usuario creado al invitar, alias y primer acceso; panel de cada curso; condiciones en HTML; copias no prioritarias. Consta además el mínimo de un administrador activo por hospital.
+- CA-PLAT-27 (#21) — Dadas las specs de plataforma, entonces nada se justifica ya por «el piloto», los pendientes de producción figuran como tales y Google y LinkedIn están en la tabla RGPD con la validación pendiente.
+- CA-PLAT-28 (#21) — `npm run check:specs` pasa.
+
 ## [PENDIENTE]
 
-Q9–Q17 **ya no son pendientes** (decididas). Quedan, con propuesta por defecto, Q-A, Q-C y Q-G de [`design.md`](design.md) §Preguntas abiertas, y la validación de plazos RGPD con el DPD.
+Q9–Q17 **ya no son pendientes** (decididas). Quedan, con propuesta por defecto, Q-A, Q-C y Q-G de [`design.md`](design.md) §Preguntas abiertas, y la validación con el DPD de los plazos RGPD y de Google y LinkedIn como terceros. Pendientes de producción: [`design.md`](design.md) §Producción.
 
 ## Estado de criterios
 
 - CA-PLAT-02 — **cubierto en diseño, cerrado en SP-01** (versiones exactas; criterio de salida de L0a).
-- Decisiones de la revisión del arquitecto (#2): `cron` del host; `vite-plugin-pwa` después del piloto. La decisión «ficheros en disco sin MinIO» queda **sustituida** por Garage (2026-12-26).
+- Decisiones de la revisión del arquitecto (#2): `cron` del host; `vite-plugin-pwa` pendiente sin priorizar. La decisión «ficheros en disco sin MinIO» queda **sustituida** por Garage (2026-12-26).
 
 ## Historial de cambios
 
+- 2026-12-30 — Paso a producción (fin del piloto): RF-PLAT-29, CA-PLAT-24..28; cambian RF-PLAT-07 y 11; decisiones de #18 (#21)
 - 2026-12-29 — 0a-2: RF-PLAT-23..28 y CA-PLAT-17..23; excepción a RF-PLAT-20; PP-PLAT-07 pasa a 0f (#6)
 - 2026-12-29 — PostgreSQL 18 y Garage 2.5.0: RF-PLAT-21/22 y CA-PLAT-15/16 (#4)
 - 2026-12-28 — RF-PLAT-16: `APP_URL` y `SMTP_URL` fijas en el stack de pruebas (#4)
