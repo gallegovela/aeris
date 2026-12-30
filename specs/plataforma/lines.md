@@ -65,7 +65,7 @@ flowchart TD
 
 ## Pieza 0f · copias y restauración (#6)
 
-Issue #32. Línea L0, `module:plataforma`, depende de 0a-2: órdenes de copia y restauración, servicio `backup`, `test:backup`, PP-PLAT-07 (RF-PLAT-22, CA-PLAT-16). Requiere que el responsable aprovisione una BD y un bucket vacíos para restaurar ([`design.md`](design.md) §Copias y restauración). **Antes de cargar datos reales en producción.**
+Issue #32. Línea L0, `module:plataforma`, depende de 0a-2: órdenes de copia y restauración, servicio `backup`, `test:backup`, PP-PLAT-07 (RF-PLAT-22, CA-PLAT-16). No requiere configuración externa para desarrollar ni probar; activar las copias sí (destino, clave y `cron`; [`design.md`](design.md) §Copias y restauración). **Antes de cargar datos reales en producción.**
 
 ## División de 0a (Q21, #4)
 

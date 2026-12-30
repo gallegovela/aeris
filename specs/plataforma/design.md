@@ -123,7 +123,7 @@ Preguntas y casos: `*_version` inmutables; confirmaciones, intentos y decisiones
 
 ## Pruebas en contenedores
 
-El pipeline levanta el entorno con `npm run test:stack:up` (`docker-compose.test.yml`) y ejecuta comandos con `npm run test:stack:run -- <cmd>`. **Decisión del responsable**: PostgreSQL y Garage de pruebas están instalados en el sistema (red `gvinfra`) y **no van en el compose del repo**; el compose de pruebas solo define `web` (en `aeris-web:3000`), `mailpit` y `tests` (redes y alias en §Aislamiento entre ejecuciones, #6). Se retiran `postgres` y `minio` del compose de pruebas actual (que los traía). **Decisión del responsable (#4)**: cada entorno tiene su base de datos y su bucket, y desarrollo y pruebas usan **siempre los configurados en `.env`**, sin nombres fijos. Variables (en el `.env` de la raíz, §Configuración de entorno; nombres de host en `gvinfra`, nunca `localhost`): `DATABASE_URL=postgres://<usuario>:<contraseña>@shared-postgres:5432/<bd del entorno>`, `S3_ENDPOINT=http://garage:3900`, `S3_BUCKET=<bucket del entorno>`, `SMTP_URL=smtp://aeris-mailpit:1025`, `APP_URL=http://aeris-web:3000`.
+El pipeline levanta el entorno con `npm run test:stack:up` (`docker-compose.test.yml`) y ejecuta comandos con `npm run test:stack:run -- <cmd>`. **Decisión del responsable**: PostgreSQL y Garage de pruebas están instalados en el sistema (red `gvinfra`) y **no van en el compose del repo**; el compose de pruebas define `web` (en `aeris-web:3000`), `mailpit`, `tests` y, desde #32, `backup` (§Imagen y despliegue) (redes y alias en §Aislamiento entre ejecuciones, #6). Se retiran `postgres` y `minio` del compose de pruebas actual (que los traía). **Decisión del responsable (#4)**: cada entorno tiene su base de datos y su bucket, y desarrollo y pruebas usan **siempre los configurados en `.env`**, sin nombres fijos. Variables (en el `.env` de la raíz, §Configuración de entorno; nombres de host en `gvinfra`, nunca `localhost`): `DATABASE_URL=postgres://<usuario>:<contraseña>@shared-postgres:5432/<bd del entorno>`, `S3_ENDPOINT=http://garage:3900`, `S3_BUCKET=<bucket del entorno>`, `SMTP_URL=smtp://aeris-mailpit:1025`, `APP_URL=http://aeris-web:3000`.
 
 **`APP_URL` y `SMTP_URL` son propias del stack de pruebas** y no dependen del `.env`: `docker-compose.test.yml` las fija en el bloque `environment` de `web` y `tests` (`APP_URL: http://aeris-web:3000`, `SMTP_URL: smtp://aeris-mailpit:1025`), que prevalece sobre `env_file`. Así el e2e prueba la rama (y no una aplicación ya desplegada en la URL del `.env`) y ninguna prueba envía correo real. La BD y el bucket siguen saliendo del `.env`.
 
@@ -178,7 +178,7 @@ eslint.config.js          flat config: typescript-eslint + prettier (sin reglas 
 Dockerfile                multi-stage: etapas `runtime` (Node 22 slim, usuario no root) y `test`
 docker-compose.yml        servicio app; red gvinfra externa
 docker-compose.prod.yml   override de producción que usa deploy.yml
-docker-compose.test.yml   servicios web, mailpit, tests; red gvinfra externa
+docker-compose.test.yml   servicios web, mailpit, tests (y backup, #32); red gvinfra externa
 scripts/ci/ci.yml         workflow de CI; el responsable lo copia a .github/workflows/ci.yml
 scripts/check-specs.ts
 scripts/check-versions.ts
@@ -311,11 +311,11 @@ Vitest con dos proyectos en la config raíz (patrones en §Playwright): `unit` (
 ### Compose
 
 - `docker-compose.yml`: `app` (build del `Dockerfile`, target `runtime`, `env_file: .env`, `networks: [gvinfra]`, `healthcheck` con `GET /api/health` usando `node -e` con `fetch`); `networks: { gvinfra: { external: true } }`. **Sin** `postgres`, `garage` ni `minio`.
-- `docker-compose.prod.yml`: servicio `app` con `restart: unless-stopped` y `ports: ["127.0.0.1:${HOST_PORT:-3000}:3000"]`: solo loopback, para el nginx del host (Q-F). `HOST_PORT` (opcional) sale del `.env`; no se usa `PORT`, que cambiaría el puerto dentro del contenedor y rompería el mapeo y el `healthcheck`. `deploy.yml` ejecuta `docker compose` con `COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml`; sin este fichero el despliegue falla al fusionar en `main`. No usar `name:` ni `!reset` (el nombre del proyecto lo fija `deploy.yml`).
+- `docker-compose.prod.yml`: servicio `app` con `restart: unless-stopped` y `ports: ["127.0.0.1:${HOST_PORT:-3000}:3000"]`: solo loopback, para el nginx del host (Q-F). `HOST_PORT` (opcional) sale del `.env`; no se usa `PORT`, que cambiaría el puerto dentro del contenedor y rompería el mapeo y el `healthcheck`. `deploy.yml` ejecuta `docker compose` con `COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml`; sin este fichero el despliegue falla al fusionar en `main`. No usar `name:` ni `!reset` (el nombre del proyecto lo fija `deploy.yml`). Desde #32 define además `backup` (§Imagen y despliegue).
 - `docker-compose.test.yml`: `web` (target `runtime`, puerto 3000 solo en la red, `env_file: .env`), `mailpit` (imagen oficial con versión exacta, 1025/8025) y `tests` (target `test`, `command: sleep infinity`, `env_file: .env`); `web` y `tests` llevan además `environment: { APP_URL: "http://aeris-web:3000", SMTP_URL: "smtp://aeris-mailpit:1025" }`, que prevalece sobre `env_file`; redes y alias según §Aislamiento entre ejecuciones (#6). **Sin** `postgres` ni `minio`.
 - `Dockerfile`, etapa `test`: parte de la etapa de build, con todo el árbol (incluidos `specs/`, `scripts/` y los compose), `curl` y `npx playwright install --with-deps chromium`. `.dockerignore` excluye `node_modules`, `.git`, `.env` y `.env.*` salvo las dos plantillas: **ningún `.env` real entra en una imagen**.
 - `scripts/test-stack.sh up`: (1) hace `cd` a la raíz (`dirname "$0"/..`); si falta `.env`, sale 1 con `Falta .env (plantilla .env.template)`; (2) **antes de llamar a Docker**, lee `DATABASE_URL` y `S3_BUCKET` **del fichero `.env`** (no usa `source`): de la **última** línea que casa con `^[[:space:]]*(export[[:space:]]+)?<CLAVE>[[:space:]]*=` toma el texto tras `=`, sin `\r`, espacios en los extremos ni comillas; si no hay línea o el valor queda vacío, sale 1 con `Falta <CLAVE> en .env`. **No comprueba el valor** (ni nombre de BD ni de bucket) **ni las claves duplicadas** (la guarda de nombres desaparece en #4). Las variables del shell no cuentan: los contenedores reciben las del fichero (`env_file`); (3) `docker compose -f docker-compose.test.yml up -d --build`; (4) espera hasta 60 s a que `docker compose -f docker-compose.test.yml exec -T tests curl -fsS http://aeris-web:3000/api/health` devuelva `"status":"ok"`; si no, sale 1 con los logs de `web`. El alias `aeris-web` solo se resuelve dentro de la red privada del stack, así que **todo `curl` a `http://aeris-web:3000` se ejecuta dentro de `tests`**, nunca desde el host (también en PP-PLAT-17).
-- **Pipeline** (fuera de `specs/` y de la PR del desarrollador; lo aplica el responsable): tres prompts de `issue-pipeline.yml` mencionan `postgres` y `minio`: `develop` (≈ líneas 607-612), `testPR` (≈ 821-823) y `module-test` (≈ 1323). Texto correcto: los servicios del compose de pruebas son `web`, `mailpit` y `tests`; `shared-postgres` y `garage` viven en `gvinfra`, fuera del compose.
+- **Pipeline** (fuera de `specs/` y de la PR del desarrollador; lo aplica el responsable): tres prompts de `issue-pipeline.yml` mencionan `postgres` y `minio`: `develop` (≈ líneas 607-612), `testPR` (≈ 821-823) y `module-test` (≈ 1323). Texto correcto: los servicios del compose de pruebas son `web`, `mailpit`, `tests` y `backup` (#32); `shared-postgres` y `garage` viven en `gvinfra`, fuera del compose.
 
 ### Requisitos previos del responsable
 
@@ -571,9 +571,10 @@ flowchart LR
 | `apps/server/src/backup/backup.ts`, `restore.ts` | `runBackup`, `runRestore` |
 | `apps/server/src/backup/cli.ts` | `node apps/server/dist/backup/cli.js backup \| restore [<copia>]` |
 | `scripts/backup/install-tools.sh` | `postgresql-client-18` (repositorio PGDG), `rclone` y `age` |
-| `Dockerfile` | etapa `backup` (desde `runtime`) y las mismas herramientas en `test` |
-| `docker-compose.prod.yml` | servicio `backup`, en espera |
-| `vitest.config.ts`, `package.json` | proyecto `backup` y scripts |
+| `Dockerfile` | etapas `backup-tools` y `backup`; las mismas herramientas en `test` |
+| `docker-compose.prod.yml` | servicio `backup`, en espera; `app` sin las credenciales del destino |
+| `docker-compose.test.yml` | servicio `backup`, para que `test:stack:up` construya la etapa |
+| `package.json` | scripts `db:backup`, `db:restore` y `test:backup` (`vitest.config.ts` no cambia) |
 
 ### Contratos
 
@@ -584,7 +585,7 @@ export interface SourceConfig {
   s3: { endpoint: string; region: string; bucket: string; accessKeyId: string; secretAccessKey: string };
 }
 export interface BackupConfig extends SourceConfig {
-  dest: string;                                    // BACKUP_DEST: ruta de rclone ('remoto:ruta' o directorio absoluto)
+  dest: string;                                    // BACKUP_DEST (regla abajo)
   ageRecipient: string;                            // BACKUP_AGE_RECIPIENT: 'age1…' (clave pública)
   filesPrefix?: string;                            // solo pruebas; no sale del entorno
 }
@@ -599,13 +600,21 @@ export function loadRestoreConfig(env: NodeJS.ProcessEnv): RestoreConfig; // ide
 // Se informa solo la primera variable que falta, en este orden:
 // copia: BACKUP_DEST, BACKUP_AGE_RECIPIENT, DATABASE_URL, S3_*;
 // restauración: BACKUP_DEST, BACKUP_AGE_IDENTITY_FILE, RESTORE_DATABASE_URL, RESTORE_S3_BUCKET, S3_*.
+// Ausente o vacía = `Falta`. BACKUP_DEST (copia y restauración): con NODE_ENV=production debe casar
+// con /^backup:.+/ (el remoto se llama siempre `backup`); en otro caso, /^backup:.+/ o un directorio
+// absoluto. Si no, `Valor no válido en BACKUP_DEST`: un directorio, o un remoto sin ':', dejaría la
+// copia dentro del contenedor. BACKUP_AGE_RECIPIENT: /^age1[0-9a-z]+$/.
 
 // tools.ts
 export class BackupError extends Error {}          // mensaje sin URL, claves ni salida cruda de las herramientas
 export function assertPgMajor(tool: "pg_dump" | "pg_restore", env?: NodeJS.ProcessEnv): Promise<number>; // lanza si < 18
 export function run(cmd: string, args: string[], env?: NodeJS.ProcessEnv): Promise<string>;              // execFile, sin shell
 export function pgEnv(databaseUrl: string): NodeJS.ProcessEnv;   // PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE
-export function rcloneEnv(s3: SourceConfig["s3"]): NodeJS.ProcessEnv; // remoto `src` por variables RCLONE_CONFIG_SRC_*
+export function rcloneEnv(s3: SourceConfig["s3"]): NodeJS.ProcessEnv;
+// RCLONE_CONFIG_SRC_{TYPE=s3, PROVIDER=Other, ENDPOINT, REGION, ACCESS_KEY_ID, SECRET_ACCESS_KEY,
+// FORCE_PATH_STYLE=true, NO_CHECK_BUCKET=true} y RCLONE_CONFIG_BACKUP_NO_CHECK_BUCKET=true: sin
+// `no_check_bucket`, rclone puede intentar crear el bucket y unas claves limitadas fallan.
+// `run` y `assertPgMajor` pasan al hijo { ...process.env, ...env } y capturan su stderr (no se reenvía).
 
 // retention.ts
 export const RETENTION_DAYS = 30;                  // hipótesis Q6, a validar con el DPD
@@ -617,7 +626,7 @@ export function expiredSnapshots(names: string[], now: Date, keep: string): stri
 export interface Manifest {
   version: 1; createdAt: string; schema: string; pgDumpMajor: number;
   db: { sha256: string };
-  files: { sha256: string; objects: string[] };    // claves `<hospital_id>/<file_id>`
+  files: { sha256: string; objects: string[] };    // claves completas del bucket (`<hospital_id>/<file_id>`)
   counts: Record<string, number>;                  // filas por tabla del esquema
 }
 
@@ -629,7 +638,7 @@ export function runRestore(config: RestoreConfig, snapshot?: string /* última c
 
 ### Formato de una copia
 
-`<BACKUP_DEST>/<YYYYMMDDTHHmmssZ>/` con `db.dump.age`, `files.tar.age` y `manifest.json.age`. El manifiesto se sube **el último**: una copia sin él está incompleta y no se restaura. Cada copia es completa (sin incrementales): el volumen de ficheros es pequeño y así la retención es borrar carpetas. Se descarta `rclone sync` sobre una sola copia, porque propagaría los borrados.
+`<BACKUP_DEST>/<YYYYMMDDTHHmmssZ>/` con `db.dump.age`, `files.tar.age` y `manifest.json.age`. El manifiesto se sube **el último**: una copia sin él está incompleta y no se restaura. Cada copia es completa (sin incrementales): el volumen de ficheros es pequeño y así la retención es borrar carpetas. Con 30 días de retención, el destino ocupa unas 30 veces el tamaño del bucket (más los volcados); se revisa si el bucket crece. Se descarta `rclone sync` sobre una sola copia, porque propagaría los borrados.
 
 Cifrado con `age` **asimétrico**: el servidor solo tiene la clave pública (`BACKUP_AGE_RECIPIENT`); la privada se guarda fuera del servidor y solo se usa para restaurar. Los justificantes van además cifrados con `FILE_ENC_KEY`, que **no** está en la copia.
 
@@ -637,9 +646,9 @@ Cifrado con `age` **asimétrico**: el servidor solo tiene la clave pública (`BA
 
 1. `assertPgMajor("pg_dump")`, antes de conectar o escribir nada.
 2. Directorio temporal (`mkdtemp`, modo 700), borrado en `finally`.
-3. En una conexión `pg`: `BEGIN ISOLATION LEVEL REPEATABLE READ`, `pg_export_snapshot()` y `count(*)` de cada tabla del esquema.
+3. En una conexión de `createPool(databaseUrl, dbSchema)` (`@aeris/db`): `BEGIN ISOLATION LEVEL REPEATABLE READ`, `pg_export_snapshot()` y `count(*)` de cada tabla del esquema (`pg_tables`).
 4. `pg_dump -Fc --snapshot=<id> --schema=<dbSchema> -f db.dump`; `COMMIT`. Solo se vuelca el esquema de la aplicación (incluye `__drizzle_migrations`).
-5. `rclone copy src:<bucket>[/<filesPrefix>] files/` (después del volcado: lo que referencia la BD ya existe; las claves conservan el prefijo).
+5. Crea `files/` y ejecuta `rclone copy src:<bucket> files/`, o `rclone copy src:<bucket>/<filesPrefix> files/<filesPrefix>` (las claves conservan el prefijo). Va después del volcado: lo que referencia la BD ya existe. Sin objetos, `files.tar` queda vacío.
 6. `tar` de `files/`, `sha256` de ambos, `age -r <recipient>`.
 7. `rclone copy` a `<dest>/<snapshot>/`: volcado, ficheros y, al final, manifiesto.
 8. **Solo si todo ha ido bien**: `rclone lsf --dirs-only <dest>` y `rclone purge` de `expiredSnapshots(…, snapshot)`. Un fallo nunca borra copias anteriores.
@@ -648,18 +657,19 @@ Cifrado con `age` **asimétrico**: el servidor solo tiene la clave pública (`BA
 
 1. `assertPgMajor("pg_restore")`, antes de descargar.
 2. Descarga y descifra el manifiesto de la copia pedida (o de la más reciente que lo tenga); descarga, descifra y comprueba el `sha256` de volcado y ficheros (`ChecksumMismatch`).
-3. **Destino vacío** o falla sin escribir nada: el esquema del manifiesto no tiene tablas en `RESTORE_DATABASE_URL`, y el bucket de destino no tiene ningún objeto bajo los `<hospital_id>/` de la copia.
-4. `CREATE SCHEMA IF NOT EXISTS`; lista con `pg_restore -l`, quita las entradas `SCHEMA` y `COMMENT - SCHEMA` del esquema, y ejecuta `pg_restore --exit-on-error --single-transaction --no-owner --no-privileges --use-list=…`.
+3. **Destino vacío** o falla sin escribir nada: sin las tablas del esquema del manifiesto en `RESTORE_DATABASE_URL`, ni objetos bajo los prefijos de la copia en el bucket de destino. Los prefijos son el primer segmento de cada clave de `objects` (el `<hospital_id>`, o el prefijo de pruebas). No se exige que la BD o el bucket sean distintos de los de origen.
+4. `CREATE SCHEMA IF NOT EXISTS`, con el mismo nombre de esquema que la copia (las funciones de los disparadores fijan su `search_path`); lista con `pg_restore -l`, quita las entradas `SCHEMA` y `COMMENT - SCHEMA` del esquema, y ejecuta `pg_restore -d <PGDATABASE> --exit-on-error --single-transaction --no-owner --no-privileges --use-list=…`.
 5. `rclone copy files/ src:<RESTORE_S3_BUCKET>`.
 6. Verifica: recuentos por tabla iguales a `counts` (`CountMismatch`); todos los `objects` existen en el destino (`MissingObject`). `missingFiles` = filas de `file` cuyo `storage_key` no está entre los objetos (solo se informa).
 
 ### Errores
 
-Los CLI imprimen `OK: copia <snapshot>, <n> ficheros, <m> caducadas borradas` u `OK: restaurada <snapshot>: <t> tablas, <n> ficheros, <k> sin fichero` y salen 0; ante un error salen 1 con `ERROR: <mensaje>`, sin URL, claves ni datos.
+Los CLI imprimen por **stdout** `OK: copia <snapshot>, <n> ficheros, <m> caducadas borradas` u `OK: restaurada <snapshot>: <t> tablas, <n> ficheros, <k> sin fichero` y salen 0; ante un error salen 1 con `ERROR: <mensaje>` por **stderr**, sin URL, claves ni datos. Una ejecución correcta no escribe nada en stderr (así el `cron` solo envía correo si falla).
 
 | Caso | Mensaje |
 | --- | --- |
 | Variable ausente | `Falta <CLAVE>` |
+| Variable con formato no válido | `Valor no válido en <CLAVE>` |
 | Herramienta anterior a la 18 | `pg_dump 17: se exige 18 o superior` (igual `pg_restore`) |
 | Fallo de una herramienta | `Falla <herramienta> (código <n>)` |
 | No hay copia completa | `No hay ninguna copia completa` |
@@ -668,37 +678,116 @@ Los CLI imprimen `OK: copia <snapshot>, <n> ficheros, <m> caducadas borradas` u 
 
 ### Imagen y despliegue
 
-- `scripts/backup/install-tools.sh`: instala `postgresql-common`, ejecuta `apt.postgresql.org.sh -y` e instala `postgresql-client-18`, `rclone` y `age` de la distribución.
-- `Dockerfile`: etapa `backup` = `FROM runtime`, `USER root`, ejecuta el script, `USER node`, `CMD ["sleep","infinity"]`. La etapa `test` ejecuta el mismo script. `runtime` no cambia.
-- `docker-compose.prod.yml`: servicio `backup` (`build.target: backup`, `env_file: .env`, `init: true`, `restart: unless-stopped`, red `gvinfra`, sin puertos). `deploy.yml` no cambia: construye y arranca el servicio. El contenedor conserva las variables del despliegue, así que el `cron` no necesita ningún `.env` en el host.
-- El `cron` sigue siendo el del host; no se añade un planificador.
-- Sin `BACKUP_*` en el `.env`, la aplicación y el despliegue funcionan igual: solo falla la copia.
+`scripts/backup/install-tools.sh` (`sh`, `set -eu`, como root): `apt-get update`; instala `postgresql-common` y `ca-certificates`; ejecuta `/usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y`; instala `postgresql-client-18` (PGDG), `rclone` y `age` (distribución), siempre con `--no-install-recommends`; borra `/var/lib/apt/lists/*`.
+
+`Dockerfile`: dos etapas nuevas entre `runtime` y `test` (`test` sigue siendo la última). `backup-tools` **no depende del código**: la caché de la instalación solo se invalida si cambia la imagen base o el script, y un despliegue normal no depende de `apt.postgresql.org`. `runtime` no cambia.
+
+```dockerfile
+FROM node:22.23.5-bookworm-slim AS backup-tools
+COPY scripts/backup/install-tools.sh /tmp/install-tools.sh
+RUN sh /tmp/install-tools.sh && rm /tmp/install-tools.sh
+
+FROM backup-tools AS backup
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=runtime /app ./
+USER node
+# Falla la construcción (y no la primera copia) si falta algo.
+RUN pg_dump --version | grep -qE '\(PostgreSQL\) 18\.' \
+ && pg_restore --version | grep -qE '\(PostgreSQL\) 18\.' \
+ && rclone version > /dev/null \
+ && age --version > /dev/null \
+ && test -f apps/server/dist/backup/cli.js
+CMD ["sleep", "infinity"]
+```
+
+La etapa `test` añade `RUN sh scripts/backup/install-tools.sh`.
+
+`docker-compose.prod.yml`: la aplicación, expuesta a internet, comparte `.env` con `backup` pero **no recibe las credenciales del destino** (`environment` prevalece sobre `env_file`); quien la comprometa no puede borrar las copias.
+
+```yaml
+services:
+  app:
+    # (restart y ports, como hasta ahora)
+    environment:
+      RCLONE_CONFIG_BACKUP_ACCESS_KEY_ID: ""
+      RCLONE_CONFIG_BACKUP_SECRET_ACCESS_KEY: ""
+  backup:
+    build:
+      context: .
+      target: backup
+    env_file: .env
+    init: true
+    restart: unless-stopped
+    networks:
+      - gvinfra
+```
+
+`docker-compose.test.yml`: servicio `backup` con `build: { context: ., target: backup }` e `init: true`, **sin** `env_file`, `environment`, `networks` propias ni puertos (queda en `default` y no recibe ningún secreto). Solo sirve para que `test:stack:up` construya la etapa y pase sus comprobaciones; los tests se ejecutan en `tests`.
+
+`deploy.yml` no cambia: construye y arranca los dos servicios. El contenedor `backup` conserva las variables del despliegue, así que el `cron` no necesita ningún `.env` en el host. El `cron` sigue siendo el del host; no se añade un planificador. Sin `BACKUP_*` en el `.env`, la aplicación y el despliegue funcionan igual: solo falla la copia.
 
 ### Operación (responsable)
 
 1. Crear el par de claves con `age-keygen` **fuera del servidor**; guardar la privada y una copia de `FILE_ENC_KEY` fuera del servidor.
-2. En el `.env` de producción: `BACKUP_DEST`, `BACKUP_AGE_RECIPIENT` y las `RCLONE_CONFIG_<REMOTO>_*` del destino (UE, fuera del servidor). Volver a desplegar.
-3. `cron` del host, en la zona Europe/Madrid: `0 3 * * * docker exec aeris-prod-backup-1 node apps/server/dist/backup/cli.js backup >> /var/log/aeris-backup.log 2>&1`, con aviso si el código no es 0 (p. ej. `MAILTO`).
-4. Restaurar (en una BD y un bucket vacíos): `docker exec` con `-e RESTORE_DATABASE_URL=… -e RESTORE_S3_BUCKET=… -e BACKUP_AGE_IDENTITY_FILE=/tmp/key.txt` sobre el mismo contenedor, tras copiar la clave con `docker cp` y borrarla al terminar; o `docker run` de la imagen `backup` en un servidor nuevo. Con la aplicación parada si la BD restaurada va a ser la de producción.
+2. En el destino (S3 compatible, en la UE, fuera del servidor): **un usuario y un bucket dedicados** a las copias, con versionado o bloqueo de objetos cuya duración sea compatible con la retención (que no impida borrar a los 30 días y que las versiones antiguas también caduquen, por el plazo de supresión del RGPD). Solo se admite y se prueba S3 compatible: SFTP exigiría montar clave SSH y `known_hosts`, que el diseño no contempla.
+3. En el `.env` de producción, las variables de §Variables. Volver a desplegar.
+4. `cron` del host, en la zona Europe/Madrid. Solo se redirige stdout: los errores van por stderr y llegan por correo (el host necesita poder enviarlo). Con `2>&1` `MAILTO` no avisaría.
+
+   ```cron
+   MAILTO=<correo del responsable>
+   0 3 * * * docker exec aeris-prod-backup-1 node apps/server/dist/backup/cli.js backup >> /var/log/aeris-backup.log
+   ```
+
+5. Restaurar, siempre en una BD y un bucket **vacíos**. El usuario de BD necesita `CREATE` sobre la base y, si no es el propietario, `USAGE, CREATE` sobre `public`. La clave privada se pasa por la entrada estándar (con `docker cp` quedaría con otro propietario y `age` no podría leerla) y se borra al terminar:
+
+   ```sh
+   docker exec -i aeris-prod-backup-1 sh -c 'umask 077; cat > /tmp/key.txt' < key.txt
+   docker exec -e RESTORE_DATABASE_URL=… -e RESTORE_S3_BUCKET=… -e BACKUP_AGE_IDENTITY_FILE=/tmp/key.txt \
+     aeris-prod-backup-1 node apps/server/dist/backup/cli.js restore
+   docker exec aeris-prod-backup-1 rm /tmp/key.txt
+   ```
+
+6. **Servidor nuevo: primero restaurar y después desplegar.** La BD de destino no puede haber arrancado antes con la aplicación (al migrar crea las tablas y deja de estar vacía). Con el `.env` en la raíz del repositorio y `COMPOSE_PROJECT_NAME=aeris-prod COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml`, `docker compose up -d --build backup` arranca solo `backup`; se restaura como en el punto 5 y después se despliega. Si la BD restaurada va a sustituir a la de producción en el mismo servidor, con la aplicación parada.
+7. **RGPD:** al restaurar reaparecen los datos suprimidos después de la copia. Antes de volver a abrir la aplicación hay que aplicar otra vez esas supresiones.
 
 ### Variables
 
-`.env.example` añade, comentadas como opcionales para la aplicación: `BACKUP_DEST`, `BACKUP_AGE_RECIPIENT`, `RCLONE_CONFIG_BACKUP_TYPE` (y las del proveedor elegido). `.env.template` añade `RESTORE_DATABASE_URL=postgres://<usuario>:<contraseña>@shared-postgres:5432/<bd vacía de restauración>` y `RESTORE_S3_BUCKET=<bucket vacío de restauración>` (solo `test:backup`). El usuario y las claves S3 del entorno de pruebas tienen acceso a ambos, y nunca son los de producción.
+`.env.example` añade, comentadas como opcionales para la aplicación:
+
+```
+# BACKUP_DEST=backup:<bucket de copias>/aeris
+# BACKUP_AGE_RECIPIENT=age1…
+# RCLONE_CONFIG_BACKUP_TYPE=s3
+# RCLONE_CONFIG_BACKUP_PROVIDER=Other
+# RCLONE_CONFIG_BACKUP_ENDPOINT=https://<endpoint en la UE>
+# RCLONE_CONFIG_BACKUP_REGION=<región>
+# RCLONE_CONFIG_BACKUP_ACCESS_KEY_ID=<clave de acceso>
+# RCLONE_CONFIG_BACKUP_SECRET_ACCESS_KEY=<clave secreta>
+```
+
+El remoto se llama siempre `backup`. `no_check_bucket` lo fija el código (`rcloneEnv`). Las dos variables secretas son las que `docker-compose.prod.yml` vacía en `app`; si se documentara otra credencial, hay que vaciarla también. `.env.template` **no cambia**.
+
+`RESTORE_DATABASE_URL`, `RESTORE_S3_BUCKET` y `BACKUP_AGE_IDENTITY_FILE` son variables de la orden de restauración: se pasan al ejecutarla y no van en ningún `.env`. Las pruebas no necesitan configuración externa.
 
 ### Pruebas
 
-- Proyecto `unit`: `apps/server/src/backup/backup.test.ts` (configuración, retención, versiones con herramientas falsas en el `PATH`).
-- Proyecto `integration`: `apps/server/test/backup.int.test.ts` — no necesita configuración nueva: esquema temporal, objetos bajo un prefijo propio, `dest` en un directorio temporal y clave de `age-keygen`.
-- Proyecto `backup` (nuevo, **fuera de `test:integration`** para no bloquear otras PR sin configuración): `apps/server/test/backup-restore.ext.test.ts`, con `RESTORE_DATABASE_URL` y `RESTORE_S3_BUCKET`; falla (no se omite) si faltan, si la BD o el bucket son los de origen. Borra el esquema y los objetos que él mismo ha restaurado. `npm run test:backup` = `vitest run --project backup`.
-- Los tres proyectos se excluyen entre sí en `vitest.config.ts` (`unit` excluye `**/*.ext.test.ts`).
+Sin configuración externa ni proyectos Vitest nuevos. Todos usan la BD y el bucket del `.env`, esquemas temporales (`withTempSchema`), objetos bajo un prefijo propio (`test-backup-<uuid>`), `dest` en un directorio temporal y claves de `age-keygen`; borran solo lo que han creado (RF-PLAT-20 y su excepción).
+
+- `unit`: `apps/server/src/backup/backup.test.ts` — configuración (incluidos los `BACKUP_DEST` rechazados en producción), retención, `rcloneEnv` y versiones con herramientas falsas en el `PATH`.
+- `integration`: `apps/server/test/backup.int.test.ts` — copia, fallos, retención y CLI (`describe("CLI")`, con `NODE_ENV=test` en el proceso hijo, sobre `AERIS_RUNTIME_DIR`). El CLI no admite prefijo: copia el bucket del entorno entero.
+- `integration`: `apps/server/test/backup-restore.int.test.ts` — (1) migra un esquema temporal, carga el seed de pruebas, inserta al menos una `question_confirmation` y sube dos objetos `<prefijo>/<hospital_id>/<file_id>`; (2) `runBackup` con `filesPrefix`; (3) borra **solo** ese esquema (`dropTestSchema`) y esos objetos; (4) `runRestore` con `databaseUrl` y bucket iguales a los del entorno; (5) compara recuentos por tabla y `sha256` de los objetos; (6) comprueba que en el esquema restaurado suspender al único administrador de un hospital falla (`hospital_min_admin`); (7) una segunda restauración falla con `El destino no está vacío` sin cambiar recuentos; (8) borra el esquema y los objetos.
+- `npm run test:backup` = `vitest run apps/server/src/backup apps/server/test/backup` (solo los ficheros de copias).
+
+La restauración en una BD y un bucket realmente vacíos es una comprobación manual de activación (§Operación y `test-plan.md`).
 
 | CA | Test |
 | --- | --- |
 | CA-PLAT-16 | `backup.test.ts` (`pg_dump`/`pg_restore` 17) |
-| CA-PLAT-29 | `backup.int.test.ts` |
+| CA-PLAT-29 | `backup.test.ts`, `backup.int.test.ts` |
 | CA-PLAT-30 | `backup.test.ts`, `backup.int.test.ts` |
-| CA-PLAT-31 | `backup-restore.ext.test.ts` |
-| CA-PLAT-32 | revisión estática de compose y Dockerfile (PP-PLAT-44) |
+| CA-PLAT-31 | `backup-restore.int.test.ts` |
+| CA-PLAT-32 | construcción de la etapa en `test:stack:up` y revisión estática de compose y Dockerfile (PP-PLAT-44) |
 
 ## Demo con el cliente (CA-PLAT-06)
 
@@ -909,6 +998,7 @@ El proyecto Vitest `integration` pasa a `include: ["{apps,packages}/**/*.int.tes
 
 ## Historial de cambios
 
+- 2026-12-30 — 0f, revisión del arquitecto: restauración probada sin configuración externa, etapa `backup-tools` independiente del código, `backup` en el compose de pruebas, `app` sin credenciales del destino, `BACKUP_DEST` local rechazado en producción, `no_check_bucket` y operación ampliada (#32)
 - 2026-12-30 — 0f: §Copias y restauración (servicio `backup`, formato de la copia, `age` asimétrico, restauración verificada); sustituye a `rclone sync` (#32)
 - 2026-12-30 — La prueba de humo busca el logo de la portada (#26)
 - 2026-12-30 — Consulta de plataforma de solo lectura en sesión, permisos, RGPD y pendientes de producción (#27)

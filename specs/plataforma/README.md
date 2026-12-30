@@ -60,7 +60,7 @@ Definir el diseño técnico global de AERIS (21 módulos, multi-hospital) antes 
 - RF-PLAT-13 — Design tokens (colores y tipografías de `requisites.md` §1.5) definidos en un único fichero, `apps/web/src/styles/tokens.css`; ningún componente usa colores literales.
 - RF-PLAT-14 — Scripts de verificación `scripts/check-specs.ts` y `scripts/check-versions.ts` (`npm run check:specs`, `npm run check:versions`).
 - RF-PLAT-15 — CI en GitHub Actions: lint, typecheck, tests, build y `test:stack` en cada PR.
-- RF-PLAT-16 — `GET /api/health` y entorno `test:stack` (`web`, `mailpit`, `tests`) unido a `gvinfra`, sin `postgres` ni `garage` en el compose del repo. El compose de pruebas fija `APP_URL` y `SMTP_URL` para que las pruebas se hagan contra la rama y no salga correo real (#4).
+- RF-PLAT-16 — `GET /api/health` y entorno `test:stack` (`web`, `mailpit`, `tests` y, desde #32, `backup`) unido a `gvinfra`, sin `postgres` ni `garage` en el compose del repo. El compose de pruebas fija `APP_URL` y `SMTP_URL` para que las pruebas se hagan contra la rama y no salga correo real (#4).
 - RF-PLAT-17 — Spike SP-01..06 reproducible con scripts en `scripts/spike/`, con la columna «Exacta» de [`stack.md`](stack.md) rellena al terminar.
 
 - RF-PLAT-18 — Configuración por un único `.env` no versionado: el pipeline lo copia desde `SOURCE_APP_PATH` de cada environment; plantillas versionadas `.env.template` (desarrollo y pruebas) y `.env.example` (producción). PostgreSQL es `shared-postgres` (#4).
@@ -90,8 +90,8 @@ Detalle en [`design.md`](design.md) §Copias y restauración. Concretan RF-PLAT-
 
 - RF-PLAT-30 — Una orden hace una copia completa de la base de datos y del bucket, cifrada, en un destino fuera del servidor; se programa a diario con el `cron` del host.
 - RF-PLAT-31 — Las copias se conservan 30 días (hipótesis de Q6); solo se borran las caducadas y nunca tras una copia fallida.
-- RF-PLAT-32 — Una orden restaura una copia en una base de datos y un bucket vacíos y verifica recuentos y objetos.
-- RF-PLAT-33 — La clave privada de descifrado no está en el servidor. La configuración de copias es opcional para la aplicación: sin ella arranca y se despliega igual.
+- RF-PLAT-32 — Una orden restaura una copia en un destino vacío (sin las tablas de ese esquema ni objetos bajo los prefijos de la copia) y verifica recuentos y objetos.
+- RF-PLAT-33 — La clave privada de descifrado no está en el servidor. La configuración de copias es opcional para la aplicación: sin ella arranca y se despliega igual. La aplicación no recibe las credenciales del destino, y en producción el destino ha de ser remoto.
 
 ## Requisitos no funcionales
 
@@ -127,10 +127,10 @@ Detalle en [`design.md`](design.md) §Copias y restauración. Concretan RF-PLAT-
 - CA-PLAT-27 (#21) — Dadas las specs de plataforma, entonces nada se justifica ya por «el piloto», los pendientes de producción figuran como tales y Google y LinkedIn están en la tabla RGPD con la validación pendiente.
 - CA-PLAT-28 (#21) — `npm run check:specs` pasa.
 
-- CA-PLAT-29 (#32) — Dados datos y ficheros, cuando se ejecuta la copia, entonces el destino contiene una copia con fecha, cifrada (no se lee sin la clave privada) y con su manifiesto; sin las variables necesarias o si falla un paso, sale con error y no hay copia completa nueva.
+- CA-PLAT-29 (#32) — Dados datos y ficheros, cuando se ejecuta la copia, entonces el destino contiene una copia con fecha, cifrada (no se lee sin la clave privada) y con su manifiesto; sin las variables necesarias, con un destino local en producción o si falla un paso, sale con error y no hay copia completa nueva.
 - CA-PLAT-30 (#32) — Dadas copias de más de 30 días, cuando una copia termina bien, entonces se borran solo esas; si la copia falla, no se borra ninguna.
-- CA-PLAT-31 (#32) — Dada una copia, cuando se restaura en una BD y un bucket vacíos, entonces los recuentos (incluidos `membership` y `question_confirmation`) y los objetos son iguales; en un destino con datos falla sin modificarlo.
-- CA-PLAT-32 (#32) — Dado el despliegue, entonces existe un servicio `backup` con `pg_dump` y `pg_restore` 18, `rclone` y `age`, y la aplicación arranca aunque no haya configuración de copias.
+- CA-PLAT-31 (#32) — Dada una copia, cuando se restaura en un destino vacío (sin las tablas de ese esquema ni objetos bajo los prefijos de la copia), entonces los recuentos (incluidos `membership` y `question_confirmation`) y los objetos son iguales y actúan los disparadores; en un destino con datos falla sin modificarlo.
+- CA-PLAT-32 (#32) — Dado el despliegue, entonces existe un servicio `backup` con `pg_dump` y `pg_restore` 18, `rclone` y `age`; la aplicación arranca aunque no haya configuración de copias y no recibe las credenciales del destino.
 
 ## [PENDIENTE]
 
