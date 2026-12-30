@@ -16,6 +16,10 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 
 > **Issue #4 (0a-1)**: a la PR del esqueleto se le aplican **PP-PLAT-G1, PP-PLAT-11..23**. Los casos documentales PP-PLAT-01..06 y 08..10 eran de la PR de #2 y **no aplican**; PP-PLAT-07 tampoco (⏭️).
 
+> **Issue #32 (0f, copias)**: a su PR se le aplican **PP-PLAT-G1, PP-PLAT-07, 23 y 40..45** y, como regresión, **PP-PLAT-20, 21, 25, 28, 33, 34, 35 y 37** (PP-PLAT-28 sin cambios; en 33, `check:versions` incluido).
+>
+> **Precondición de PP-PLAT-07**: `RESTORE_DATABASE_URL` (BD vacía) y `RESTORE_S3_BUCKET` (bucket vacío) en el `.env` de pruebas. Si faltan, el caso no se puede ejecutar y el resultado es `BLOQUEADO`.
+
 ## Preparación
 
 Ejecutar desde la raíz del repositorio, en la rama de la PR. `.env` copiado desde `SOURCE_APP_PATH` (lo hace el workflow; plantilla `.env.template`, con la BD y el bucket del entorno, nunca los de producción). Los casos no borran datos ajenos ni dan por hecho que la BD o el bucket están vacíos. `npm run test:stack:up` (lo hace el workflow). **Todo se ejecuta con `npm run test:stack:run -- <cmd>`** (o `git`, para el historial): en `testPR` no hay Docker ni shell directos.
@@ -81,11 +85,11 @@ El contenedor `tests` no monta el repositorio: copia el árbol al construirse. T
 
 ### PP-PLAT-07 — Restauración de copia (RF-PLAT-03)
 
-- **Cubre**: RF-PLAT-03
-- **Tipo**: ejecución
-- **Estado**: ⏭️ no ejecutable hasta la pieza **0f · copias y restauración** (#6; antes se asignaba a L0a/0a-2): necesita una BD y un bucket vacíos aprovisionados y las herramientas de copia en la imagen ([`design.md`](design.md) §Copias).
-- **Pasos (en 0f)**: `npm run test:stack:run -- npm run test:backup` (carga el seed de pruebas; comprueba que `pg_dump` y `pg_restore` son 18 o superior; hace `pg_dump` y `rclone sync` del bucket del entorno; restaura en una BD vacía y un bucket vacío, **distintos de los configurados y de los de producción**, cuyo aprovisionamiento diseña 0f; compara recuentos de `membership` y `question_confirmation` y las sumas de comprobación de los objetos).
-- **Resultado esperado**: salida 0, recuentos iguales y mismos objetos. Con un `pg_dump` 17 delante en el `PATH` (falso, que solo imprime `pg_dump (PostgreSQL) 17.0`), la copia sale ≠ 0 antes de volcar. Con un `pg_restore` 17 delante en el `PATH` (falso, que solo imprime `pg_restore (PostgreSQL) 17.0`), la restauración sale ≠ 0 antes de restaurar.
+- **Cubre**: RF-PLAT-03, RF-PLAT-32, CA-PLAT-31 (#32)
+- **Tipo**: Vitest + BD + S3
+- **Precondiciones**: `RESTORE_DATABASE_URL` y `RESTORE_S3_BUCKET` en el `.env`, distintos de `DATABASE_URL`, `S3_BUCKET` y de producción.
+- **Pasos**: `npm run test:stack:run -- npm run test:backup`
+- **Resultado esperado**: sale 0, sin omitidos. En un esquema temporal con el seed de pruebas, al menos una fila en `membership` y en `question_confirmation` y dos objetos bajo un prefijo propio: la copia se restaura en la BD y el bucket de restauración; los recuentos por tabla son iguales; los objetos tienen el mismo `sha256`; los disparadores de administrador mínimo existen en el esquema restaurado; una segunda restauración sobre el mismo destino falla con `El destino no está vacío` sin cambiar recuentos. Al terminar no queda en el destino ni el esquema ni los objetos.
 
 ### PP-PLAT-09 — Administradores mínimos (CA-PLAT-09)
 
@@ -217,7 +221,7 @@ El contenedor `tests` no monta el repositorio: copia el árbol al construirse. T
 - **Cubre**: CA-PLAT-14
 - **Tipo**: automático (estático)
 - **Pasos**: `npm run test:stack:run -- cat docker-compose.prod.yml`
-- **Resultado esperado**: el fichero existe, define solo el servicio `app` con `restart: unless-stopped` y un único puerto publicado, `127.0.0.1:${HOST_PORT:-3000}:3000` (solo loopback), sin `postgres`, `garage` ni claves `name:`/`!reset`. La validación con `docker compose config` es manual (abajo).
+- **Resultado esperado**: el fichero existe y define solo los servicios `app` y `backup` (#32), ambos con `restart: unless-stopped`; un único puerto publicado, el de `app`, `127.0.0.1:${HOST_PORT:-3000}:3000` (solo loopback); sin `postgres`, `garage` ni claves `name:`/`!reset`. La validación con `docker compose config` es manual (abajo).
 
 ### PP-PLAT-22 — PostgreSQL 18 y versiones anotadas (CA-PLAT-15, #4)
 
@@ -231,10 +235,13 @@ El contenedor `tests` no monta el repositorio: copia el árbol al construirse. T
 
 ### PP-PLAT-23 — Herramientas de copia 18 o superior (CA-PLAT-16, #4)
 
-- **Cubre**: CA-PLAT-16 (la ejecución de la copia es PP-PLAT-07, en 0a-2)
-- **Tipo**: documental
-- **Pasos**: `npm run test:stack:run -- grep -n "Herramientas de copia" specs/plataforma/design.md`
-- **Resultado esperado**: una línea que exige `pg_dump` y `pg_restore` de la versión **18 o superior** y que el script salga ≠ 0 con una versión anterior.
+- **Cubre**: CA-PLAT-16
+- **Tipo**: automático (#32)
+- **Pasos**:
+  1. `npm run test:stack:run -- npx vitest run apps/server/src/backup/backup.test.ts`
+  2. `npm run test:stack:run -- pg_dump --version`
+  3. `npm run test:stack:run -- pg_restore --version`
+- **Resultado esperado**: (1) sale 0, sin omitidos, con los casos: con un `pg_dump` falso 17 en el `PATH`, `runBackup` falla con `se exige 18 o superior` sin escribir en el destino; con un `pg_restore` falso 17, `runRestore` falla igual antes de descargar; (2) y (3) imprimen versión 18.
 
 ### PP-PLAT-24 — Migración de un esquema vacío (CA-PLAT-17, #6)
 
@@ -376,8 +383,59 @@ El contenedor `tests` no monta el repositorio: copia el árbol al construirse. T
 - **Pasos**: `git diff --name-only origin/main...HEAD`
 - **Resultado esperado**: solo aparecen `CLAUDE.md`, `requisites.md` y ficheros bajo `specs/` (ni código ni `aeris.md`, `Guia_modulos_AERIS.md`, `diseño/` u `original/`).
 
+### PP-PLAT-40 — Copia cifrada con manifiesto (CA-PLAT-29, #32)
+
+- **Cubre**: CA-PLAT-29, RF-PLAT-30
+- **Tipo**: Vitest + BD + S3
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/backup.int.test.ts`
+- **Resultado esperado**: sale 0, sin omitidos: la copia de un esquema temporal y un prefijo propio deja en el destino una carpeta `YYYYMMDDTHHmmssZ` con `db.dump.age`, `files.tar.age` y `manifest.json.age`; los tres empiezan por `age-encryption.org`; descifrados con la clave del test, los `sha256` coinciden y el manifiesto lista los objetos y los recuentos; con el bucket de origen inexistente, falla y no queda ningún `manifest.json.age` nuevo.
+
+### PP-PLAT-41 — Configuración de copias (CA-PLAT-29, #32)
+
+- **Cubre**: CA-PLAT-29, RF-PLAT-33
+- **Tipo**: automático
+- **Pasos**:
+  1. `npm run test:stack:run -- env BACKUP_DEST= npm run db:backup`
+  2. `npm run test:stack:run -- env BACKUP_DEST=/tmp/copias BACKUP_AGE_RECIPIENT= npm run db:backup`
+  3. `npm run test:stack:run -- env BACKUP_DEST=/tmp/copias BACKUP_AGE_IDENTITY_FILE= npm run db:restore`
+  4. `npm run test:stack:run -- curl -fsS http://aeris-web:3000/api/health`
+- **Resultado esperado**: (1) sale 1 con `ERROR: Falta BACKUP_DEST`; (2) sale 1 con `ERROR: Falta BACKUP_AGE_RECIPIENT`; (3) sale 1 con `ERROR: Falta BACKUP_AGE_IDENTITY_FILE`; ninguno imprime URL ni claves; (4) `"status":"ok"` (la aplicación no exige configuración de copias).
+
+### PP-PLAT-42 — Orden de copia de extremo a extremo (CA-PLAT-29, #32)
+
+- **Cubre**: CA-PLAT-29
+- **Tipo**: Vitest + BD + S3
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/backup.int.test.ts -t "CLI"`
+- **Resultado esperado**: sale 0 con al menos un test pasado (los de otros nombres salen como omitidos por el filtro `-t`): lanza `node $AERIS_RUNTIME_DIR/apps/server/dist/backup/cli.js backup` con un esquema temporal y `BACKUP_DEST` en un directorio temporal; sale 0, imprime `OK: copia <fecha>, <n> ficheros, 0 caducadas borradas`, deja los tres ficheros `.age` y la salida no contiene la URL de la BD ni las claves S3.
+
+### PP-PLAT-43 — Retención de 30 días (CA-PLAT-30, #32)
+
+- **Cubre**: CA-PLAT-30, RF-PLAT-31
+- **Tipo**: Vitest
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/src/backup/backup.test.ts apps/server/test/backup.int.test.ts`
+- **Resultado esperado**: sale 0, sin omitidos, con los casos: `expiredSnapshots` borra las de más de 30 días, conserva la de 30 justos y la recién hecha e ignora nombres ajenos; una copia correcta con una carpeta de 31 días y otra de 29 borra solo la primera; una copia fallida no borra ninguna.
+
+### PP-PLAT-44 — Servicio `backup` e imagen (CA-PLAT-32, #32)
+
+- **Cubre**: CA-PLAT-32
+- **Tipo**: automático (estático y herramientas)
+- **Pasos**:
+  1. `npm run test:stack:run -- grep -nE "^  backup:|target: backup|sleep|env_file" docker-compose.prod.yml`
+  2. `npm run test:stack:run -- grep -nE "AS backup|install-tools.sh" Dockerfile`
+  3. `npm run test:stack:run -- sh -c 'rclone version && age --version && ls $AERIS_RUNTIME_DIR/apps/server/dist/backup/cli.js'`
+- **Resultado esperado**: (1) muestra el servicio `backup`, su `target`, su comando en espera y `env_file`; (2) la etapa `backup` y el script usado en ella y en `test`; (3) sale 0.
+
+### PP-PLAT-45 — Lint, tipos y pruebas (CA-PLAT-29..32, #32)
+
+- **Cubre**: regresión
+- **Tipo**: automático
+- **Pasos**: `npm run test:stack:run -- npm run lint`; `npm run test:stack:run -- npm run typecheck`; `npm run test:stack:run -- npm test`; `npm run test:stack:run -- npm run test:integration`; `npm run test:stack:run -- npm run build`; `npm run test:stack:run -- npm run check:specs`
+- **Resultado esperado**: todos salen 0, sin omitidos; `test:integration` no ejecuta `backup-restore.ext.test.ts`.
+
 ## Comprobaciones manuales
 
+- (#32) El programador construye la etapa `backup` (`docker build --target backup .`) y comprueba `docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q`; lo anota en la PR.
+- (#32) Tras fusionar, el responsable configura destino, clave y `cron`, ejecuta una copia real y **una restauración real** en una BD y un bucket vacíos, y comprueba que puede leer un justificante con la copia de `FILE_ENC_KEY` cuando existan.
 - (#21) El responsable lee el `CLAUDE.md` nuevo y las filas de `requisites.md` §6 y confirma que recogen sus decisiones.
 - (#6) Dos stacks a la vez en el mismo servidor (dos *worktrees* con `COMPOSE_PROJECT_NAME` distinto, uno con una migración de más): ambos pasan `test:integration` y, tras los dos `down`, no queda ninguno de sus esquemas `t_…`. Lo ejecuta el programador y lo anota en la PR.
 - (#6) **Antes de fusionar** (fusionar despliega y la aplicación migra al arrancar; sin permisos, producción queda caída): el responsable concede al usuario de producción `CREATE` sobre su BD y, si no es el propietario, `USAGE, CREATE` sobre `public`. La PR lo avisa en su descripción. Después del despliegue: ejecutar una vez, en el servidor, `docker exec -e SEED_HOSPITAL_ADMINS=<correos> aeris-prod-app-1 npm run db:seed`.
@@ -394,6 +452,7 @@ Ninguna a mano: `test:stack:down` (workflow) borra el esquema de la ejecución; 
 
 ## Historial de cambios
 
+- 2026-12-30 — 0f: PP-PLAT-07 y 23 pasan a ejecutables, PP-PLAT-21 admite `backup`, nuevos PP-PLAT-40..45 (CA-PLAT-29..32) (#32)
 - 2026-12-30 — Revisión del arquitecto: comandos ejecutables para la regresión de PP-PLAT-03 y PP-PLAT-37 sin la exclusión `aviso` (#21)
 - 2026-12-30 — PP-PLAT-34..39 (CA-PLAT-24..28, RF-PLAT-29); retirado PP-PLAT-06 (#21)
 - 2026-12-29 — PP-PLAT-01, 03, 11, 25 y 26 ajustados a inscripciones y migraciones `0002`–`0004` (#13)

@@ -37,7 +37,7 @@ Nombres de host en `gvinfra`: PostgreSQL es `shared-postgres` (decisión del res
 
 - **Versiones de los servicios** (RF-PLAT-21, #4): PostgreSQL **18** como versión mayor en todos los entornos, incluido producción (probada la 18.7); Garage probado, 2.5.0. No se exige la versión menor ni se cambia la configuración de `shared-postgres`. Las claves `uuid` v7 se siguen generando en la aplicación; no se usa `uuidv7()` de PostgreSQL.
 - **Herramientas de copia** (RF-PLAT-22, #4): `pg_dump` y `pg_restore` de la versión **18 o superior** (`pg_dump` 17 no vuelca un servidor 18). El script de copia y el de restauración comprueban `pg_dump --version` / `pg_restore --version` y salen ≠ 0 si la versión mayor es menor que 18; no basta la que traiga la distribución.
-- **Copias** (Q6): volcado diario `pg_dump -Fc` y copia del bucket con `rclone sync` (Garage habla S3; no se copia el directorio de datos con el servicio activo). Se cifran con `age` (clave en gestor de secretos), copia **fuera del servidor principal** en la UE; retención 30 días. Restauración documentada y probada: `pg_restore` en BD vacía + `rclone copy` al bucket; PP-PLAT-07 comprueba ambas.
+- **Copias** (Q6): volcado diario `pg_dump -Fc` y copia del bucket con `rclone` (Garage habla S3; no se copia el directorio de datos con el servicio activo), cifrados con `age`, **fuera del servidor principal** en la UE; retención 30 días. Detalle en §Copias y restauración (#32).
 - **Observabilidad mínima**: `GET /api/health` (BD y almacén S3), logs JSON `pino` a stdout (nunca correo, alias, cuerpos ni tokens), contador de 5xx, alerta externa sobre `/api/health`.
 - **Secretos**: variables de entorno en un fichero `.env` no versionado (§Configuración de entorno); las plantillas `.env.example` y `.env.template` solo llevan valores ficticios; claves: `DATABASE_URL`, `SESSION_SECRET`, `FILE_ENC_KEY`, `SMTP_URL`, `APP_URL`, `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `PLATFORM_BOOTSTRAP_EMAIL` (un solo uso, ver §Arranque de plataforma). `PLATFORM_ADMIN_EMAILS`, `SEED_ADMIN_EMAILS` y `FILES_DIR` desaparecen.
 - **Arranque de plataforma (Q10)**: `npm run db:seed` (seed de producción, §Seed de producción) crea la primera cuenta con rol `platform_admin` desde `PLATFORM_BOOTSTRAP_EMAIL`, **solo si no existe ninguna `platform_role_assignment`**; si ya existe, la variable se ignora. Después las altas y bajas de roles de plataforma se hacen en la aplicación (`hospitals`). Nunca se puede quitar el último `platform_admin`.
@@ -115,7 +115,7 @@ Preguntas y casos: `*_version` inmutables; confirmaciones, intentos y decisiones
 | Terceros de acceso: LinkedIn | Igual que Google (#19) | **Validación del DPD pendiente** |
 | Conservación | Activo: mientras dure la residencia. Tras la baja: 12 meses; luego **anonimización** (alias → `Residente anónimo`, correo → hash, se borran respuestas privadas y justificantes) | Hipótesis (Q6) |
 | Supresión | Borrar perfil = borrar justificantes y datos privados inmediatamente; confirmaciones agregadas se anonimizan | Hipótesis |
-| Copias | Diaria de BD y bucket (`rclone`), 30 días, cifrada, en la UE; una supresión llega a las copias en ≤ 30 días | Hipótesis; **sin implementar** (§Producción) |
+| Copias | Diaria de BD y bucket (`rclone`), 30 días, cifrada, en la UE; una supresión llega a las copias en ≤ 30 días | Hipótesis; diseñada (#32), **sin activar** (§Producción) |
 | Derechos | Exportación de los datos propios (`GET /api/me/export`) y supresión a petición del administrador del hospital | Pendiente sin priorizar |
 | Consulta entre hospitales | El administrador de plataforma ve en solo lectura los datos personales de cualquier hospital (decisión de #25; #27). Sin registro de las consultas | **Validación del DPD pendiente** |
 | Sin datos de pacientes | Avisos en subida; seeds y pruebas solo ficticios | Cerrado |
@@ -546,6 +546,160 @@ Si falta el permiso en desarrollo, el programador pregunta con `needs-info`; no 
 | `AdminsRequired` | el alta no escribe nada (API: 422, 0d) |
 | `hospital_without_admin` (`23514`, `hospital_min_admin`) | la transacción no confirma (API: 409 `LastAdmin`, 0d) |
 
+## Copias y restauración (0f, issue #32)
+
+Sin dependencias npm nuevas ni cambios de esquema. **Fuera**: alta disponibilidad, réplicas, recuperación a un instante concreto, avisos por correo y copia del `.env` o de `FILE_ENC_KEY`.
+
+Flujo:
+
+```mermaid
+flowchart LR
+  C[cron del host 03:00] -->|docker exec| B[contenedor backup]
+  B -->|pg_dump -Fc| D[(PostgreSQL)]
+  B -->|rclone copy| S[(bucket de Garage)]
+  B -->|age + rclone copy| R[(destino fuera del servidor, UE)]
+```
+
+### Ficheros
+
+| Ruta | Contenido |
+| --- | --- |
+| `apps/server/src/backup/config.ts` | variables de copia y restauración (Zod) |
+| `apps/server/src/backup/tools.ts` | ejecución de `pg_dump`, `pg_restore`, `rclone`, `age` y `tar`; comprobación de versión |
+| `apps/server/src/backup/retention.ts` | funciones puras de nombres y caducidad |
+| `apps/server/src/backup/manifest.ts` | esquema Zod del manifiesto y `sha256File` |
+| `apps/server/src/backup/backup.ts`, `restore.ts` | `runBackup`, `runRestore` |
+| `apps/server/src/backup/cli.ts` | `node apps/server/dist/backup/cli.js backup \| restore [<copia>]` |
+| `scripts/backup/install-tools.sh` | `postgresql-client-18` (repositorio PGDG), `rclone` y `age` |
+| `Dockerfile` | etapa `backup` (desde `runtime`) y las mismas herramientas en `test` |
+| `docker-compose.prod.yml` | servicio `backup`, en espera |
+| `vitest.config.ts`, `package.json` | proyecto `backup` y scripts |
+
+### Contratos
+
+```ts
+// config.ts
+export interface SourceConfig {
+  databaseUrl: string; dbSchema: string;           // DATABASE_URL, DB_SCHEMA ('public')
+  s3: { endpoint: string; region: string; bucket: string; accessKeyId: string; secretAccessKey: string };
+}
+export interface BackupConfig extends SourceConfig {
+  dest: string;                                    // BACKUP_DEST: ruta de rclone ('remoto:ruta' o directorio absoluto)
+  ageRecipient: string;                            // BACKUP_AGE_RECIPIENT: 'age1…' (clave pública)
+  filesPrefix?: string;                            // solo pruebas; no sale del entorno
+}
+export interface RestoreConfig {
+  dest: string;                                    // BACKUP_DEST
+  identityFile: string;                            // BACKUP_AGE_IDENTITY_FILE (clave privada)
+  databaseUrl: string;                             // RESTORE_DATABASE_URL
+  s3: SourceConfig["s3"];                          // S3_* con bucket = RESTORE_S3_BUCKET
+}
+export function loadBackupConfig(env: NodeJS.ProcessEnv): BackupConfig;   // lanza BackupError("Falta <CLAVE>" | "Valor no válido en <CLAVE>")
+export function loadRestoreConfig(env: NodeJS.ProcessEnv): RestoreConfig; // idem
+// Se informa solo la primera variable que falta, en este orden:
+// copia: BACKUP_DEST, BACKUP_AGE_RECIPIENT, DATABASE_URL, S3_*;
+// restauración: BACKUP_DEST, BACKUP_AGE_IDENTITY_FILE, RESTORE_DATABASE_URL, RESTORE_S3_BUCKET, S3_*.
+
+// tools.ts
+export class BackupError extends Error {}          // mensaje sin URL, claves ni salida cruda de las herramientas
+export function assertPgMajor(tool: "pg_dump" | "pg_restore", env?: NodeJS.ProcessEnv): Promise<number>; // lanza si < 18
+export function run(cmd: string, args: string[], env?: NodeJS.ProcessEnv): Promise<string>;              // execFile, sin shell
+export function pgEnv(databaseUrl: string): NodeJS.ProcessEnv;   // PGHOST, PGPORT, PGUSER, PGPASSWORD, PGDATABASE
+export function rcloneEnv(s3: SourceConfig["s3"]): NodeJS.ProcessEnv; // remoto `src` por variables RCLONE_CONFIG_SRC_*
+
+// retention.ts
+export const RETENTION_DAYS = 30;                  // hipótesis Q6, a validar con el DPD
+export function snapshotName(now: Date): string;   // 'YYYYMMDDTHHmmssZ' (UTC)
+export function parseSnapshotName(name: string): Date | null;
+export function expiredSnapshots(names: string[], now: Date, keep: string): string[]; // edad > 30 días, nunca `keep`, ignora nombres ajenos
+
+// manifest.ts
+export interface Manifest {
+  version: 1; createdAt: string; schema: string; pgDumpMajor: number;
+  db: { sha256: string };
+  files: { sha256: string; objects: string[] };    // claves `<hospital_id>/<file_id>`
+  counts: Record<string, number>;                  // filas por tabla del esquema
+}
+
+// backup.ts / restore.ts
+export function runBackup(config: BackupConfig, now?: Date): Promise<{ snapshot: string; files: number; pruned: string[] }>;
+export function runRestore(config: RestoreConfig, snapshot?: string /* última completa */):
+  Promise<{ snapshot: string; files: number; tables: number; missingFiles: number }>;
+```
+
+### Formato de una copia
+
+`<BACKUP_DEST>/<YYYYMMDDTHHmmssZ>/` con `db.dump.age`, `files.tar.age` y `manifest.json.age`. El manifiesto se sube **el último**: una copia sin él está incompleta y no se restaura. Cada copia es completa (sin incrementales): el volumen de ficheros es pequeño y así la retención es borrar carpetas. Se descarta `rclone sync` sobre una sola copia, porque propagaría los borrados.
+
+Cifrado con `age` **asimétrico**: el servidor solo tiene la clave pública (`BACKUP_AGE_RECIPIENT`); la privada se guarda fuera del servidor y solo se usa para restaurar. Los justificantes van además cifrados con `FILE_ENC_KEY`, que **no** está en la copia.
+
+### `runBackup`
+
+1. `assertPgMajor("pg_dump")`, antes de conectar o escribir nada.
+2. Directorio temporal (`mkdtemp`, modo 700), borrado en `finally`.
+3. En una conexión `pg`: `BEGIN ISOLATION LEVEL REPEATABLE READ`, `pg_export_snapshot()` y `count(*)` de cada tabla del esquema.
+4. `pg_dump -Fc --snapshot=<id> --schema=<dbSchema> -f db.dump`; `COMMIT`. Solo se vuelca el esquema de la aplicación (incluye `__drizzle_migrations`).
+5. `rclone copy src:<bucket>[/<filesPrefix>] files/` (después del volcado: lo que referencia la BD ya existe; las claves conservan el prefijo).
+6. `tar` de `files/`, `sha256` de ambos, `age -r <recipient>`.
+7. `rclone copy` a `<dest>/<snapshot>/`: volcado, ficheros y, al final, manifiesto.
+8. **Solo si todo ha ido bien**: `rclone lsf --dirs-only <dest>` y `rclone purge` de `expiredSnapshots(…, snapshot)`. Un fallo nunca borra copias anteriores.
+
+### `runRestore`
+
+1. `assertPgMajor("pg_restore")`, antes de descargar.
+2. Descarga y descifra el manifiesto de la copia pedida (o de la más reciente que lo tenga); descarga, descifra y comprueba el `sha256` de volcado y ficheros (`ChecksumMismatch`).
+3. **Destino vacío** o falla sin escribir nada: el esquema del manifiesto no tiene tablas en `RESTORE_DATABASE_URL`, y el bucket de destino no tiene ningún objeto bajo los `<hospital_id>/` de la copia.
+4. `CREATE SCHEMA IF NOT EXISTS`; lista con `pg_restore -l`, quita las entradas `SCHEMA` y `COMMENT - SCHEMA` del esquema, y ejecuta `pg_restore --exit-on-error --single-transaction --no-owner --no-privileges --use-list=…`.
+5. `rclone copy files/ src:<RESTORE_S3_BUCKET>`.
+6. Verifica: recuentos por tabla iguales a `counts` (`CountMismatch`); todos los `objects` existen en el destino (`MissingObject`). `missingFiles` = filas de `file` cuyo `storage_key` no está entre los objetos (solo se informa).
+
+### Errores
+
+Los CLI imprimen `OK: copia <snapshot>, <n> ficheros, <m> caducadas borradas` u `OK: restaurada <snapshot>: <t> tablas, <n> ficheros, <k> sin fichero` y salen 0; ante un error salen 1 con `ERROR: <mensaje>`, sin URL, claves ni datos.
+
+| Caso | Mensaje |
+| --- | --- |
+| Variable ausente | `Falta <CLAVE>` |
+| Herramienta anterior a la 18 | `pg_dump 17: se exige 18 o superior` (igual `pg_restore`) |
+| Fallo de una herramienta | `Falla <herramienta> (código <n>)` |
+| No hay copia completa | `No hay ninguna copia completa` |
+| Destino no vacío | `El destino no está vacío` |
+| Integridad | `ChecksumMismatch`, `CountMismatch`, `MissingObject` |
+
+### Imagen y despliegue
+
+- `scripts/backup/install-tools.sh`: instala `postgresql-common`, ejecuta `apt.postgresql.org.sh -y` e instala `postgresql-client-18`, `rclone` y `age` de la distribución.
+- `Dockerfile`: etapa `backup` = `FROM runtime`, `USER root`, ejecuta el script, `USER node`, `CMD ["sleep","infinity"]`. La etapa `test` ejecuta el mismo script. `runtime` no cambia.
+- `docker-compose.prod.yml`: servicio `backup` (`build.target: backup`, `env_file: .env`, `init: true`, `restart: unless-stopped`, red `gvinfra`, sin puertos). `deploy.yml` no cambia: construye y arranca el servicio. El contenedor conserva las variables del despliegue, así que el `cron` no necesita ningún `.env` en el host.
+- El `cron` sigue siendo el del host; no se añade un planificador.
+- Sin `BACKUP_*` en el `.env`, la aplicación y el despliegue funcionan igual: solo falla la copia.
+
+### Operación (responsable)
+
+1. Crear el par de claves con `age-keygen` **fuera del servidor**; guardar la privada y una copia de `FILE_ENC_KEY` fuera del servidor.
+2. En el `.env` de producción: `BACKUP_DEST`, `BACKUP_AGE_RECIPIENT` y las `RCLONE_CONFIG_<REMOTO>_*` del destino (UE, fuera del servidor). Volver a desplegar.
+3. `cron` del host, en la zona Europe/Madrid: `0 3 * * * docker exec aeris-prod-backup-1 node apps/server/dist/backup/cli.js backup >> /var/log/aeris-backup.log 2>&1`, con aviso si el código no es 0 (p. ej. `MAILTO`).
+4. Restaurar (en una BD y un bucket vacíos): `docker exec` con `-e RESTORE_DATABASE_URL=… -e RESTORE_S3_BUCKET=… -e BACKUP_AGE_IDENTITY_FILE=/tmp/key.txt` sobre el mismo contenedor, tras copiar la clave con `docker cp` y borrarla al terminar; o `docker run` de la imagen `backup` en un servidor nuevo. Con la aplicación parada si la BD restaurada va a ser la de producción.
+
+### Variables
+
+`.env.example` añade, comentadas como opcionales para la aplicación: `BACKUP_DEST`, `BACKUP_AGE_RECIPIENT`, `RCLONE_CONFIG_BACKUP_TYPE` (y las del proveedor elegido). `.env.template` añade `RESTORE_DATABASE_URL=postgres://<usuario>:<contraseña>@shared-postgres:5432/<bd vacía de restauración>` y `RESTORE_S3_BUCKET=<bucket vacío de restauración>` (solo `test:backup`). El usuario y las claves S3 del entorno de pruebas tienen acceso a ambos, y nunca son los de producción.
+
+### Pruebas
+
+- Proyecto `unit`: `apps/server/src/backup/backup.test.ts` (configuración, retención, versiones con herramientas falsas en el `PATH`).
+- Proyecto `integration`: `apps/server/test/backup.int.test.ts` — no necesita configuración nueva: esquema temporal, objetos bajo un prefijo propio, `dest` en un directorio temporal y clave de `age-keygen`.
+- Proyecto `backup` (nuevo, **fuera de `test:integration`** para no bloquear otras PR sin configuración): `apps/server/test/backup-restore.ext.test.ts`, con `RESTORE_DATABASE_URL` y `RESTORE_S3_BUCKET`; falla (no se omite) si faltan, si la BD o el bucket son los de origen. Borra el esquema y los objetos que él mismo ha restaurado. `npm run test:backup` = `vitest run --project backup`.
+- Los tres proyectos se excluyen entre sí en `vitest.config.ts` (`unit` excluye `**/*.ext.test.ts`).
+
+| CA | Test |
+| --- | --- |
+| CA-PLAT-16 | `backup.test.ts` (`pg_dump`/`pg_restore` 17) |
+| CA-PLAT-29 | `backup.int.test.ts` |
+| CA-PLAT-30 | `backup.test.ts`, `backup.int.test.ts` |
+| CA-PLAT-31 | `backup-restore.ext.test.ts` |
+| CA-PLAT-32 | revisión estática de compose y Dockerfile (PP-PLAT-44) |
+
 ## Demo con el cliente (CA-PLAT-06)
 
 Recorrido: (1) `/` → «Acceder» con enlace mágico (Mailpit en pruebas); (2) residente R1 ve «Urgencias básico» → ficha → Estudio (12 preguntas, 3 por tema) → falla una, sale y vuelve; (3) simulacro; (4) 2 casos; (5) tutor: Seguimiento y Banco de preguntas; (6) admin: Perfiles; Logros y Ranking con datos ficticios.
@@ -558,7 +712,7 @@ AERIS está en modo producción desde el 2026-12-30. La base de datos aún no co
 
 | Pendiente de producción | Estado | Referencia |
 | --- | --- | --- |
-| Copias de seguridad y restauración | **Sin hacer**; no prioritarias por ahora (responsable, #18). Previstas antes de cargar datos reales | Pieza 0f, [`lines.md`](lines.md) |
+| Copias de seguridad y restauración | **Diseñadas (#32), sin activar**: hasta que el responsable configure destino, clave y `cron`, producción no tiene copias. Necesarias antes de cargar datos reales | §Copias y restauración |
 | CI en las PR | **Sin activar**: el flujo está en `scripts/ci/ci.yml`; lo copia el responsable a `.github/workflows/` | §CI |
 | RGPD | **Sin validar** con el DPD: plazos de conservación, Google, LinkedIn y la consulta entre hospitales (#27) | §RGPD |
 
@@ -755,6 +909,7 @@ El proyecto Vitest `integration` pasa a `include: ["{apps,packages}/**/*.int.tes
 
 ## Historial de cambios
 
+- 2026-12-30 — 0f: §Copias y restauración (servicio `backup`, formato de la copia, `age` asimétrico, restauración verificada); sustituye a `rclone sync` (#32)
 - 2026-12-30 — La prueba de humo busca el logo de la portada (#26)
 - 2026-12-30 — Consulta de plataforma de solo lectura en sesión, permisos, RGPD y pendientes de producción (#27)
 - 2026-12-30 — Revisión del arquitecto: el tutor ve el correo en sus invitaciones, `specs/` no cambia reglas del cliente sin decisión registrada, idioma de los commits y el bloque de `CLAUDE.md` es solo el texto inicial (#21)
