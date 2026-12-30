@@ -1,5 +1,5 @@
 // Declaración de rutas (RF-REG-12): toda ruta de `/api` indica permiso y audiencia.
-import { type Action, type PermissionRule, PERMISSIONS } from "@aeris/shared";
+import { type Action, type PermissionRule, PERMISSIONS, PLATFORM_READS } from "@aeris/shared";
 import { createRoute, OpenAPIHono, type RouteConfig } from "@hono/zod-openapi";
 import { authorize, type RouteAuth } from "./authorize.js";
 import { errorResponse } from "./errors.js";
@@ -33,7 +33,14 @@ const isPlatformAction = (action: Action): boolean => {
   return rule.scope === "platform";
 };
 
-function assertCoherent(auth: RouteAuth, audience: Audience): void {
+/** La consulta de plataforma alcanza estas acciones: solo pueden ser lecturas. */
+const isPlatformRead = (action: Action): boolean =>
+  (PLATFORM_READS as readonly Action[]).includes(action);
+
+function assertCoherent(auth: RouteAuth, audience: Audience, method: string): void {
+  if (typeof auth === "object" && isPlatformRead(auth.action) && method !== "get") {
+    throw new Error("Una acción de lectura de plataforma solo va en rutas GET");
+  }
   if ((auth === "public") !== (audience === "public")) {
     throw new Error('Una ruta pública usa auth "public" y audiencia "public"');
   }
@@ -48,7 +55,7 @@ export function defineRoute<
   R extends Omit<RouteConfig, "path"> & { path: P; auth: RouteAuth; "x-audience": Audience },
 >(config: R) {
   const { auth, ...route } = config;
-  assertCoherent(auth, config["x-audience"]);
+  assertCoherent(auth, config["x-audience"], config.method);
 
   // `authorize` va primero: 401 y 403 salen antes que 422.
   const own = config.middleware ? [config.middleware].flat() : [];

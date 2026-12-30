@@ -551,6 +551,67 @@ No se inventa ningún dato legal.
 - Un correo verificado hace tiempo puede haber cambiado de dueño: asumido en #18 al no restringir correos.
 - El código de autorización viaja en la consulta de la vuelta. La app solo registra la ruta; el nginx del host puede registrar la consulta (el código es de un solo uso y sin el secreto no sirve): ver Comprobaciones manuales.
 
+## Consulta de plataforma (#27)
+
+Sustituye, para el rol de plataforma, lo dicho en §Sesión y actor y §Cambiar de hospital. Para quien no lo tiene, nada cambia.
+
+### Migración `0007`
+
+`packages/db/src/schema/core.ts`, tabla `session` (generar con `npm run db:generate`; no editar las aplicadas):
+
+| Restricción | Antes | Después |
+| --- | --- | --- |
+| `session_active_ck` | los dos `active_*` nulos o los dos con valor | se elimina |
+| `session_active_membership_ck` | — | `active_membership_id is null or active_hospital_id is not null` |
+| `session_active_hospital_id_fk` | — | `active_hospital_id → hospital(id)` |
+| `session_active_membership_fk` | compuesta | sin cambios (con membresía nula PostgreSQL no la comprueba) |
+
+Las filas existentes cumplen las nuevas. Que solo el rol de plataforma tenga hospital sin membresía lo garantiza el servidor en cada petición, no un disparador.
+
+### Repositorio (`packages/db/src/auth.ts`)
+
+```ts
+export interface HospitalRef { id: string; name: string; slug: string }
+export function listActiveHospitals(db: Db): Promise<HospitalRef[]>;             // status = 'active', por nombre e id
+export function findActiveHospital(db: Db, hospitalId: string): Promise<HospitalRef | null>; // no UUID → null
+// createSession: active: { hospitalId: string; membershipId: string | null } | null
+```
+
+### `sessionResolver`
+
+- Con hospital en la sesión y membresía de la cuenta en él: esa membresía; si la sesión no la tenía anotada (la cuenta se ha hecho miembro mientras consultaba), se guarda `activeMembershipId`.
+- Con hospital y **sin** membresía: si la cuenta tiene rol de plataforma y `findActiveHospital` lo devuelve → actor con `membership: null`; si no → `null` (401).
+- Sin hospital: como hasta ahora.
+- `platformView = { hospitalId }` si hay rol de plataforma y la sesión tiene hospital (también el recién guardado por tener una sola membresía activa); si no, `null`. Con la membresía suspendida que no se guarda en sesión es `null`.
+
+### Cambiar de hospital (`switchHospital`)
+
+1. `member` = membresía de la cuenta en `hospitalId` (`findMemberships`, con cualquier estado).
+2. Con rol de plataforma y `findActiveHospital(hospitalId)` → destino `{ hospitalId, membershipId: member?.id ?? null }`.
+3. Si no, `member.status === "active"` → destino con su membresía.
+4. Si no → `NotAMember` (403) y la sesión no cambia. Un hospital archivado o inexistente cae aquí también para la plataforma.
+
+El resto (sesión nueva con el mismo `created_at`, borrar la anterior) no cambia.
+
+### `GET /api/me`
+
+`meResponseSchema` (`packages/shared/src/auth.schema.ts`) añade un campo obligatorio:
+
+```ts
+/** Hospitales activos que puede consultar el rol de plataforma; `[]` sin él. */
+platformHospitals: z.array(z.object({ id: z.uuid(), name: z.string(), slug: z.string() })),
+```
+
+`getMe`: lo rellena con `listActiveHospitals` si `actor.platformRoles` incluye `platform_admin`. `hospital` = el de la membresía actual; si no la hay, el de `platformHospitals` con `id === actor.platformView?.hospitalId`; si no, `null`.
+
+### Tests
+
+| CA | Test (nombre que debe contener) | Tipo |
+| --- | --- | --- |
+| CA-AUT-39 | `apps/server/test/platform-view.int.test.ts` («hospitales consultables»: con un tercero archivado; y un tutor recibe `[]`) | Vitest + BD |
+| CA-AUT-40 | `packages/db/src/session-migration.int.test.ts`, como `courses-migration.int.test.ts`: migra hasta `0006`, inserta por SQL sesiones con y sin hospital, aplica el resto y comprueba que siguen y que fallan los tres `INSERT` no válidos (y que hospital sin membresía se admite) | Vitest + BD |
+| CA-AUT-10 | `hospital-switch.int.test.ts` (sin cambios) y `platform-view.int.test.ts` («sin rol de plataforma») | Vitest + BD |
+
 ## Web
 
 | Ruta | Contenido |
@@ -624,6 +685,7 @@ Tokens y sesiones solo como hash; el token va en el fragmento y en el cuerpo del
 
 ## Historial de cambios
 
+- 2026-12-30 — Consulta de plataforma: migración `0007` de `session`, repositorio, sesión, cambio de hospital, `platformHospitals` y tests (#27)
 - 2026-12-30 — Nota sobre los cambios de aceptación, `/api/me` y `Mailer` (#20)
 - 2026-12-30 — Revisión del arquitecto: `discoveryUrl` separada del emisor (LinkedIn), repetición y proveedor caído precisados, condiciones ampliadas y tests añadidos (#19)
 - 2026-12-30 — Acceso con proveedores externos (OpenID Connect), `openSession` compartida, cookie del intento, rutas, límites, registro, pantalla de acceso, página de condiciones y tests (#19)

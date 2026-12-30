@@ -413,3 +413,8 @@ Servicio de almacenamiento privado.
 | 2026-12-30 | Las invitaciones se hacen desde el panel de cada curso, donde se consultan las pendientes, las aceptadas y los alumnos del curso. | `specs/courses` (#18) | Responsable del proyecto |
 | 2026-12-30 | Página de condiciones en HTML. | M02 (#18) | Responsable del proyecto |
 | 2026-12-30 | Las copias de seguridad no son prioritarias por ahora. | NF-13 (#18) | Responsable del proyecto |
+| 2026-12-30 | El administrador de plataforma consulta en solo lectura cualquier hospital activo y ve lo que ve su administrador, incluidos nombres y correos. La práctica privada sigue sin verla nadie. | `specs/hospitals`, `rules-engine`, `auth` (#25) | Responsable del proyecto |
+| 2026-12-30 | Se retira la «Vista de residente»: cada persona ve lo que corresponde a sus roles. | M19, `specs/layout` (#25) | Responsable del proyecto |
+| 2026-12-30 | `/` es la portada «Quiénes somos» y el campus empieza en Inicio, con un panel según el rol mayor (plataforma, administrador del hospital, tutor, residente). | M01, M03 (#25) | Responsable del proyecto |
+| 2026-12-30 | Se guarda la fecha de último acceso. | Paneles de inicio, RGPD (#25) | Responsable del proyecto |
+| 2026-12-30 | El menú lateral suma las opciones de todos los roles y el selector de hospital está arriba a la derecha. | M03, `specs/layout` (#25) | Responsable del proyecto |

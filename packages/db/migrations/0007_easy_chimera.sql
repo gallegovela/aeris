@@ -1,0 +1,3 @@
+ALTER TABLE "session" DROP CONSTRAINT "session_active_ck";--> statement-breakpoint
+ALTER TABLE "session" ADD CONSTRAINT "session_active_hospital_id_fk" FOREIGN KEY ("active_hospital_id") REFERENCES "hospital"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "session" ADD CONSTRAINT "session_active_membership_ck" CHECK ("session"."active_membership_id" is null or "session"."active_hospital_id" is not null);

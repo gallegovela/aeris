@@ -103,6 +103,7 @@ export type Actor = {
   membership: { id: string; hospitalId: string; isAdmin: boolean; status: MembershipStatus;
     enrollments: readonly Enrollment[] /* curso ACTUAL */ } | null; // la del hospital activo, con cualquier estado
   needsHospitalChoice: boolean;
+  platformView: { hospitalId: string } | null; // #27, ver §Consulta de plataforma
 };
 export type Resource = {
   hospitalId?: string;
@@ -126,6 +127,7 @@ export function can(actor: Actor, action: Action, resource?: Resource): boolean;
 Orden de `decide`:
 
 1. Ámbito `platform`: `allow` si `platformRoles` contiene `platform_admin`; si no, `forbidden`.
+1b. **Lectura de plataforma** (#27): con `platform_admin`, `platformView` y la acción en `PLATFORM_READS` → `not_found` si `resource.hospitalId` es otro; si no, `allow`. No se miran la membresía, su estado ni `within`. En cualquier otro caso se sigue en el paso 2.
 2. Sin `membership`: `no_hospital` si `needsHospitalChoice`; si no, `forbidden`.
 3. `membership.status != "active"` → `not_active`.
 4. `resource.hospitalId` presente y distinto del de la membresía → `not_found`.
@@ -159,7 +161,8 @@ Sin `resource`, el servicio filtra por `membership.id` de la sesión (lo propio)
 | `profile.updateOwn` | M | M | — |
 | `invitation.create` | T A | — | — (además `canInvite`) |
 | `course.list` (#20) | T A | — | — (el servicio filtra por los cursos gestionados) |
-| `course.manage` (#20) | T A | — | course |
+| `course.read` (#27): alumnos e invitaciones de un curso | T A | — | course |
+| `course.manage` (#20): invitar y retirar | T A | — | course |
 | `enrollment.create` (#20) | A | — | — |
 | `module.read` | R T A | — | itinerary (el servicio de `modules` limita al residente a los publicados asignados) |
 | `module.write`, `module.publish`, `question.write`, `case.write` | T A | — | itinerary |
@@ -173,6 +176,30 @@ Sin `resource`, el servicio filtra por `membership.id` de la sesión (lo propio)
 | `file.read` | R T A | — (`files` añade la comprobación de titular; justificantes: `achievement.read`) | — |
 
 `profile.approve` y `profile.reject` se eliminan (#13).
+
+### Consulta de plataforma (#27)
+
+En `permissions.ts`:
+
+```ts
+/** Lecturas de hospital que alcanza el rol de plataforma. Lista cerrada: todo lo demás se deniega. */
+export const PLATFORM_READS = [
+  "profile.list", "course.list", "course.read", "module.read",
+  "tracking.read", "achievement.read", "ranking.read", "file.read",
+] as const satisfies readonly Action[];
+
+export type ReadScope = { hospitalId: string; membershipId: string | null; asAdmin: boolean };
+/** De qué hospital se lee y si se ve como su administrador. `null`: de ninguno. */
+export function readScope(actor: Actor): ReadScope | null;
+```
+
+- `Actor.platformView` es **obligatorio**: el hospital activo de la sesión cuando la cuenta tiene el rol de plataforma, sea o no miembro; si no, `null`. No es una membresía: `rolesOf`, `tutorScope`, `canInvite`, `asOwner` y todas las escrituras siguen saliendo solo de `membership`.
+- `readScope`: con `platform_admin` y `platformView` → `{ hospitalId: platformView.hospitalId, membershipId: membership?.id ?? null, asAdmin: true }`; si no, con membresía `active` → `{ hospitalId, membershipId: membership.id, asAdmin: membership.isAdmin }`; si no, `null`.
+- `managedCourseIds`: si `readScope(actor)?.asAdmin`, todos; si no, como hasta ahora.
+- Quedan fuera de la lista a propósito `study.use`, `attempt.use`, `case.decide`, `progress.read` (datos propios o privados), `profile.updateOwn` y todas las escrituras.
+- `defineRoute` lanza `Error` al definir si la acción está en `PLATFORM_READS` y `method` no es `"get"`.
+
+**Regla para módulos nuevos:** una lectura y una escritura nunca comparten acción. Los servicios de lectura toman el hospital y el alcance de `readScope` (no de `actor.membership`) y, si `asAdmin`, responden como al administrador (borradores incluidos). Abrir una lectura a la plataforma exige añadir la acción a `PLATFORM_READS` **y** la operación a `PLATFORM_READ_OPERATIONS` de la prueba de privacidad.
 
 ### `errors.ts`
 
@@ -338,7 +365,18 @@ export function checkPrivacy(app: OpenAPIHono, i: { fixture: Fixture; probes: ty
   allowedKeys: typeof ALLOWED_KEYS }): Promise<string[]>;
 ```
 
-Recorre **todas** las operaciones del OpenAPI como los cuatro que no son el titular: tutor, admin, **segundo residente** y `platform_admin` sin membresía. La práctica es privada también frente a otros residentes (usan `ranking.read` o `module.read`).
+Recorre **todas** las operaciones del OpenAPI como los cinco que no son el titular: tutor, admin, **segundo residente**, `platform_admin` sin membresía ni hospital (`platform`) y `platform_admin` sin membresía con el hospital de la fixture elegido (`platformView`, #27). La práctica es privada también frente a otros residentes (usan `ranking.read` o `module.read`).
+
+```ts
+/** Únicas operaciones de hospital en las que la consulta de plataforma puede tener éxito. */
+export const PLATFORM_READ_OPERATIONS: readonly string[] = [
+  "GET /api/courses",
+  "GET /api/courses/{courseId}/students",
+  "GET /api/courses/{courseId}/invitations",
+];
+```
+
+La lista se escribe a mano: **no** se calcula a partir de `PLATFORM_READS`, para que abrir una acción por error haga fallar la prueba. La fixture crea la cuenta `plataforma@fixture.example` y la usan los dos actores de plataforma (`platformViewActor(hospitalId, accountId)` en `support/actors.ts`).
 
 Faltas, cada una como `"<regla> <quién> <MÉTODO> <ruta>"`:
 
@@ -346,14 +384,15 @@ Faltas, cada una como `"<regla> <quién> <MÉTODO> <ruta>"`:
 | --- | --- |
 | `sentinel` | la respuesta de cualquier ruta contiene un centinela (`SENTINEL_*`) |
 | `private-key` | en audiencia distinta de `self`, el JSON tiene una clave `selected`, `isCorrect`, `correct`, `favorite`, `doubtful`, `score`, `decision`, `answers` o que empiece por `attempt` (salvo las de `ALLOWED_KEYS`, cada una con su motivo en un comentario), o el número 7.3 o 4.1 como valor |
-| `platform` | `platform_admin` obtiene algo distinto de 403/404 en una ruta con acción de ámbito hospital |
+| `platform` | en una ruta con acción de ámbito hospital, `platform` obtiene algo distinto de 403/404; o `platformView` lo obtiene en una operación que no está en `PLATFORM_READ_OPERATIONS` (#27) |
+| `platform-read` | `platformView` no obtiene 2xx en una operación de `PLATFORM_READ_OPERATIONS` que existe en la aplicación (#27) |
 | `no-probe` | ruta con parámetros, cuerpo o método distinto de GET sin sonda |
 | `ineffective-probe` | ruta `staff` en la que ni tutor ni admin obtienen 2xx |
 | `differential` | (**prueba diferencial**) la respuesta de una ruta GET cambia al cambiar solo los datos privados del titular |
 
-**Prueba diferencial**, que no depende de cómo se llamen las claves: `setPrivateState("a")` → sondas de todas las operaciones GET con los cuatro llamantes → `setPrivateState("b")` → las mismas sondas → `setPrivateState("a")`. Estado HTTP y cuerpo deben ser idénticos (JSON comparado en profundidad; el resto, como texto). Única normalización: una cadena ISO 8601 cuyo instante cae entre el inicio y el fin del recorrido (±5 s) se sustituye por `"<now>"`. Se aplica a **todas** las audiencias, también `self` (la respuesta `self` de quien no es el titular no puede depender de sus datos), y `ALLOWED_KEYS` no la desactiva. Las demás reglas se comprueban en los dos estados.
+**Prueba diferencial**, que no depende de cómo se llamen las claves: `setPrivateState("a")` → sondas de todas las operaciones GET con los cinco llamantes → `setPrivateState("b")` → las mismas sondas → `setPrivateState("a")`. Estado HTTP y cuerpo deben ser idénticos (JSON comparado en profundidad; el resto, como texto). Única normalización: una cadena ISO 8601 cuyo instante cae entre el inicio y el fin del recorrido (±5 s) se sustituye por `"<now>"`. Se aplica a **todas** las audiencias, también `self` (la respuesta `self` de quien no es el titular no puede depender de sus datos), y `ALLOWED_KEYS` no la desactiva. Las demás reglas se comprueban en los dos estados.
 
-El test la ejecuta sobre la aplicación real (con el `db` del esquema temporal) y, para demostrar que detecta, sobre una aplicación con rutas de prueba que filtran a propósito, una por regla. Obligatorias para `differential`: (1) una ruta `staff` que devuelve un agregado con **nombre inocuo**, `{ successRate }`, calculado sobre `question_answer.is_correct` del titular; (2) una ruta `self` que devuelve ese mismo agregado a cualquiera (la detecta el segundo residente). El test exige la falta esperada de cada ruta infractora.
+El test la ejecuta sobre la aplicación real (con el `db` del esquema temporal) y, para demostrar que detecta, sobre una aplicación con rutas de prueba que filtran a propósito, una por regla. Obligatorias para `differential`: (1) una ruta `staff` que devuelve un agregado con **nombre inocuo**, `{ successRate }`, calculado sobre `question_answer.is_correct` del titular; (2) una ruta `self` que devuelve ese mismo agregado a cualquiera (la detecta el segundo residente). El test exige la falta esperada de cada ruta infractora. Para #27 añade una ruta `GET /api/leak/unlisted` con acción `module.read` que responde 200 (falta `platform platformView …`) y exige también `platform platformView GET /api/leak/platform`. `platform-read` solo se evalúa sobre operaciones listadas presentes en el OpenAPI.
 
 ## Tests por criterio
 
@@ -374,6 +413,8 @@ El test la ejecuta sobre la aplicación real (con el `db` del esquema temporal) 
 | CA-REG-14 | `ranking.test.ts`, `describe("formato")` | unit |
 | CA-REG-15 | `apps/server/test/routes.test.ts` | unit |
 | RF-REG-05 | `packages/shared/src/course.test.ts` | unit |
+| CA-REG-11, 16 (#27) | `permissions.test.ts`, `describe("consulta de plataforma")`: `PLATFORM_READS` igual a la lista literal; la matriz de **todas** las acciones con `platformView` sin membresía (`allow` solo las de la lista y las de plataforma); otro hospital → `not_found`; sin `platformView` → `forbidden`; `readScope` y `managedCourseIds` | unit |
+| CA-REG-16 (#27) | `routes.test.ts`: `defineRoute` con `post` y `course.read` o `module.read` lanza | unit |
 
 ### `last-admin.concurrent.int.test.ts`
 
@@ -384,6 +425,7 @@ Dos conexiones distintas, 20 rondas por caso. En cada ronda ambas hacen `BEGIN`,
 
 ## Historial de cambios
 
+- 2026-12-30 — `PLATFORM_READS`, `Actor.platformView`, `readScope`, acción `course.read`, guarda de `defineRoute` y prueba de privacidad con la consulta de plataforma (#27)
 - 2026-12-30 — Acciones `course.list`, `course.manage` y `enrollment.create` (#20)
 - 2026-12-29 — Actor con inscripciones y `isAdmin`, alcance por curso e itinerario, `canInvite`, curso actual sobre cursos como datos; sin `approve`/`reject` (#13)
 - 2026-12-29 — Revisión del arquitecto: cursos como tutor efectivos, contenido de `resource.courseIds` y escrituras siempre con recurso (#13)

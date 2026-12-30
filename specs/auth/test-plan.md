@@ -288,6 +288,25 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/oidc.int.test.ts -t "proveedor caído"`
 - **Resultado esperado**: salida 0.
 
+### PP-AUT-41 — Cambio a un hospital ajeno sin rol de plataforma
+- **Cubre**: CA-AUT-10 (#27) · **Tipo**: Vitest + BD + Mailpit
+- **Pasos**:
+  1. `npm run test:stack:run -- npx vitest run apps/server/test/hospital-switch.int.test.ts`
+  2. `npm run test:stack:run -- npx vitest run apps/server/test/platform-view.int.test.ts -t "sin rol de plataforma"`
+- **Resultado esperado**: salida 0 en ambos; 403 `NotAMember`, sin cookie nueva y la sesión sigue en su hospital.
+
+### PP-AUT-42 — Hospitales consultables en `/api/me`
+- **Cubre**: CA-AUT-39 (#27) · **Tipo**: Vitest + BD + Mailpit
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/platform-view.int.test.ts -t "hospitales consultables"`
+- **Resultado esperado**: salida 0; la plataforma recibe los hospitales activos (no el archivado), y tras elegir uno ajeno `membership: null` con `memberships: []`; un tutor recibe `platformHospitals: []`.
+
+### PP-AUT-43 — Migración de `session` sobre sesiones existentes
+- **Cubre**: CA-AUT-40 (#27) · **Tipo**: Vitest + BD
+- **Pasos**:
+  1. `npm run test:stack:run -- npx vitest run packages/db/src/session-migration.int.test.ts`
+  2. `npm run test:stack:run -- npm run db:check`
+- **Resultado esperado**: (1) salida 0, sin omitidos; (2) `Sin cambios`.
+
 ## Pruebas globales del módulo
 
 ## Comprobaciones manuales
@@ -308,6 +327,7 @@ La hace el workflow.
 
 ## Historial de cambios
 
+- 2026-12-30 — PP-AUT-41..43 (consulta de plataforma) (#27)
 - 2026-12-30 — Revisión del arquitecto: PP-AUT-31, 35 y 39 ampliados y consulta del documento de LinkedIn (#19)
 - 2026-12-30 — PP-AUT-30..40 (Google, LinkedIn, proveedor simulado y condiciones) y comprobaciones manuales (#19)
 - 2026-12-30 — Revisión del arquitecto: PP-AUT-27 precisado y nota en PP-AUT-29 (#16)

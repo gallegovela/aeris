@@ -9,6 +9,8 @@ import {
   managedCourseIds,
   type MembershipStatus,
   PERMISSIONS,
+  PLATFORM_READS,
+  readScope,
   tutorScope,
 } from "./permissions.js";
 
@@ -33,9 +35,10 @@ const member = (
     enrollments,
   },
   needsHospitalChoice: false,
+  platformView: null,
 });
 
-const R = "resident";
+const R ="resident";
 const T = "tutor";
 const A = "admin";
 type Kind = typeof R | typeof T | typeof A;
@@ -49,6 +52,7 @@ const platformAdmin: Actor = {
   platformRoles: ["platform_admin"],
   membership: null,
   needsHospitalChoice: false,
+  platformView: null,
 };
 
 // Matriz del diseño: [quién puede, quién queda limitado a lo propio].
@@ -62,6 +66,7 @@ const MATRIX: Record<Action, { roles: Kind[]; own: Kind[] } | "platform"> = {
   "profile.updateOwn": { roles: [R, T, A], own: [R, T, A] },
   "invitation.create": { roles: [T, A], own: [] },
   "course.list": { roles: [T, A], own: [] },
+  "course.read": { roles: [T, A], own: [] },
   "course.manage": { roles: [T, A], own: [] },
   "enrollment.create": { roles: [A], own: [] },
   "module.read": { roles: [R, T, A], own: [] },
@@ -238,6 +243,79 @@ describe("contenido por itinerario", () => {
     }
     expect(decide(mixed, "module.read", { itineraryId: "b" })).toBe("allow");
     expect(decide(mixed, "ranking.read", { itineraryId: "c" })).toBe("not_found");
+  });
+});
+
+// Cubre: CA-HOS-13, CA-REG-11, CA-REG-16
+describe("consulta de plataforma", () => {
+  const view = { hospitalId: "h1" };
+  const viewer: Actor = { ...platformAdmin, platformView: view };
+  // Escrita a mano: abrir una acción por error tiene que hacer fallar la prueba.
+  const reads: Action[] = [
+    "profile.list",
+    "course.list",
+    "course.read",
+    "module.read",
+    "tracking.read",
+    "achievement.read",
+    "ranking.read",
+    "file.read",
+  ];
+  const courses = ["a1", "a2"].map((id, index) => ({ id, itineraryId: "a", position: index + 1 }));
+
+  it("la lista es cerrada", () => {
+    expect([...PLATFORM_READS]).toEqual(reads);
+  });
+
+  it.each(actions)("%s sin membresía", (action) => {
+    const allowed = reads.includes(action) || MATRIX[action] === "platform";
+    expect(decide(viewer, action)).toBe(allowed ? "allow" : "forbidden");
+    expect(decide(viewer, action, { hospitalId: "h1", ownerMembershipId: "other" })).toBe(
+      allowed ? "allow" : "forbidden",
+    );
+  });
+
+  it("un recurso de otro hospital no existe", () => {
+    for (const action of reads) {
+      expect(decide(viewer, action, { hospitalId: "h2" })).toBe("not_found");
+    }
+  });
+
+  it("sin hospital elegido o sin el rol no lee nada", () => {
+    for (const action of reads) {
+      expect(decide(platformAdmin, action)).toBe("forbidden");
+      expect(decide({ ...viewer, platformRoles: [] }, action)).toBe("forbidden");
+    }
+    expect(readScope(platformAdmin)).toBeNull();
+    expect(readScope({ ...viewer, platformRoles: [] })).toBeNull();
+  });
+
+  it("con un rol menor o suspendido, lee como administrador y escribe como miembro", () => {
+    for (const status of ["active", "suspended"] as const) {
+      const tutor: Actor = {
+        ...member([at(1, T)], { status }),
+        platformRoles: ["platform_admin"],
+        platformView: view,
+      };
+      expect(decide(tutor, "course.read", { courseIds: ["a2"] })).toBe("allow");
+      expect(decide(tutor, "course.manage", { courseIds: ["a2"] })).toBe(
+        status === "active" ? "not_found" : "not_active",
+      );
+      expect(readScope(tutor)).toEqual({ hospitalId: "h1", membershipId: "me", asAdmin: true });
+    }
+  });
+
+  it("alcance de lectura y cursos gestionados", () => {
+    expect(readScope(viewer)).toEqual({ hospitalId: "h1", membershipId: null, asAdmin: true });
+    expect(readScope(member([at(1, T)]))).toEqual({
+      hospitalId: "h1",
+      membershipId: "me",
+      asAdmin: false,
+    });
+    expect(readScope(actor("admin"))).toMatchObject({ asAdmin: true });
+    expect(readScope(actor("admin", "suspended"))).toBeNull();
+    expect(managedCourseIds(viewer, courses)).toEqual(["a1", "a2"]);
+    expect(canInvite(viewer, { admin: true, courses: [] })).toBe(false);
   });
 });
 

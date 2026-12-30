@@ -29,7 +29,7 @@ import {
   studyCursor,
 } from "../../../../packages/db/src/schema/private.js";
 import { withTempSchema } from "../../../../packages/db/src/testing/temp-schema.js";
-import { memberActor, platformActor } from "./actors.js";
+import { memberActor, platformActor, platformViewActor } from "./actors.js";
 
 export type Database = ReturnType<typeof createDb>;
 
@@ -57,7 +57,7 @@ export interface Fixture {
   /** La deja como al principio, aunque se haya retirado. */
   restoreInvitation(): Promise<void>;
   /** Quienes no son el titular. */
-  actors: Record<"tutor" | "admin" | "resident2" | "platform", Actor>;
+  actors: Record<"tutor" | "admin" | "resident2" | "platform" | "platformView", Actor>;
   owner: Actor;
   /** Cambia solo las tablas privadas del titular; repetible en ambos sentidos. */
   setPrivateState(state: "a" | "b"): Promise<void>;
@@ -324,6 +324,10 @@ async function seed(db: Database, size: number): Promise<Fixture> {
       enrollments: member.enrollments,
     });
 
+  const platformAccountId = await db.transaction((tx) =>
+    ensureAccount(tx, "plataforma@fixture.example"),
+  );
+
   const fixture: Omit<Fixture, "setPrivateState"> = {
     db,
     hospitalId,
@@ -341,7 +345,8 @@ async function seed(db: Database, size: number): Promise<Fixture> {
       tutor: actor("tutor", tutor),
       admin: actor("admin", { id: membershipIds[0] ?? "", accountId: admin?.accountId }),
       resident2: actor("resident", other),
-      platform: platformActor(),
+      platform: platformActor(platformAccountId),
+      platformView: platformViewActor(hospitalId, platformAccountId),
     },
     owner: actor("resident", owner),
   };

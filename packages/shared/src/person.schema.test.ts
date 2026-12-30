@@ -25,6 +25,7 @@ const me = (options: {
     ? [{ hospitalId: "i", hospitalName: "Otro", isAdmin: true, alias: null, courses: [] }]
     : [],
   platformRoles: [],
+  platformHospitals: [],
 });
 
 // Cubre: CA-PER-11

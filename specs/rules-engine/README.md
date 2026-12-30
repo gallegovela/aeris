@@ -10,7 +10,8 @@ Núcleo de dominio compartido: permisos, fechas Europe/Madrid, avance, ritmo, ra
 
 ## Requisitos funcionales
 
-- RF-REG-01 — RBAC (Q10): permisos como constantes (`PERMISSIONS`) con ámbito plataforma u hospital; `can(actor, action, resource)` por rol × estado × propiedad × hospital. En BD solo va la asignación de roles. El rol de plataforma no tiene permiso sobre datos de negocio ni privados.
+- RF-REG-01 — RBAC (Q10): permisos como constantes (`PERMISSIONS`) con ámbito plataforma u hospital; `can(actor, action, resource)` por rol × estado × propiedad × hospital. En BD solo va la asignación de roles. El rol de plataforma no tiene permiso sobre datos privados; sobre datos de negocio solo tiene, con un hospital elegido, las lecturas de una lista cerrada (RF-REG-14).
+- RF-REG-14 — **Consulta de plataforma** (#27): la lista cerrada `PLATFORM_READS` es la única vía por la que el rol de plataforma alcanza datos de un hospital sin membresía. Toda acción que no esté en ella se deniega; las de la lista solo se declaran en rutas `GET`.
 - RF-REG-02 — Utilidad única de fechas en Europe/Madrid (`dates.ts`).
 - RF-REG-03 — Cálculo de avance (preguntas distintas confirmadas / total vigente) y de ritmo y estado (`pace.ts`).
 - RF-REG-04 — Cálculo de puntos de estudio y ranking (`ranking.ts`), con empates en la misma posición.
@@ -36,7 +37,8 @@ Núcleo de dominio compartido: permisos, fechas Europe/Madrid, avance, ritmo, ra
 - CA-REG-08 — Dado el ejemplo 225/300 + 2 sesiones + 1 curso + 1 comunicación, entonces la puntuación es 34.
 - CA-REG-09 — Dado un hospital con dos administradores, cuando uno suspende al otro, entonces se permite; cuando el último intenta suspenderse, cambiar su rol o darse de baja, entonces 409 `LastAdmin`.
 - CA-REG-10 — Dado un hospital con un único administrador, cuando dos peticiones concurrentes intentan quitarlo, entonces ninguna lo consigue y el hospital conserva un admin activo.
-- CA-REG-11 — Dado un `platform_admin` sin membresía, cuando llama a cualquier endpoint de negocio o docente, entonces 403/404 y ningún campo privado en ninguna respuesta.
+- CA-REG-11 — Dado un `platform_admin` sin membresía, cuando llama a cualquier endpoint de negocio o docente, entonces sin hospital elegido recibe 403/404 y, con uno elegido, solo obtiene 2xx en las lecturas autorizadas; en ningún caso hay campos privados en las respuestas (#27).
+- CA-REG-16 — Dada una ruta que no es `GET` y declara una acción de `PLATFORM_READS`, cuando se define, entonces falla; dada una acción fuera de la lista, el rol de plataforma no la obtiene (#27).
 - CA-REG-12 — Dados 225/300 con una pregunta retirada que tenía 1 confirmación del residente, entonces numerador 224 y total 299 y la confirmación se conserva en BD.
 - CA-REG-13 — Dado un simulacro ya realizado cuya pregunta se retira o edita después, entonces su nota no cambia.
 - CA-REG-14 — Dado 225/299 de estudio con peso 20, cuando se calcula, entonces el valor interno no está redondeado y `formatPoints` lo muestra con 2 decimales.
@@ -60,6 +62,7 @@ Ninguno que afecte a 0b: Q12, Q13 y Q14 están decididas.
 
 ## Historial de cambios
 
+- 2026-12-30 — Consulta de plataforma: RF-REG-01 cambiado, RF-REG-14, CA-REG-11 cambiado y CA-REG-16 (#27)
 - 2026-12-29 — RF-REG-05 sobre cursos como datos; RF-REG-13; CA-REG-06 sin pendientes ni rechazados (#13)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — RBAC (Q10), mínimo un administrador (Q11), puntos sin redondeo (Q13), retiradas (Q14); CA-REG-09 reescrito y CA-REG-10..14 (#2)
