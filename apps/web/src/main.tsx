@@ -5,24 +5,24 @@ import { createRoot } from "react-dom/client";
 import { emailRoute } from "./routes/acceso/email";
 import { enterRoute } from "./routes/acceso/enter";
 import { profileRoute } from "./routes/acceso/profile";
+import { campusRoute } from "./routes/campus";
 import { completeDataRoute } from "./routes/completar-datos";
 import { courseRoute } from "./routes/cursos/course";
 import { coursesRoute } from "./routes/cursos/index";
-import { homeRoute } from "./routes/home";
+import { landingRoute } from "./routes/index";
+import { inicioRoute } from "./routes/inicio";
 import { myProfileRoute } from "./routes/mi-perfil";
 import { rootRoute } from "./routes/root";
 import "./styles/index.css";
 
 const router = createRouter({
   routeTree: rootRoute.addChildren([
-    homeRoute,
+    landingRoute,
     emailRoute,
     enterRoute,
     profileRoute,
     completeDataRoute,
-    myProfileRoute,
-    coursesRoute,
-    courseRoute,
+    campusRoute.addChildren([inicioRoute, myProfileRoute, coursesRoute, courseRoute]),
   ]),
 });
 const queryClient = new QueryClient();

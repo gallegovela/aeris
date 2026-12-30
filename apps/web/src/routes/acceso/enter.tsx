@@ -26,7 +26,7 @@ function EnterPage() {
     mutationFn: () => postJson("/api/auth/redeem", { token }),
     onSuccess: async () => {
       await queryClient.resetQueries({ queryKey: ME_KEY });
-      await navigate({ to: "/" });
+      await navigate({ to: "/inicio" });
     },
   });
   const invalid = !token || (redeem.error instanceof ApiError && redeem.error.status === 400);

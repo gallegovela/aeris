@@ -106,7 +106,7 @@ describe("acceso con proveedor externo", () => {
 
         const result = await signInWith(h);
 
-        expect(result.location).toBe("/");
+        expect(result.location).toBe("/inicio");
         const [row] = await h.db
           .select()
           .from(account)
@@ -146,7 +146,7 @@ describe("acceso con proveedor externo", () => {
           fake.setUser(verified(email.toUpperCase()));
           const result = await signInWith(h, id);
 
-          expect(result.location).toBe("/");
+          expect(result.location).toBe("/inicio");
           expect(await h.me(result.session)).toEqual(byLink);
         }
       },
@@ -176,7 +176,7 @@ describe("acceso con proveedor externo", () => {
         const { email } = await member(h);
         fake.setUser(verified(email));
 
-        expect((await signInWith(h, "linkedin")).location).toBe("/");
+        expect((await signInWith(h, "linkedin")).location).toBe("/inicio");
 
         const rejected = await h.call(startPath("otro"));
         expect(rejected.location).toBe("/acceso?error=fallo");
@@ -272,7 +272,7 @@ describe("acceso con proveedor externo", () => {
         expect(await counts(h)).toEqual(before);
 
         fake.setUser({ email, email_verified: "true" });
-        expect((await signInWith(h)).location).toBe("/");
+        expect((await signInWith(h)).location).toBe("/inicio");
       },
       { providers: [fromCatalog("google", fake)] },
     );
@@ -333,7 +333,7 @@ describe("acceso con proveedor externo", () => {
 
         // Repetida con la misma cookie: el código ya está usado.
         const repeated = await begin(h);
-        expect((await finish(h, "google", repeated.query, repeated.flow)).location).toBe("/");
+        expect((await finish(h, "google", repeated.query, repeated.flow)).location).toBe("/inicio");
         const after = await counts(h);
         expect(await finish(h, "google", repeated.query, repeated.flow)).toMatchObject(failure());
         expect(await counts(h)).toEqual(after);
@@ -370,7 +370,7 @@ describe("acceso con proveedor externo", () => {
         });
         const result = await signInWith(h, "pruebas");
 
-        expect(result.location).toBe("/");
+        expect(result.location).toBe("/inicio");
         expect((await h.me(result.session)).account.email).toBe(email);
         expect((await h.call(startPath("google"))).status).toBe(404);
       },
@@ -559,7 +559,7 @@ describe("acceso con proveedor externo", () => {
         // Vuelve sin reiniciar la aplicación: un descubrimiento fallido no se guarda.
         const fake = await fakeProvider({ port });
         fake.setUser(verified(email));
-        expect((await signInWith(h, "pruebas")).location).toBe("/");
+        expect((await signInWith(h, "pruebas")).location).toBe("/inicio");
 
         const pending = await begin(h, "pruebas");
         await fake.close();

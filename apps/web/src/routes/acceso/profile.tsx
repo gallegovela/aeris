@@ -34,7 +34,7 @@ function ProfileForm({ me }: { me: MeResponse }) {
     mutationFn: (data: AcceptInvitation) => postJson("/api/memberships/accept", data),
     onSuccess: async () => {
       await queryClient.resetQueries({ queryKey: ME_KEY });
-      await navigate({ to: "/" });
+      await navigate({ to: "/inicio" });
     },
     onError: async (error) => {
       if (error instanceof ApiError && error.status === 401) await navigate({ to: "/acceso" });
@@ -134,7 +134,7 @@ function ProfilePage() {
       {me.data && me.data.invitations.length === 0 && (
         <>
           <p>No tienes ninguna invitación pendiente.</p>
-          <Link to="/" className="text-primary underline">
+          <Link to="/inicio" className="text-primary underline">
             Volver al inicio
           </Link>
         </>
