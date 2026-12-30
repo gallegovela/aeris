@@ -565,6 +565,8 @@ AERIS está en modo producción desde el 2026-12-30. La base de datos aún no co
 
 El desarrollador sustituye **todo** el contenido de `CLAUDE.md` por este texto:
 
+> Texto inicial de #21. Desde su fusión manda `CLAUDE.md`; este bloque no se mantiene.
+
 ````markdown
 # CLAUDE.md · AERIS
 
@@ -586,7 +588,7 @@ AERIS está en **producción** (decisión del 2026-12-30); ya no hay piloto.
 ## Fuentes de verdad (por orden de prioridad)
 
 1. **Decisiones registradas** en `requisites.md` §6 «Registro de decisiones». Prevalecen sobre todo lo demás.
-2. `specs/`: requisitos y diseño vigentes de cada módulo (índice en `specs/README.md`).
+2. `specs/`: requisitos y diseño vigentes de cada módulo, incluidas sus tablas de decisiones (índice en `specs/README.md`). Si una spec contradice una regla del cliente sin una decisión registrada, se pregunta.
 3. `requisites.md`: análisis de requisitos, módulos (M01–M21), criterios de aceptación y cuestiones abiertas.
 4. `aeris.md` y `Guia_modulos_AERIS.md`: definición funcional del cliente.
 5. `diseño/`: capturas de referencia visual (vista de administrador).
@@ -638,7 +640,7 @@ Hay que respetarlas en todo el código y cubrirlas con pruebas:
 - **Datos separados por hospital.** El correo define una cuenta única; rol, estado, curso y alias son de cada hospital. El rol de plataforma gestiona hospitales y no ve datos de negocio.
 - **Plazos y año natural en Europe/Madrid.**
 - **Mínimo un administrador activo por hospital.** Ninguna operación puede dejar un hospital sin administrador; un administrador puede suspender a otro mientras quede uno. Los administradores no entran en el ranking.
-- **Alias único por hospital**, sin distinguir mayúsculas. Es el identificador en las vistas compartidas; el nombre real y el correo de los alumnos solo los ven los administradores.
+- **Alias único por hospital**, sin distinguir mayúsculas. Es el identificador en las vistas compartidas. El nombre real de los alumnos solo lo ven los administradores; su correo, los administradores y, en las invitaciones que haya creado, el tutor.
 - **Los simulacros, los casos y la vista de residente no afectan** al avance obligatorio ni al ranking.
 - **Sin datos de pacientes.** Usar solo datos ficticios en seeds, pruebas y ejemplos.
 
@@ -656,7 +658,7 @@ Hay que respetarlas en todo el código y cubrirlas con pruebas:
 
 - El repositorio está en GitHub; la rama principal es `main`.
 - Usar una rama por issue o tarea (`issue-<n>` en el flujo de agentes; `feat/…` o `fix/…` en el trabajo manual).
-- Formato *conventional commits* (`feat:`, `fix:`, `docs:`, `test:`…). En español en el trabajo manual; el programador del flujo de agentes los escribe en inglés.
+- Formato *conventional commits* (`feat:`, `fix:`, `docs:`, `test:`…). En español en el trabajo manual; en inglés en el flujo de agentes.
 - En el trabajo manual, hacer commit y push **solo cuando el usuario lo pida**.
 - No subir secretos (`.env`, credenciales) ni ficheros subidos por los usuarios.
 
@@ -711,7 +713,7 @@ El desarrollador **añade** estas filas al final de la tabla, sin cambiar ningun
 
 ## Preguntas abiertas
 
-Cerradas: Q9–Q17 y las respuestas del responsable del 2026-12-26 (cuenta de plataforma inicial por variable de un solo uso, administradores se pueden suspender entre sí mientras quede uno, nota de simulacro congelada, redacción de `CLAUDE.md` en este documento, Garage y PostgreSQL fuera del compose en `gvinfra`).
+Cerradas: Q9–Q17 y las respuestas del responsable del 2026-12-26 (cuenta de plataforma inicial por variable de un solo uso, administradores se pueden suspender entre sí mientras quede uno, nota de simulacro congelada, redacción inicial de `CLAUDE.md` en este documento, Garage y PostgreSQL fuera del compose en `gvinfra`).
 
 Cerrada en #4: Q-E (`shared-postgres` y `garage`; las credenciales van en el `.env` de `SOURCE_APP_PATH`).
 
@@ -752,6 +754,7 @@ El proyecto Vitest `integration` pasa a `include: ["{apps,packages}/**/*.int.tes
 
 ## Historial de cambios
 
+- 2026-12-30 — Revisión del arquitecto: el tutor ve el correo en sus invitaciones, `specs/` no cambia reglas del cliente sin decisión registrada, idioma de los commits y el bloque de `CLAUDE.md` es solo el texto inicial (#21)
 - 2026-12-30 — Paso a producción: SSO, Google y LinkedIn en RGPD, §Producción, texto completo de `CLAUDE.md` y filas de `requisites.md` §6; la demo deja de acotarse al piloto (#21)
 - 2026-12-29 — Autenticación sin solicitud de perfil, ranking por itinerario y remisión a `courses` para las migraciones `0002`–`0004` (#13)
 - 2026-12-29 — Autenticación: canje con `POST`, sin membresía al canjear, quién recibe enlace y `Secure` según `APP_URL`; claves `MAIL_FROM` y `SMTP_URL` obligatorias y `X-Real-IP` en nginx, detalladas en `auth` (#11)

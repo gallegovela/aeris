@@ -6,7 +6,11 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 >
 > **No ejecutables en esta PR** (se marcan ⏭️ «no ejecutable en esta PR»; no cuentan como superado ni como fallo): SP-01..06 de [stack.md](stack.md) y PP-PLAT-07. Se ejecutan en L0a.
 
-> **Issue #21 (producción, solo documentación)**: a su PR se le aplican **PP-PLAT-G1 y PP-PLAT-34..39** y, como regresión, **PP-PLAT-03 (solo los pasos 1, 2 y 4, con `npm run test:stack:run -- sh -c '…'`)**. Los demás casos no aplican.
+> **Issue #21 (producción, solo documentación)**: a su PR se le aplican **PP-PLAT-G1 y PP-PLAT-34..39** y, como regresión, **PP-PLAT-03 (solo los pasos 1, 2 y 4, con los tres comandos siguientes)**. Los demás casos no aplican.
+>
+> 1. `npm run test:stack:run -- grep -c "hospital_id" specs/plataforma/data-model.md` → 10 o más.
+> 2. `npm run test:stack:run -- sh -c 'sed -n "/^## Invariantes por hospital/,/^## Preguntas retiradas/p" specs/plataforma/data-model.md | grep -c "^| "'` → `10`.
+> 3. `npm run test:stack:run -- grep -c "membership" specs/plataforma/data-model.md` → 10 o más.
 
 > **Issue #6 (0a-2)**: a su PR se le aplican **PP-PLAT-G1, PP-PLAT-24..33** y, como regresión, **PP-PLAT-11, 12, 14, 15, 17, 19, 20 y 22**. PP-PLAT-07 pasa a la pieza 0f (⏭️).
 
@@ -352,11 +356,11 @@ El contenedor `tests` no monta el repositorio: copia el árbol al construirse. T
 - **Cubre**: CA-PLAT-27 (y CA-PLAT-06)
 - **Tipo**: automático
 - **Pasos**:
-  1. `npm run test:stack:run -- sh -c 'for f in specs/plataforma/README.md specs/plataforma/design.md specs/plataforma/stack.md specs/plataforma/data-model.md specs/plataforma/lines.md; do sed "/^## Historial de cambios/,\$d" $f | grep -i "piloto" | grep -viE "sustituid|aviso|«el piloto»|sin piloto|fin del piloto|no hay piloto|Fuera del piloto»" | sed "s|^|$f: |"; done'`
+  1. `npm run test:stack:run -- sh -c 'for f in specs/plataforma/README.md specs/plataforma/design.md specs/plataforma/stack.md specs/plataforma/data-model.md specs/plataforma/lines.md; do sed "/^## Historial de cambios/,\$d" $f | grep -i "piloto" | grep -viE "sustituid|«el piloto»|sin piloto|fin del piloto|no hay piloto|Fuera del piloto»" | sed "s|^|$f: |"; done'`
   2. `npm run test:stack:run -- sh -c 'sed -n "/^## Producción/,/^## .CLAUDE.md/p" specs/plataforma/design.md | grep -E "^\| (Copias de seguridad|CI en las PR|RGPD)"'`
   3. `npm run test:stack:run -- grep -nE "^\| Terceros de acceso: (Google|LinkedIn) .*Validación del DPD pendiente" specs/plataforma/design.md`
   4. `npm run test:stack:run -- grep -n "Pendiente sin priorizar\*\*" specs/plataforma/design.md`
-- **Resultado esperado**: (1) no imprime nada (las únicas menciones que quedan son decisiones sustituidas, el aviso de contenido y la constatación de que no hay piloto); (2) tres líneas; (3) dos líneas; (4) al menos una línea que nombra campana, Biblioteca, histórico de trimestres y exportación.
+- **Resultado esperado**: (1) no imprime nada (las únicas menciones que quedan son decisiones sustituidas, el fin del piloto y la constatación de que no hay piloto); (2) tres líneas; (3) dos líneas; (4) al menos una línea que nombra campana, Biblioteca, histórico de trimestres y exportación.
 
 ### PP-PLAT-38 — `check:specs` (CA-PLAT-28, #21)
 
@@ -390,6 +394,7 @@ Ninguna a mano: `test:stack:down` (workflow) borra el esquema de la ejecución; 
 
 ## Historial de cambios
 
+- 2026-12-30 — Revisión del arquitecto: comandos ejecutables para la regresión de PP-PLAT-03 y PP-PLAT-37 sin la exclusión `aviso` (#21)
 - 2026-12-30 — PP-PLAT-34..39 (CA-PLAT-24..28, RF-PLAT-29); retirado PP-PLAT-06 (#21)
 - 2026-12-29 — PP-PLAT-01, 03, 11, 25 y 26 ajustados a inscripciones y migraciones `0002`–`0004` (#13)
 - 2026-12-29 — Revisión del arquitecto: PP-PLAT-32 (b), PP-PLAT-31 (redes por servicio), PP-PLAT-14 en la regresión y permisos de producción antes de fusionar (#6)

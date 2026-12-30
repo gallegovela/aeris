@@ -51,7 +51,7 @@ Definir el diseño técnico global de AERIS (21 módulos, multi-hospital) antes 
 - RF-PLAT-08 — un `test-plan.md` por carpeta, con al menos un caso por criterio de aceptación.
 - RF-PLAT-09 — [`design.md`](design.md) §RGPD.
 - RF-PLAT-10 — [`lines.md`](lines.md).
-- RF-PLAT-11 — `CLAUDE.md` refleja las decisiones vigentes (modo producción, SSO, mínimo un administrador, stack, comandos y repositorio); su texto está en [`design.md`](design.md) §`CLAUDE.md` (#21).
+- RF-PLAT-11 — `CLAUDE.md` refleja las decisiones vigentes (modo producción, SSO, mínimo un administrador, stack, comandos y repositorio), y el propio `CLAUDE.md` es el texto vigente (#21).
 
 ### Esqueleto 0a-1 (issue #4)
 
