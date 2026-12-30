@@ -46,14 +46,14 @@ Nombres de host en `gvinfra`: PostgreSQL es `shared-postgres` (decisión del res
 
 1. `POST /api/auth/magic-link {email}` responde siempre 202 (no revela si está invitado). Si el correo tiene una `invitation` activa (ni retirada ni usada) en algún hospital, una `membership` `active`, o una `platform_role_assignment`, se crea `magic_link` (token 32 bytes aleatorios, SHA-256, TTL 15 min, un uso) y se envía el enlace.
 2. El enlace abre una pantalla con el botón «Entrar» (el token va en el fragmento de la URL); `POST /api/auth/redeem` canjea, crea la `account` si no existe, marca el correo verificado y crea `session` (cookie `aeris_session`, `HttpOnly; SameSite=Lax` y `Secure` si `APP_URL` es `https`, 12 h con renovación deslizante, máximo 30 días). **No crea membresías**: se crean, ya activas, al aceptar la invitación (ver [`courses`](../courses/design.md), #13).
-3. **Hospital activo (Q9)**: si la cuenta tiene **una** membresía activa, la sesión nace con ese hospital; si tiene **varias**, nace sin hospital y la interfaz muestra el selector (no se recuerda el último usado; propuesta por defecto); si solo tiene rol de plataforma, no necesita hospital. `POST /api/session/switch {hospitalId}` valida la membresía activa y **emite una sesión nueva** (cookie nueva, la anterior se invalida): ninguna consulta usa un `hospital_id` enviado por el cliente. Sin hospital activo, los endpoints de negocio responden 409 `NoActiveHospital`.
+3. **Hospital activo (Q9)**: si la cuenta tiene **una** membresía activa, la sesión nace con ese hospital; si tiene **varias**, nace sin hospital y la interfaz muestra el selector (no se recuerda el último usado; propuesta por defecto); si solo tiene rol de plataforma, no necesita hospital, y puede elegir cualquiera activo para consultarlo (#27). `POST /api/session/switch {hospitalId}` valida la membresía activa (o el rol de plataforma) y **emite una sesión nueva** (cookie nueva, la anterior se invalida): ninguna consulta usa un `hospital_id` enviado por el cliente. Sin hospital activo, los endpoints de negocio responden 409 `NoActiveHospital`.
 4. Límite de 5 solicitudes/hora por correo y 20/hora por IP (tabla en BD; sin dependencia extra).
 5. **Baja completa** = `membership.status='suspended'` + `invitation.revoked_at` de ese hospital + borrar las sesiones activas en ese hospital.
 6. **SSO** (decisión del 2026-12-30, #18): acceso con Google y LinkedIn, ampliable a más proveedores, además del enlace, con la misma regla de acceso y la misma sesión. Su diseño pertenece a [`auth`](../auth/design.md) (#19).
 
 ## Permisos (M20, ver `rules-engine`)
 
-Matriz `can(actor, action, resource)` con el `Actor` definido en [`rules-engine`](../rules-engine/design.md) (`accountId`, `platformRoles`, `membership`, `needsHospitalChoice`). Los permisos son constantes del código (RBAC, ver `data-model.md`). Reglas comunes: (1) sin sesión → 401; (2) membresía no `active` → 403 salvo `GET /api/me` y alta de membresía; (3) recurso de otro hospital → 404 (no revela existencia); (4) propiedad para datos privados; (5) `admin` solo dentro de su hospital y sin poder asignar roles de plataforma; `platform_admin` gestiona hospitales y asignaciones de plataforma y **no accede a datos de negocio ni privados** por su rol; (6) ninguna operación deja un hospital sin administrador activo (`assertNotLastAdmin`).
+Matriz `can(actor, action, resource)` con el `Actor` definido en [`rules-engine`](../rules-engine/design.md) (`accountId`, `platformRoles`, `membership`, `needsHospitalChoice`). Los permisos son constantes del código (RBAC, ver `data-model.md`). Reglas comunes: (1) sin sesión → 401; (2) membresía no `active` → 403 salvo `GET /api/me` y alta de membresía; (3) recurso de otro hospital → 404 (no revela existencia); (4) propiedad para datos privados; (5) `admin` solo dentro de su hospital y sin poder asignar roles de plataforma; `platform_admin` gestiona hospitales y asignaciones de plataforma, **consulta en solo lectura** el hospital elegido ([`rules-engine`](../rules-engine/design.md), #27) y **no accede a datos privados** ni escribe datos de negocio por su rol; (6) ninguna operación deja un hospital sin administrador activo (`assertNotLastAdmin`).
 
 ## Fechas (D7, CA-PLAT-05)
 
@@ -117,6 +117,7 @@ Preguntas y casos: `*_version` inmutables; confirmaciones, intentos y decisiones
 | Supresión | Borrar perfil = borrar justificantes y datos privados inmediatamente; confirmaciones agregadas se anonimizan | Hipótesis |
 | Copias | Diaria de BD y bucket (`rclone`), 30 días, cifrada, en la UE; una supresión llega a las copias en ≤ 30 días | Hipótesis; **sin implementar** (§Producción) |
 | Derechos | Exportación de los datos propios (`GET /api/me/export`) y supresión a petición del administrador del hospital | Pendiente sin priorizar |
+| Consulta entre hospitales | El administrador de plataforma ve en solo lectura los datos personales de cualquier hospital (decisión de #25; #27). Sin registro de las consultas | **Validación del DPD pendiente** |
 | Sin datos de pacientes | Avisos en subida; seeds y pruebas solo ficticios | Cerrado |
 | Encargado de tratamiento | Proveedor del servidor y del correo en la UE; contrato de encargo | Validar |
 
@@ -559,7 +560,7 @@ AERIS está en modo producción desde el 2026-12-30. La base de datos aún no co
 | --- | --- | --- |
 | Copias de seguridad y restauración | **Sin hacer**; no prioritarias por ahora (responsable, #18). Previstas antes de cargar datos reales | Pieza 0f, [`lines.md`](lines.md) |
 | CI en las PR | **Sin activar**: el flujo está en `scripts/ci/ci.yml`; lo copia el responsable a `.github/workflows/` | §CI |
-| RGPD | **Sin validar** con el DPD: plazos de conservación, Google y LinkedIn | §RGPD |
+| RGPD | **Sin validar** con el DPD: plazos de conservación, Google, LinkedIn y la consulta entre hospitales (#27) | §RGPD |
 
 ## `CLAUDE.md` (RF-PLAT-11, #21)
 
@@ -755,6 +756,7 @@ El proyecto Vitest `integration` pasa a `include: ["{apps,packages}/**/*.int.tes
 ## Historial de cambios
 
 - 2026-12-30 — La prueba de humo busca el logo de la portada (#26)
+- 2026-12-30 — Consulta de plataforma de solo lectura en sesión, permisos, RGPD y pendientes de producción (#27)
 - 2026-12-30 — Revisión del arquitecto: el tutor ve el correo en sus invitaciones, `specs/` no cambia reglas del cliente sin decisión registrada, idioma de los commits y el bloque de `CLAUDE.md` es solo el texto inicial (#21)
 - 2026-12-30 — Paso a producción: SSO, Google y LinkedIn en RGPD, §Producción, texto completo de `CLAUDE.md` y filas de `requisites.md` §6; la demo deja de acotarse al piloto (#21)
 - 2026-12-29 — Autenticación sin solicitud de perfil, ranking por itinerario y remisión a `courses` para las migraciones `0002`–`0004` (#13)

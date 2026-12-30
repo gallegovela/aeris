@@ -62,12 +62,12 @@ En los casos con `-t`, Vitest sale con 0 aunque ningún nombre coincida: el resu
 ### PP-REG-06 — Privacidad de las respuestas
 - **Cubre**: CA-REG-05, CA-REG-11 · **Tipo**: Vitest + BD
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/privacy.int.test.ts --reporter=verbose`
-- **Resultado esperado**: salida 0; se llama como tutor, admin, segundo residente y `platform_admin`; sobre la aplicación real, ninguna falta; sobre la aplicación con rutas de prueba que filtran, el comprobador informa de cada una: centinela, clave privada, `platform_admin` con 200, ruta sin sonda, sonda ineficaz y, en la prueba diferencial (cambian solo los datos privados del titular), el agregado `successRate` en una ruta `staff` y en una ruta `self` vista por el segundo residente.
+- **Resultado esperado**: salida 0; se llama como tutor, admin, segundo residente y `platform_admin` sin y con hospital elegido (este último solo tiene éxito en `PLATFORM_READ_OPERATIONS`, #27); sobre la aplicación real, ninguna falta; sobre la aplicación con rutas de prueba que filtran, el comprobador informa de cada una: centinela, clave privada, `platform_admin` con 200, ruta sin sonda, sonda ineficaz y, en la prueba diferencial (cambian solo los datos privados del titular), el agregado `successRate` en una ruta `staff` y en una ruta `self` vista por el segundo residente.
 
 ### PP-REG-07 — Matriz de permisos y estados
 - **Cubre**: CA-REG-06, CA-REG-11 · **Tipo**: Vitest
 - **Pasos**: `npm run test:stack:run -- npx vitest run packages/shared/src/permissions.test.ts apps/server/test/authorize.test.ts`
-- **Resultado esperado**: salida 0; suspendido → 403 (ya no hay pendientes ni rechazados, #13); sin inscripción que lo permita → 403; recurso de otro hospital → 404; `platform_admin` sin membresía → 403 en toda acción de hospital; petición autorizada sin `Content-Type` a una ruta con cuerpo → 422.
+- **Resultado esperado**: salida 0; suspendido → 403 (ya no hay pendientes ni rechazados, #13); sin inscripción que lo permita → 403; recurso de otro hospital → 404; `platform_admin` sin membresía ni hospital elegido → 403 en toda acción de hospital (con uno elegido, ver PP-REG-16, #27); petición autorizada sin `Content-Type` a una ruta con cuerpo → 422.
 
 ### PP-REG-08 — Nota de simulacro
 - **Cubre**: CA-REG-07 · **Tipo**: Vitest
@@ -112,6 +112,13 @@ En los casos con `-t`, Vitest sale con 0 aunque ningún nombre coincida: el resu
 - **Pasos**: `npm run test:stack:run -- npx vitest run packages/shared/src/course.test.ts`
 - **Resultado esperado**: salida 0; sube en cada aniversario dentro del itinerario, tope en su último curso, sin fecha no cambia (#13).
 
+### PP-REG-16 — Lista cerrada de la consulta de plataforma
+- **Cubre**: CA-REG-11, CA-REG-16 (#27) · **Tipo**: Vitest
+- **Pasos**:
+  1. `npm run test:stack:run -- npx vitest run packages/shared/src/permissions.test.ts -t "consulta de plataforma"`
+  2. `npm run test:stack:run -- npx vitest run apps/server/test/routes.test.ts`
+- **Resultado esperado**: salida 0 en ambos y en (1) al menos un test superado; solo las acciones de la lista literal dan `allow` sin membresía, ninguna escritura ni acción privada; una ruta no `GET` con una acción de la lista no se puede definir.
+
 ## Comprobaciones manuales
 
 Ninguna.
@@ -122,6 +129,8 @@ La hace el workflow.
 
 ## Historial de cambios
 
+- 2026-12-30 — PP-REG-06 con la consulta de plataforma; PP-REG-16 (#27)
+- 2026-12-30 — Revisión del arquitecto: PP-REG-07 precisa «sin membresía ni hospital elegido» (#27)
 - 2026-12-29 — PP-REG-07 sin pendientes ni rechazados; PP-REG-15 con tope en el último curso del itinerario (#13)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — PP-REG-06/10 reescritos; PP-REG-11/12 nuevos (Q10, Q11, Q13, Q14) (#2)

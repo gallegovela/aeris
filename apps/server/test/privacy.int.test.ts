@@ -55,6 +55,17 @@ function leakingApp(f: Fixture) {
     }),
     (c) => c.json({}, 200),
   );
+  // Lectura abierta a la plataforma por su acción, pero fuera de la lista escrita.
+  router.openapi(
+    defineRoute({
+      auth: { action: "module.read" },
+      "x-audience": "staff",
+      method: "get",
+      path: "/unlisted",
+      responses,
+    }),
+    (c) => c.json({}, 200),
+  );
   router.openapi(
     defineRoute({
       ...staff,
@@ -88,7 +99,7 @@ function leakingApp(f: Fixture) {
   return app;
 }
 
-// Cubre: CA-REG-05, CA-REG-11
+// Cubre: CA-REG-05, CA-REG-11, CA-HOS-12, CA-HOS-13
 describe("privacidad de las respuestas", () => {
   it("la aplicación real no tiene faltas", async () => {
     await withFixture(async (fixture) => {
@@ -116,6 +127,8 @@ describe("privacidad de las respuestas", () => {
           "sentinel tutor GET /api/leak/sentinel",
           "private-key tutor GET /api/leak/key",
           "platform platform GET /api/leak/platform",
+          "platform platformView GET /api/leak/platform",
+          "platform platformView GET /api/leak/unlisted",
           "no-probe - GET /api/leak/item/{id}",
           "ineffective-probe - GET /api/leak/nothing",
           "differential tutor GET /api/leak/success",

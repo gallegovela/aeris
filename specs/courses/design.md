@@ -557,9 +557,30 @@ Del cliente solo llegan el curso, el correo, el alias, el rol y la fecha; hospit
 | CA-PER-11 | `packages/shared/src/person.schema.test.ts` («paso pendiente», incluido: sin nombres, con invitación y solo una membresía suspendida → `accept`) y `e2e/profile.spec.ts` («completa sus datos», «mi perfil», «390») | unit + Playwright |
 | CA-CUR-14, 18, 21 (pantallas) | `e2e/courses.spec.ts` («invitar y aceptar», «tutor», «390») | Playwright |
 
+## Consulta de plataforma (#27)
+
+Ver [rules-engine](../rules-engine/design.md) §Consulta de plataforma. Sustituye lo anterior en estos puntos:
+
+| Ruta | Acción |
+| --- | --- |
+| `GET /api/courses` | `course.list` (sin cambios) |
+| `GET /api/courses/{courseId}/students` y `…/invitations` | **`course.read`** (mismo `resource`) |
+| `POST` y `DELETE …/invitations` | `course.manage` (sin cambios) |
+
+`courses.service.ts`:
+
+```ts
+export function readerOf(actor: Actor): ReadScope; // readScope(actor) o DomainError("Forbidden")
+```
+
+- `listCourses`, `listStudents` y `listCourseInvitations` usan `readerOf` (no `membershipOf`); los nombres y correos salen si `asAdmin`; las invitaciones se filtran por `createdBy: membershipId` solo si **no** `asAdmin`.
+- `withdrawable` describe lo que puede hacer quien llama **con su membresía**: `pending && actor.membership !== null && (actor.membership.isAdmin || invitation.createdBy === actor.membership.id) && canInvite(actor, …)`. Así, la plataforma sin membresía ve todo `false`, y un tutor con rol de plataforma no ve como retirables las invitaciones de otros.
+- Las escrituras (`invite`, `withdraw`, `enrollMember`) siguen con `membershipOf`.
+
 ## Historial de cambios
 
 - 2026-12-30 — `AppNav` lo sustituye el menú de `layout`; `/` no redirige; los roles y cursos se ven en `/inicio` y aceptar la invitación lleva allí (#26)
+- 2026-12-30 — Consulta de plataforma: `course.read`, `readerOf` y `withdrawable` (#27)
 - 2026-12-30 — Panel del curso, invitaciones, alumnos, perfil y primer acceso (#20)
 - 2026-12-30 — Revisión del arquitecto: PK de `invitation_course` con `role`, nombres editables con membresía suspendida, `CourseMismatch` al ampliar, suspensión oculta al tutor y `granted_on` en Europe/Madrid (#20)
 - 2026-12-29 — Creado (#13)

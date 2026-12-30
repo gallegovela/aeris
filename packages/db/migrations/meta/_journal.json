@@ -50,6 +50,13 @@
       "when": 1798627291364,
       "tag": "0006_invitation_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798657102549,
+      "tag": "0007_easy_chimera",
+      "breakpoints": true
     }
   ]
 }

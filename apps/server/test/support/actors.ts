@@ -32,6 +32,7 @@ export function memberActor(
       enrollments,
     },
     needsHospitalChoice: false,
+    platformView: null,
   };
 }
 
@@ -41,5 +42,11 @@ export function platformActor(accountId = "account-platform"): Actor {
     platformRoles: ["platform_admin"],
     membership: null,
     needsHospitalChoice: false,
+    platformView: null,
   };
+}
+
+/** Plataforma sin membresía que ha elegido ese hospital. */
+export function platformViewActor(hospitalId: string, accountId?: string): Actor {
+  return { ...platformActor(accountId), platformView: { hospitalId } };
 }

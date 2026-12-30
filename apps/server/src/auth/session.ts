@@ -1,5 +1,6 @@
 // Sesión por cookie: única vía para fijar el actor de una petición.
 import {
+  findActiveHospital,
   findCourses,
   findEnrollments,
   findMemberships,
@@ -84,10 +85,17 @@ export function sessionResolver(deps: { db: AppDeps["db"]; now?: () => Date }): 
     let membership = null;
     let needsHospitalChoice = false;
 
+    const isPlatform = platformRoles.includes("platform_admin");
+
     if (current.activeHospitalId !== null) {
-      membership = memberships.find((m) => m.hospitalId === current.activeHospitalId);
-      // Hospital archivado: se trata como una baja.
-      if (!membership) return null;
+      membership = memberships.find((m) => m.hospitalId === current.activeHospitalId) ?? null;
+      if (membership) {
+        // Se ha hecho miembro mientras consultaba el hospital.
+        if (current.activeMembershipId === null) changes.activeMembershipId = membership.id;
+      } else if (!isPlatform || !(await findActiveHospital(deps.db, current.activeHospitalId))) {
+        // Sin rol de plataforma o con el hospital archivado: como una baja.
+        return null;
+      }
     } else {
       const active = memberships.filter((m) => m.status === "active");
       const [only] = active;
@@ -109,11 +117,16 @@ export function sessionResolver(deps: { db: AppDeps["db"]; now?: () => Date }): 
     }
     if (Object.keys(changes).length > 0) await updateSession(deps.db, idHash, changes);
 
+    // El hospital de la sesión, incluido el que se acaba de guardar.
+    const activeHospitalId = current.activeHospitalId ?? changes.activeHospitalId ?? null;
+
     return {
       accountId,
       platformRoles,
       membership: membership ? await toActorMembership(deps.db, membership, now) : null,
       needsHospitalChoice,
+      platformView:
+        isPlatform && activeHospitalId !== null ? { hospitalId: activeHospitalId } : null,
     };
   };
 }

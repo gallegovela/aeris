@@ -68,6 +68,16 @@ export const PROBES: Record<string, (f: Fixture) => Probe> = {
 /** Excepciones a las claves prohibidas, cada una con su motivo en un comentario. */
 export const ALLOWED_KEYS: Record<string, string[]> = {};
 
+/**
+ * Únicas operaciones de hospital en las que la consulta de plataforma puede tener
+ * éxito. Escrita a mano: no se deriva de `PLATFORM_READS`.
+ */
+export const PLATFORM_READ_OPERATIONS: readonly string[] = [
+  "GET /api/courses",
+  "GET /api/courses/{courseId}/students",
+  "GET /api/courses/{courseId}/invitations",
+];
+
 const PRIVATE_KEYS = [
   "selected",
   "isCorrect",
@@ -79,7 +89,7 @@ const PRIVATE_KEYS = [
   "answers",
 ];
 const PRIVATE_NUMBERS = [7.3, 4.1];
-const CALLERS = ["tutor", "admin", "resident2", "platform"] as const;
+const CALLERS = ["tutor", "admin", "resident2", "platform", "platformView"] as const;
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
 const MARGIN_MS = 5000;
 
@@ -171,7 +181,10 @@ export async function checkPrivacy(
           fault("private-key", who, op);
         }
         const rule: PermissionRule | undefined = PERMISSIONS[op.auth as Action];
-        if (who === "platform" && rule?.scope === "hospital") {
+        const listed = who === "platformView" && PLATFORM_READ_OPERATIONS.includes(keyOf(op));
+        if (listed && !ok) fault("platform-read", who, op);
+        const outsider = who === "platform" || (who === "platformView" && !listed);
+        if (outsider && rule?.scope === "hospital") {
           if (reply.status !== 403 && reply.status !== 404) fault("platform", who, op);
         }
       }

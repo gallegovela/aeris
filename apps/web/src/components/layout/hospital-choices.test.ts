@@ -51,6 +51,23 @@ describe("hospitalChoices", () => {
     ).toEqual({ kind: "select", value: "", options: [{ id: "b", name: "Hospital b" }] });
   });
 
+  // Consulta de plataforma (#27): el hospital de la sesión no está entre las membresías.
+  it("con un hospital ajeno en la sesión no marca ninguno como elegido", () => {
+    expect(hospitalChoices({ memberships: [], hospital: hospital("z") })).toEqual({
+      kind: "label",
+      name: "Hospital z",
+    });
+    expect(
+      hospitalChoices({ memberships: [membership("a")], hospital: hospital("z") }),
+    ).toEqual({ kind: "select", value: "", options: [{ id: "a", name: "Hospital a" }] });
+    expect(
+      hospitalChoices({
+        memberships: [membership("a"), membership("b")],
+        hospital: hospital("z"),
+      }),
+    ).toEqual({ kind: "select", value: "", options });
+  });
+
   it("sin activos muestra el de la sesión o nada", () => {
     expect(
       hospitalChoices({

@@ -33,6 +33,7 @@ Definir el diseño técnico global de AERIS (21 módulos, multi-hospital) antes 
 | 2026-12-26 | Primera cuenta de plataforma por variable de un solo uso en `db:seed`; nota de simulacro congelada con las versiones usadas; el analista propone la redacción de `CLAUDE.md` | M20, M08 | Responsable (#2) |
 | 2026-12-28 | Cada entorno tiene su base de datos y su bucket: desarrollo y pruebas usan siempre los configurados en `.env`, sin nombres fijos | PLAT, M21 | Responsable (#4) |
 | 2026-12-29 | La base de datos es PostgreSQL 18 (la del servidor, 18.7), no la 17; Garage 2.5.0 | PLAT, M21 | Responsable (#4) |
+| 2026-12-30 | El rol de plataforma consulta en solo lectura cualquier hospital activo (cambia Q10); la práctica privada sigue sin verla nadie | HOS, M20 | Responsable (#25) |
 | 2026-12-30 | Fin del piloto: AERIS pasa a modo producción | alcance | Responsable (#18) |
 | 2026-12-30 | SSO con Google y LinkedIn, ampliable a más proveedores, además del enlace por correo | M02 | Responsable (#18) |
 | 2026-12-30 | No se restringen correos: el acceso depende de la invitación; no hay registro público. Al invitar se crea el usuario y quien invita asigna el alias; nombre, apellidos y alias se completan en el primer acceso y se pueden modificar | M02, M17, M18 | Responsable (#18) |
@@ -128,6 +129,7 @@ Q9–Q17 **ya no son pendientes** (decididas). Quedan, con propuesta por defecto
 
 ## Historial de cambios
 
+- 2026-12-30 — Decisión de la consulta de plataforma (#27)
 - 2026-12-30 — Paso a producción (fin del piloto): RF-PLAT-29, CA-PLAT-24..28; cambian RF-PLAT-07 y 11; decisiones de #18 (#21)
 - 2026-12-29 — 0a-2: RF-PLAT-23..28 y CA-PLAT-17..23; excepción a RF-PLAT-20; PP-PLAT-07 pasa a 0f (#6)
 - 2026-12-29 — PostgreSQL 18 y Garage 2.5.0: RF-PLAT-21/22 y CA-PLAT-15/16 (#4)

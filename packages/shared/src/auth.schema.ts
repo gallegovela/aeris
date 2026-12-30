@@ -82,5 +82,7 @@ export const meResponseSchema = z.object({
     }),
   ),
   platformRoles: z.array(z.literal("platform_admin")),
+  /** Hospitales activos que puede consultar el rol de plataforma; `[]` sin él. */
+  platformHospitals: z.array(z.object({ id: z.uuid(), name: z.string(), slug: z.string() })),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;

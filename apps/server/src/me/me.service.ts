@@ -8,6 +8,7 @@ import {
   findMemberships,
   type InvitationRecord,
   isUniqueViolation,
+  listActiveHospitals,
   type MembershipRecord,
   updateAccountNames,
   updateAlias,
@@ -124,13 +125,19 @@ export async function getMe(db: AppDeps["db"], actor: Actor, now: Date): Promise
     (invitation) => !memberships.some((m) => m.hospitalId === invitation.hospitalId),
   );
 
+  const platformHospitals = actor.platformRoles.includes("platform_admin")
+    ? await listActiveHospitals(db)
+    : [];
+  // Sin membresía, el hospital que consulta el rol de plataforma.
+  const hospital = current
+    ? { id: current.hospitalId, name: current.hospitalName, slug: current.hospitalSlug }
+    : (platformHospitals.find((h) => h.id === actor.platformView?.hospitalId) ?? null);
+
   const today = madridToday(now);
   return {
     account: { email: account.email, firstName: account.firstName, lastName: account.lastName },
     membership: current ? await toMembershipView(db, current, today) : null,
-    hospital: current
-      ? { id: current.hospitalId, name: current.hospitalName, slug: current.hospitalSlug }
-      : null,
+    hospital,
     memberships: memberships.map(({ hospitalId, hospitalName, isAdmin, status }) => ({
       hospitalId,
       hospitalName,
@@ -141,6 +148,7 @@ export async function getMe(db: AppDeps["db"], actor: Actor, now: Date): Promise
       open.map((invitation) => toInvitationView(db, invitation, today)),
     ),
     platformRoles: actor.platformRoles,
+    platformHospitals,
   };
 }
 

@@ -9,7 +9,7 @@ Estados: `borrador` → `requisitos listos` → `diseñado` → `en desarrollo` 
 | Carpeta | Prefijo | Módulos de `requisites.md` | Capa | Estado |
 | --- | --- | --- | --- | --- |
 | [plataforma](plataforma/README.md) | PLAT | Transversal: stack, despliegue, modelo de datos, RGPD, líneas paralelas | 1 Base | borrador |
-| [hospitals](hospitals/README.md) | HOS | Hospitales multi-hospital y rol de plataforma (nuevo, Q2) | 1 Base | borrador |
+| [hospitals](hospitals/README.md) | HOS | Hospitales multi-hospital y rol de plataforma (nuevo, Q2) | 1 Base | diseñado |
 | [rules-engine](rules-engine/README.md) | REG | M20 Permisos, fechas, avance, ritmo | 1 Base | diseñado |
 | [files](files/README.md) | FIL | M21 Ficheros e imágenes | 1 Base | borrador |
 | [layout](layout/README.md) | NAV | M03 Navegación y layout (M19 «Vista de residente», retirada en #26) | 1 Base | diseñado |
@@ -42,6 +42,7 @@ La carpeta de un módulo se resuelve por la etiqueta del issue: `module:platafor
 ## Historial de cambios
 
 - 2026-12-30 — `layout` y `landing` diseñados: estructura del campus y portada; sin «Vista de residente»; ajustes en `auth` y `courses` (#26)
+- 2026-12-30 — `hospitals` diseñado: consulta de solo lectura del administrador de plataforma; ajustes en `rules-engine`, `auth`, `courses` y `plataforma` (#27)
 - 2026-12-30 — `courses`: panel del curso, invitaciones y alumnos, con la primera entrega de «Mi perfil»; ajustes en `profiles`, `plataforma`, `rules-engine` y `auth` (#20)
 - 2026-12-30 — `plataforma`: paso a producción y actualización de `CLAUDE.md` (RF-PLAT-29, CA-PLAT-24..28, PP-PLAT-34..39); «Fuera del piloto» en las specs de módulo significa ya «pendiente sin priorizar» (#21)
 - 2026-12-29 — `courses`: módulo nuevo (modelo Hospital → Itinerario → Curso → Inscripción); ajustes en `plataforma`, `rules-engine`, `auth`, `hospitals`, `profiles`, `modules`, `tracking`, `achievements`, `ranking`, `landing` y `layout` (#13)

@@ -10,6 +10,7 @@ const base: MeResponse = {
   memberships: [],
   invitations: [],
   platformRoles: [],
+  platformHospitals: [],
 };
 
 const active: MeResponse = {

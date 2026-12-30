@@ -162,14 +162,20 @@ export const session = pgTable(
   },
   (t) => [
     index("session_account_id_idx").on(t.accountId),
+    // Con hospital y sin membresía: la consulta del rol de plataforma.
     check(
-      "session_active_ck",
-      sql`(${t.activeHospitalId} is null) = (${t.activeMembershipId} is null)`,
+      "session_active_membership_ck",
+      sql`${t.activeMembershipId} is null or ${t.activeHospitalId} is not null`,
     ),
     foreignKey({
       name: "session_account_id_fk",
       columns: [t.accountId],
       foreignColumns: [account.id],
+    }),
+    foreignKey({
+      name: "session_active_hospital_id_fk",
+      columns: [t.activeHospitalId],
+      foreignColumns: [hospital.id],
     }),
     foreignKey({
       name: "session_active_membership_fk",
