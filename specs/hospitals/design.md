@@ -77,7 +77,7 @@ El desarrollador copia estos textos sin modificarlos.
 | 2026-12-30 | El menú lateral suma las opciones de todos los roles y el selector de hospital está arriba a la derecha. | M03, `specs/layout` (#25) | Responsable del proyecto |
 ```
 
-**`CLAUDE.md`** §Reglas de negocio invariantes, sustituye dos viñetas enteras:
+**`CLAUDE.md`** §Reglas de negocio invariantes, sustituye tres viñetas enteras:
 
 ```markdown
 - **Datos separados por hospital.** El correo define una cuenta única; rol, estado, curso y alias son de cada hospital. El rol de plataforma gestiona hospitales y puede consultar, en solo lectura, cualquier hospital activo como lo ve su administrador; por ese rol no modifica nada.
@@ -87,12 +87,28 @@ El desarrollador copia estos textos sin modificarlos.
 - **Alias único por hospital**, sin distinguir mayúsculas. Es el identificador en las vistas compartidas. El nombre real de los alumnos solo lo ven los administradores del hospital y el rol de plataforma; su correo, ellos y, en las invitaciones que haya creado, el tutor.
 ```
 
+```markdown
+- **Los simulacros y los casos no afectan** al avance obligatorio ni al ranking.
+```
+
+Y en §Convenciones, «Textos de la interfaz», se quita el ejemplo retirado; la viñeta queda:
+
+```markdown
+- **Textos de la interfaz**: reutilizar los textos del cliente que aparecen en las guías y en las capturas (por ejemplo «Entrar al campus», «Fuera de plazo»).
+```
+
+No queda en `CLAUDE.md` ninguna mención de la vista de residente (#26 no toca ese fichero).
+
 **`apps/web/public/condiciones.html`**, sección nueva antes de `<h2>Acceso con Google o LinkedIn</h2>`, con la indentación del fichero:
 
 ```html
 <h2>Quién puede ver tus datos</h2>
 <ul>
   <li>Los administradores de tu hospital ven tus datos de cuenta, perfil y formación.</li>
+  <li>
+    Los tutores ven tu alias y el estado de tu acceso en sus cursos, y tu correo en las
+    invitaciones que hayan creado.
+  </li>
   <li>
     El administrador de la plataforma puede consultar los datos de cualquier hospital, incluidos
     nombre, apellidos y correo, sin modificarlos.
@@ -140,6 +156,7 @@ Con `withAuth` y sesiones reales. Dos hospitales, cada uno con sus dos administr
 | `it` | Comprueba |
 | --- | --- |
 | «lo mismo que un administrador» | `GET /api/courses`, `…/students` y `…/invitations` de la plataforma son iguales a los de un administrador de A, salvo `withdrawable` (siempre `false`); hay nombre y correo; `/api/me` con `hospital` A, `membership: null` y `platformHospitals` |
+| «hospitales consultables» | CA-AUT-39 ([auth](../auth/design.md) §Consulta de plataforma): con un tercer hospital archivado, la plataforma recibe los activos; tras elegir uno ajeno, `membership: null` y `memberships: []`; un tutor recibe `platformHospitals: []` |
 | «no modifica nada» | `POST …/invitations`, `DELETE …/invitations/{id}`, `POST …/enrollments` y `PATCH /api/me/profile` con `alias` → 403; las filas de `membership`, `enrollment`, `invitation`, `invitation_course`, `account` y `audit_event` son las mismas antes y después |
 | «otro hospital» | con A elegido, el curso de B → 404 en alumnos e invitaciones |
 | «sin hospital» | recién entrada, `hospital: null` y `GET /api/courses` y alumnos de A → 403 |
@@ -155,6 +172,7 @@ El ranking aún no existe: parte de `enrollment` y `membership`, que la consulta
 ## Historial de cambios
 
 - 2026-12-30 — Consulta de plataforma de solo lectura, textos de `requisites.md`, `CLAUDE.md` y condiciones, y tests (#27)
+- 2026-12-30 — Revisión del arquitecto: tutores en las condiciones y retirada de la vista de residente en `CLAUDE.md` (#27)
 - 2026-12-29 — `is_admin` e itinerario en el alta (#13)
 - 2026-12-29 — `assertNotLastAdmin` pasa a `packages/db` (#9)
 - 2026-12-29 — Alta con cuenta y membresía directas; disparadores y seeds de 0a-2 (#6)

@@ -53,7 +53,7 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 ### PP-PER-08 — Permisos y privacidad de las rutas de perfiles (aplazado de #9)
 - **Cubre**: CA-REG-05, CA-REG-06, CA-REG-11 · **Tipo**: Vitest + BD
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/routes.test.ts apps/server/test/privacy.int.test.ts apps/server/test/profiles.authz.int.test.ts`
-- **Resultado esperado**: salida 0; las rutas de perfiles están declaradas y con sonda; 403 a perfiles no activos, 404 a otro hospital, 403/404 al `platform_admin` sin membresía.
+- **Resultado esperado**: salida 0; las rutas de perfiles están declaradas y con sonda; 403 a perfiles no activos, 404 a otro hospital, 403/404 al `platform_admin` sin membresía ni hospital elegido (con uno elegido, solo lee `profile.list`, #27).
 
 ### PP-PER-09 — Cambiar nombre, apellidos y alias
 - **Cubre**: CA-PER-10 · **Tipo**: Vitest + BD

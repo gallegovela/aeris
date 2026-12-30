@@ -2,13 +2,15 @@
 
 Requisitos: [README](README.md) · Diseño: [design](design.md)
 
-> **Issue #27 (consulta de plataforma)**: a su PR se le aplican **PP-HOS-G1..G3, PP-HOS-06, 07, 09 y 10..18**, además de PP-AUT-41..43, PP-REG-06 y PP-REG-16. PP-HOS-01..05 y 08 son del alta y gestión de hospitales y de perfiles, que aún no existen.
+> **Issue #27 (consulta de plataforma)**: a su PR se le aplican **PP-HOS-G1..G3, PP-HOS-06, 07, 09 y 10..18**, además de PP-AUT-41..43, PP-REG-06, 07 y 16. PP-HOS-01..05 y 08 son del alta y gestión de hospitales y de perfiles, que aún no existen.
 
 ## Preparación
 
 1. `npm run test:stack:up` (workflow). PostgreSQL y Garage son los del servidor, en la red `gvinfra`.
 2. `npm run test:stack:run -- npm run db:migrate`
 3. `npm run test:stack:run -- npm run db:seed:test`
+
+En los casos con `-t`, Vitest sale con 0 aunque ningún nombre coincida: cada comando con `-t` (PP-HOS-12 a 17) solo vale si informa de **al menos 1 test superado**.
 
 ## Comprobaciones generales
 
@@ -20,9 +22,9 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 - **Pasos**: `npm run test:stack:run -- npm run lint`, `npm run test:stack:run -- npm run typecheck`, `npm run test:stack:run -- npm run build`, `npm run test:stack:run -- npm run check:specs`
 - **Resultado esperado**: los cuatro con salida 0.
 
-### PP-HOS-G3 — Tests unitarios y de integración
-- **Pasos**: `npm run test:stack:run -- npm test`, `npm run test:stack:run -- npm run test:integration`
-- **Resultado esperado**: salida 0 en ambos, sin tests omitidos.
+### PP-HOS-G3 — Tests unitarios, de integración y de extremo a extremo
+- **Pasos**: `npm run test:stack:run -- npm test`, `npm run test:stack:run -- npm run test:integration`, `npm run test:stack:run -- npm run e2e`
+- **Resultado esperado**: salida 0 en los tres, sin tests omitidos. El de extremo a extremo es la regresión de las pantallas actuales, que usan la sesión y `GET /api/me` (#27).
 
 ## Casos
 
@@ -102,7 +104,7 @@ me=await get("/api/me",c);
 const courses=(await get("/api/courses",c)).courses;
 const r1="/api/courses/"+courses.find((x)=>x.name==="R1").id;
 const students=(await get(r1+"/students",c)).students;
-console.log("B",me.hospital.slug,me.membership,courses.map((x)=>x.name).join(","),students.some((s)=>s.email==="residente1@valme.example"&&s.firstName));
+console.log("B",me.hospital.slug,me.membership,courses.map((x)=>x.name).join(","),students.find((s)=>s.email==="residente1@valme.example")?.firstName);
 const before=JSON.stringify([students,await get(r1+"/invitations",c)]);
 const post=(p,b,m="POST")=>api(p,{m,c,b}).then((r)=>r.status);
 const none="01900000-0000-7000-8000-000000000000";
@@ -115,7 +117,7 @@ await api("/api/auth/logout",{m:"POST",c});
 '
 ```
 
-- **Resultado esperado**, línea a línea: `A null null 0 403`; `B valme null R1,R2,R3,R4,R5 Nombre` (el último valor, el nombre del residente, no vacío); `C 403 403 403 403`; `D true 0`; `E 404 404`.
+- **Resultado esperado**, línea a línea: `A null null 0 403`; `B valme null R1,R2,R3,R4,R5 Nombre` (el último valor es el nombre ficticio que el seed pone al residente); `C 403 403 403 403`; `D true 0`; `E 404 404`.
 
 ### PP-HOS-12 — Ninguna escritura
 - **Cubre**: CA-HOS-12 · **Tipo**: Vitest + BD
@@ -160,8 +162,9 @@ await api("/api/auth/logout",{m:"POST",c});
 - **Pasos**:
   1. `npm run test:stack:run -- sh -c 'for k in "en solo lectura cualquier hospital activo" "Vista de residente" "Quiénes somos" "fecha de último acceso" "selector de hospital"; do grep "^| 2026-12-30 |.*| Responsable del proyecto |" requisites.md | grep -q -- "$k" || echo FALTA "$k"; done'`
   2. `npm run test:stack:run -- sh -c 'for k in "puede consultar, en solo lectura, cualquier hospital activo" "los administradores del hospital y el rol de plataforma"; do grep -q -- "$k" CLAUDE.md || echo FALTA "$k"; done; grep -n "no ve datos de negocio" CLAUDE.md || true'`
-  3. `npm run test:stack:run -- sh -c 'grep -c "El administrador de la plataforma puede consultar los datos" apps/web/public/condiciones.html'`
-- **Resultado esperado**: (1) y (2) sin salida; (3) `1`.
+  3. `npm run test:stack:run -- sh -c 'grep -c "El administrador de la plataforma puede consultar los datos" apps/web/public/condiciones.html; grep -c "Los tutores ven tu alias" apps/web/public/condiciones.html'`
+  4. `npm run test:stack:run -- sh -c 'grep -i "vista de residente" CLAUDE.md || true; grep -c "Los simulacros y los casos no afectan" CLAUDE.md'`
+- **Resultado esperado**: (1) y (2) sin salida; (3) `1` y `1`; (4) solo `1` (no queda ninguna mención de la vista de residente).
 
 ## Comprobaciones manuales
 
@@ -176,6 +179,7 @@ La hace el workflow.
 ## Historial de cambios
 
 - 2026-12-30 — Consulta de plataforma: PP-HOS-G2, G3 y 10..18; PP-HOS-08 queda para CA-HOS-11 (#27)
+- 2026-12-30 — Revisión del arquitecto: e2e en PP-HOS-G3, regla de `-t`, nombre en PP-HOS-11, tutores y `CLAUDE.md` en PP-HOS-18 (#27)
 - 2026-12-29 — `db:seed:test`, URL `aeris-web`, PP-HOS-01 (CA-HOS-01) y PP-HOS-09 en esquema vacío propio (#6)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — PP-HOS-05..08 (mínimo un administrador, plataforma) (#2)
