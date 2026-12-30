@@ -140,7 +140,7 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
 - **Resultado esperado**: salida 0, sin tests omitidos.
 
 ### PP-AUT-20 — Regresión de integración y de extremo a extremo
-- **Cubre**: CA-AUT-01..21 (configuración, arranque y portada) · **Tipo**: Vitest + BD + Playwright
+- **Cubre**: CA-AUT-01..27 (configuración, arranque y portada) · **Tipo**: Vitest + BD + Playwright
 - **Pasos**:
   1. `npm run test:stack:run -- npm run test:integration`
   2. `npm run test:stack:run -- npx playwright test` (todo, incluido `e2e/smoke.spec.ts`)
@@ -161,6 +161,60 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/src/config.test.ts scripts/env-templates.test.ts`
 - **Resultado esperado**: salida 0.
 
+### PP-AUT-24 — Registro de un envío aceptado
+- **Cubre**: CA-AUT-22 · **Tipo**: Vitest + BD + curl
+- **Precondiciones**: `db:seed:test`. `tutor@valme.example` solo lo usa este caso.
+- **Pasos**:
+  1. `npm run test:stack:run -- npx vitest run apps/server/test/mail-log.int.test.ts -t "aceptado"`
+  2. `npm run test:stack:run -- node -e "console.log(require('node:crypto').createHash('sha256').update('tutor@valme.example').digest('hex').slice(0,8))"` (huella)
+  3. `npm run test:stack:run -- curl -s -o /dev/null -w "%{http_code}" -X POST -H "x-real-ip: 192.0.2.24" -H "content-type: application/json" -d '{"email":"tutor@valme.example"}' http://aeris-web:3000/api/auth/magic-link`
+  4. `npm run test:stack:run -- sleep 5`
+  5. `npm run test:stack:logs -- web`
+- **Resultado esperado**: 1 → salida 0; 3 → `202`; 5 → con `"email":"<huella>"` hay, en orden, `"event":"mail.requested"`, `"mail.sending"` y `"mail.accepted"` con el **mismo** `requestId`; la última lleva `durationMs`, `messageId` y `response` que empieza por `250`. Ninguna línea dice «entregado».
+
+### PP-AUT-25 — Registro de un correo sin acceso
+- **Cubre**: CA-AUT-23 · **Tipo**: Vitest + BD + curl
+- **Pasos**:
+  1. `npm run test:stack:run -- npx vitest run apps/server/test/mail-log.int.test.ts -t "sin acceso"`
+  2. `npm run test:stack:run -- node -e "console.log(require('node:crypto').createHash('sha256').update('pp25-sin-acceso@example.org').digest('hex').slice(0,8))"`
+  3. `npm run test:stack:run -- curl -s -o /dev/null -w "%{http_code}" -X POST -H "x-real-ip: 192.0.2.25" -H "content-type: application/json" -d '{"email":"pp25-sin-acceso@example.org"}' http://aeris-web:3000/api/auth/magic-link`
+  4. `npm run test:stack:run -- sleep 5`
+  5. `npm run test:stack:logs -- web`
+- **Resultado esperado**: 1 → salida 0; 3 → `202`; 5 → con esa huella hay `mail.requested` y `mail.no_access` con el mismo `requestId`, y ninguna `mail.sending`.
+
+### PP-AUT-26 — Registro del límite superado
+- **Cubre**: CA-AUT-24 · **Tipo**: Vitest + BD + curl
+- **Pasos**:
+  1. `npm run test:stack:run -- npx vitest run apps/server/test/mail-log.int.test.ts -t "límite"`
+  2. `npm run test:stack:run -- node -e "console.log(require('node:crypto').createHash('sha256').update('pp26-limite@example.org').digest('hex').slice(0,8))"`
+  3. Seis veces: `npm run test:stack:run -- curl -s -o /dev/null -w "%{http_code}" -X POST -H "x-real-ip: 192.0.2.26" -H "content-type: application/json" -d '{"email":"pp26-limite@example.org"}' http://aeris-web:3000/api/auth/magic-link`
+  4. `npm run test:stack:logs -- web`
+- **Resultado esperado**: 1 → salida 0 (incluye «por correo» y «por IP»); 3 → cinco `202` y el sexto `429`; 4 → una línea `mail.rate_limited` con esa huella, `"limit":"correo"` y `"level":40`.
+
+### PP-AUT-27 — Fallo al enviar: fase y diagnóstico
+- **Cubre**: CA-AUT-25 · **Tipo**: Vitest + BD
+- **Pasos**:
+  1. `npm run test:stack:run -- npx vitest run apps/server/test/mail-log.int.test.ts -t "servidor inaccesible"`
+  2. `npm run test:stack:run -- npx vitest run apps/server/test/mail-log.int.test.ts -t "mensaje rechazado"`
+  3. `npm run test:stack:run -- npx vitest run apps/server/test/mail-log.int.test.ts -t "fallo antes de enviar"`
+- **Resultado esperado**: salida 0 en los tres; `mail.failed` con `stage` y `error.code`; en el rechazo, además `command` y `responseCode` 550.
+
+### PP-AUT-28 — El registro no lleva datos personales ni secretos
+- **Cubre**: CA-AUT-26 · **Tipo**: Vitest + revisión del registro
+- **Precondiciones**: ejecutar después de PP-AUT-24..26.
+- **Pasos**:
+  1. `npm run test:stack:run -- npx vitest run apps/server/src/auth/mail-log.test.ts`
+  2. `npm run test:stack:run -- npx vitest run apps/server/test/mail-log.int.test.ts -t "sin datos personales"`
+  3. `npm run test:stack:logs -- web`
+- **Resultado esperado**: 1 y 2 → salida 0; 3 → la salida no contiene `tutor@valme.example`, `pp25-sin-acceso@`, `pp26-limite@`, `/acceso/entrar#token=`, `#token=` ni `smtp://`.
+
+### PP-AUT-29 — Verificación del servidor de correo al arrancar
+- **Cubre**: CA-AUT-27 · **Tipo**: Vitest + BD (imagen `runtime`) + registro
+- **Pasos**:
+  1. `npm run test:stack:run -- npx vitest run apps/server/test/mail-startup.int.test.ts`
+  2. `npm run test:stack:logs -- web`
+- **Resultado esperado**: 1 → salida 0 (con servidor inaccesible: `mail.verify_failed` con `error.code` y `/api/health` 200); 2 → `mail.config` con `"host":"aeris-mailpit"`, `"port":1025`, `"secure":false`, `"hasCredentials":false`, `"appOrigin":"http://aeris-web:3000"`, y `mail.verify_ok`.
+
 ## Pruebas globales del módulo
 
 ## Comprobaciones manuales
@@ -168,6 +222,7 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
 - Aspecto del correo recibido y del flujo en un móvil real; abrir el enlace desde un correo corporativo con filtro antiphishing.
 - **Antes de fusionar**: el `.env` de producción tiene `SMTP_URL`, `MAIL_FROM` y `APP_URL` con `https`; el nginx del host tiene `proxy_set_header X-Real-IP $remote_addr;`.
 - Tras desplegar: pedir un enlace a un administrador real y comprobar que llega.
+- Tras desplegar (#16): en `docker compose -p aeris-prod logs app`, revisar `mail.config`, `mail.verify_ok` o `mail.verify_failed`, y las líneas de la huella de ese administrador.
 
 ## Limpieza
 
@@ -175,6 +230,7 @@ La hace el workflow.
 
 ## Historial de cambios
 
+- 2026-12-30 — PP-AUT-24..29 (registro del envío y verificación al arrancar); PP-AUT-20 ampliado (#16)
 - 2026-12-29 — Retirados PP-AUT-13 y 14; PP-AUT-02, 04, 12, 16 y 21 ajustados al modelo de inscripciones (#13)
 - 2026-12-29 — Revisión del arquitecto: PP-AUT-21..23; PP-AUT-02, 04, 08, 12 y 20 ajustados (#11)
 - 2026-12-29 — Plan de 1a: PP-AUT-G2..G5 y PP-AUT-12..20; PP-AUT-01, 03, 04, 07, 08 actualizados (#11)
