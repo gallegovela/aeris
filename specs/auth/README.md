@@ -14,7 +14,7 @@ Depende de: [rules-engine](../rules-engine/README.md) y el esquema de [plataform
 - RF-AUT-06 — Suspendido: sesión válida pero sin acceso a contenidos de ese hospital (#13).
 - RF-AUT-07 — Baja completa de un hospital = suspender la membresía + revocar la invitación de ese hospital + cerrar las sesiones de la cuenta en él (y las que no tienen hospital elegido). `auth` entrega la operación de revocar y cerrar; la suspensión y su pantalla son de [profiles](../profiles/README.md) (#11).
 - RF-AUT-08 — Límite de solicitudes de enlace (5/hora/correo, 20/hora/IP). La IP es la que añade el proxy del servidor, nunca una que pueda fijar el cliente.
-- RF-AUT-09 — **Hospital activo (Q9)**: la sesión lleva el hospital activo; con una sola membresía activa se elige sola (también si se crea con la sesión ya abierta, #11, #13); con varias, la sesión nace sin hospital y se elige (no se recuerda el último usado); cambiar de hospital emite una sesión nueva (`POST /api/session/switch`).
+- RF-AUT-09 — **Hospital activo (Q9)**: la sesión lleva el hospital activo; con una sola membresía activa se elige sola (también si se crea con la sesión ya abierta, #11, #13); con varias, la sesión nace sin hospital y se elige (no se recuerda el último usado); cambiar de hospital emite una sesión nueva (`POST /api/session/switch`). Con rol de plataforma se puede elegir además cualquier hospital activo (RF-AUT-26).
 - RF-AUT-10 — Sin hospital activo, los endpoints de negocio responden 409 `NoActiveHospital`.
 - RF-AUT-11 — **Canje con confirmación** (#11): el enlace abre una pantalla con un botón «Entrar»; solo ese botón gasta el token (`POST`). El token viaja en el fragmento de la URL y no llega a los registros.
 - ~~RF-AUT-12~~ (retirado #13: ya no hay solicitud ni rechazo).
@@ -31,6 +31,7 @@ Depende de: [rules-engine](../rules-engine/README.md) y el esquema de [plataform
 - RF-AUT-23 — **Protección del intercambio** (#19): `state` siempre; `nonce` y PKCE cuando el proveedor los admite; datos del intento en una cookie de 10 minutos que el navegador no puede alterar y que se borra en la vuelta (con el código de un solo uso del proveedor, impide repetirla). Una vuelta incorrecta, caducada, repetida o cancelada no crea sesión y devuelve a `/acceso` con un mensaje y la opción del enlace, sin el correo en la URL.
 - RF-AUT-24 — **Límite y registro** (#19): las rutas nuevas de la API tienen límite por IP. El registro de la aplicación no contiene correos, códigos, `state`, `nonce`, tokens ni secretos; para seguir un caso se usa la huella del correo (RF-AUT-18).
 - RF-AUT-25 — **Condiciones y privacidad** (#19): una página HTML estática en `/condiciones.html`, accesible sin sesión, enlazada desde el acceso y editable sin tocar el código de la aplicación. Es un borrador: los datos legales que no conocemos quedan marcados «[COMPLETAR: …]».
+- RF-AUT-26 — **Sesión de consulta de plataforma** (#27, [RF-HOS-09](../hospitals/README.md)): la sesión puede tener hospital activo sin membresía, solo para el rol de plataforma. El rol y el estado del hospital se comprueban en cada petición; si faltan, la sesión sin membresía deja de valer (401). `GET /api/me` ofrece a ese rol `platformHospitals` (hospitales activos que puede consultar), aparte de `memberships`, y con uno ajeno elegido devuelve `hospital` con `membership: null`.
 
 ## Criterios de aceptación
 
@@ -43,7 +44,7 @@ Depende de: [rules-engine](../rules-engine/README.md) y el esquema de [plataform
 - CA-AUT-07 — Dadas 6 solicitudes en una hora para el mismo correo, entonces la sexta da 429.
 - CA-AUT-08 — Dada una cuenta con membresías activas en dos hospitales, cuando entra, entonces la sesión no tiene hospital, `GET /api/me` devuelve `membership: null` y una ruta con acción de hospital da 409 `NoActiveHospital`; tras `POST /api/session/switch` al hospital A, el actor y `GET /api/me` son los de A.
 - CA-AUT-09 — Dada una sesión en el hospital A, cuando cambia al B, entonces la cookie anterior deja de valer (401) y la nueva trabaja en B.
-- CA-AUT-10 — Dado un `hospitalId` ajeno a las membresías activas de la cuenta, cuando pide cambiar a él, entonces 403 y la sesión no cambia.
+- CA-AUT-10 — Dado un `hospitalId` ajeno a las membresías activas de una cuenta sin rol de plataforma, cuando pide cambiar a él, entonces 403 y la sesión no cambia (#27).
 - CA-AUT-11 — Dada una baja completa en el hospital A de una cuenta con membresía también en B, cuando entra, entonces sigue con acceso a B y no a A.
 - CA-AUT-12 — Dado un enlace enviado, cuando algo solo abre la URL sin pulsar «Entrar», entonces el token sigue siendo válido (#11).
 - ~~CA-AUT-13~~ (retirado #13: cubierto por CA-CUR-02).
@@ -72,6 +73,8 @@ Depende de: [rules-engine](../rules-engine/README.md) y el esquema de [plataform
 - CA-AUT-36 — Dadas más solicitudes por hora desde una IP que las permitidas en una ruta nueva de la API, entonces se rechazan sin llamar al proveedor (#19).
 - CA-AUT-37 — Dado un visitante sin sesión, entonces puede abrir la página de condiciones desde la pantalla de acceso (#19).
 - CA-AUT-38 — Dado un proveedor caído, entonces la aplicación arranca, el enlace funciona, y un intento que falle al descubrir el proveedor o al canjear el código vuelve a `/acceso` con un mensaje (#19).
+- CA-AUT-39 — Dada una cuenta con rol de plataforma, cuando pide `GET /api/me`, entonces recibe en `platformHospitals` los hospitales activos (no los archivados); tras elegir uno del que no es miembro, `hospital` es ese, `membership` es `null` y `memberships` no lo incluye. Una cuenta sin el rol recibe la lista vacía (#27).
+- CA-AUT-40 — Dada una base con sesiones abiertas, con y sin hospital, cuando se aplica la migración, entonces se conservan y la base sigue impidiendo una membresía sin hospital, una de otro hospital o cuenta y un hospital inexistente (#27).
 
 ## [PENDIENTE]
 
@@ -92,6 +95,7 @@ SSO institucional del hospital, vincular o desvincular cuentas externas, rellena
 
 ## Historial de cambios
 
+- 2026-12-30 — Consulta de plataforma: RF-AUT-09 y CA-AUT-10 cambiados; RF-AUT-26, CA-AUT-39, 40 (#27)
 - 2026-12-30 — Acceso con Google y LinkedIn (ampliable) y página de condiciones: RF-AUT-20..25, CA-AUT-28..38, [PENDIENTE] de SSO actualizado (#19)
 - 2026-12-30 — Registro del envío de correos de acceso y verificación SMTP al arrancar: RF-AUT-18, 19 y CA-AUT-22..27 (#16)
 - 2026-12-29 — Sin elección de rol, cola de aprobación ni rechazo: retirados RF-AUT-03, 12, 13 y CA-AUT-13, 14; ajustados RF-AUT-01, 05, 06, 09, 14, 16 y CA-AUT-04, 16, 19 (#13)

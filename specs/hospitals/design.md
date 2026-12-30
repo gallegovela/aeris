@@ -35,7 +35,74 @@ Servicio `apps/server/src/hospitals/hospitals.service.ts`: `createHospital(input
 
 Seeds (0a-2, [plataforma](../plataforma/design.md) §Seed de producción y §Seed de pruebas): `db:seed` crea Valme con los administradores de `SEED_HOSPITAL_ADMINS` (un solo uso) y la cuenta de plataforma; `db:seed:test` carga los datos ficticios (hospital `prueba`, `multi@aeris.example`, contenido del piloto).
 
-El rol de plataforma **no accede a datos de negocio**: `PERMISSIONS` solo le concede `hospital.manage` y `platform.roles`; sin membresía no hay permisos de negocio.
+## Consulta de plataforma (#27)
+
+El rol de plataforma tiene `hospital.manage`, `platform.roles` y, **con un hospital elegido**, las lecturas de `PLATFORM_READS`. No hay membresías ficticias. Alternativas descartadas: «todo lo del administrador menos las escrituras» (una acción nueva quedaría abierta por olvido) y membresías de administrador (contarían como administradores, tendrían alias y podrían escribir).
+
+```mermaid
+sequenceDiagram
+  participant P as Administrador de plataforma
+  participant A as API
+  participant B as BD
+  P->>A: GET /api/me
+  A->>P: platformHospitals
+  P->>A: POST /api/session/switch {hospitalId}
+  A->>B: sesión nueva (hospital sí, membresía nula si no es miembro)
+  P->>A: GET /api/courses
+  A->>B: rol y hospital, comprobados en cada petición
+  A->>P: como un administrador del hospital
+  P->>A: POST /api/courses/{id}/invitations
+  A->>P: 403
+```
+
+| Pieza | Dónde |
+| --- | --- |
+| `PLATFORM_READS`, `Actor.platformView`, `readScope`, acción `course.read` | [rules-engine](../rules-engine/design.md) §Consulta de plataforma |
+| Sesión, cambio de hospital, `GET /api/me`, migración | [auth](../auth/design.md) §Consulta de plataforma |
+| Lecturas del panel del curso | [courses](../courses/design.md) §Consulta de plataforma |
+
+Sin interfaz: el selector y las pantallas son de una pieza posterior de #25. Las consultas no se auditan (fuera de alcance).
+
+### Documentación que cambia fuera de `specs/` (RF-HOS-10)
+
+El desarrollador copia estos textos sin modificarlos.
+
+**`requisites.md` §6**, cinco filas al final de la tabla:
+
+```markdown
+| 2026-12-30 | El administrador de plataforma consulta en solo lectura cualquier hospital activo y ve lo que ve su administrador, incluidos nombres y correos. La práctica privada sigue sin verla nadie. | `specs/hospitals`, `rules-engine`, `auth` (#25) | Responsable del proyecto |
+| 2026-12-30 | Se retira la «Vista de residente»: cada persona ve lo que corresponde a sus roles. | M19, `specs/layout` (#25) | Responsable del proyecto |
+| 2026-12-30 | `/` es la portada «Quiénes somos» y el campus empieza en Inicio, con un panel según el rol mayor (plataforma, administrador del hospital, tutor, residente). | M01, M03 (#25) | Responsable del proyecto |
+| 2026-12-30 | Se guarda la fecha de último acceso. | Paneles de inicio, RGPD (#25) | Responsable del proyecto |
+| 2026-12-30 | El menú lateral suma las opciones de todos los roles y el selector de hospital está arriba a la derecha. | M03, `specs/layout` (#25) | Responsable del proyecto |
+```
+
+**`CLAUDE.md`** §Reglas de negocio invariantes, sustituye dos viñetas enteras:
+
+```markdown
+- **Datos separados por hospital.** El correo define una cuenta única; rol, estado, curso y alias son de cada hospital. El rol de plataforma gestiona hospitales y puede consultar, en solo lectura, cualquier hospital activo como lo ve su administrador; por ese rol no modifica nada.
+```
+
+```markdown
+- **Alias único por hospital**, sin distinguir mayúsculas. Es el identificador en las vistas compartidas. El nombre real de los alumnos solo lo ven los administradores del hospital y el rol de plataforma; su correo, ellos y, en las invitaciones que haya creado, el tutor.
+```
+
+**`apps/web/public/condiciones.html`**, sección nueva antes de `<h2>Acceso con Google o LinkedIn</h2>`, con la indentación del fichero:
+
+```html
+<h2>Quién puede ver tus datos</h2>
+<ul>
+  <li>Los administradores de tu hospital ven tus datos de cuenta, perfil y formación.</li>
+  <li>
+    El administrador de la plataforma puede consultar los datos de cualquier hospital, incluidos
+    nombre, apellidos y correo, sin modificarlos.
+  </li>
+  <li>
+    Nadie más que tú ve tus respuestas, aciertos y fallos, marcas, notas de simulacro ni
+    decisiones en casos.
+  </li>
+</ul>
+```
 
 ## Pantallas
 
@@ -61,11 +128,33 @@ El rol de plataforma **no accede a datos de negocio**: `PERMISSIONS` solo le con
 | CA-HOS-06/07 | `last-admin.int.test.ts` | Vitest + BD |
 | CA-HOS-08 | `last-admin.concurrent.int.test.ts` (dos conexiones, `Promise.all`) | Vitest + BD |
 | CA-HOS-09 | `last-admin.trigger.int.test.ts` (SQL directo) | Vitest + BD |
-| CA-HOS-10 | `platform-no-business.int.test.ts` | Vitest + BD |
 | CA-HOS-11 | `platform-roles.int.test.ts` | Vitest + BD |
+| CA-HOS-10, 12, 14..17 (#27) | `apps/server/test/platform-view.int.test.ts` (§Tests de la consulta) | Vitest + BD + Mailpit |
+| CA-HOS-12, 13 | `apps/server/test/privacy.int.test.ts`, `packages/shared/src/permissions.test.ts` | Vitest |
+| Migración de `session` | `packages/db/src/session-migration.int.test.ts` | Vitest + BD |
+
+### Tests de la consulta (`platform-view.int.test.ts`, #27)
+
+Con `withAuth` y sesiones reales. Dos hospitales, cada uno con sus dos administradores; en A, además, un tutor, un residente y una invitación pendiente. La cuenta de plataforma se inserta en `platform_role_assignment`. Cada `it` contiene este texto:
+
+| `it` | Comprueba |
+| --- | --- |
+| «lo mismo que un administrador» | `GET /api/courses`, `…/students` y `…/invitations` de la plataforma son iguales a los de un administrador de A, salvo `withdrawable` (siempre `false`); hay nombre y correo; `/api/me` con `hospital` A, `membership: null` y `platformHospitals` |
+| «no modifica nada» | `POST …/invitations`, `DELETE …/invitations/{id}`, `POST …/enrollments` y `PATCH /api/me/profile` con `alias` → 403; las filas de `membership`, `enrollment`, `invitation`, `invitation_course`, `account` y `audit_event` son las mismas antes y después |
+| «otro hospital» | con A elegido, el curso de B → 404 en alumnos e invitaciones |
+| «sin hospital» | recién entrada, `hospital: null` y `GET /api/courses` y alumnos de A → 403 |
+| «sin rol de plataforma» | el tutor de A pide `switch` a B → 403 `NotAMember`, sin cookie nueva y sigue en A; la plataforma pide un hospital archivado o inexistente → 403 `NotAMember` |
+| «retirar el rol» | se borra la asignación: la siguiente petición de la sesión en A → 401 |
+| «retirar el rol siendo miembro» | tutor con rol de plataforma: se borra la asignación y ve solo sus cursos (200) |
+| «archivar el hospital» | `status='archived'` en A: la siguiente petición → 401 |
+| «miembro con rol menor» | tutor de R1 en A con rol de plataforma: `GET /api/courses` da los cinco; lee alumnos de R2 con nombres; invita en R1 (201) y en R2 recibe 404; en una invitación ajena de R1 `withdrawable: false` |
+| «no cuenta como miembro» | tras consultar A: ninguna `membership` de la cuenta, no aparece en alumnos, `/api/me` con `memberships: []`; `assertNotLastAdmin` sobre el único administrador activo que quede lanza `LastAdmin` |
+
+El ranking aún no existe: parte de `enrollment` y `membership`, que la consulta no crea.
 
 ## Historial de cambios
 
+- 2026-12-30 — Consulta de plataforma de solo lectura, textos de `requisites.md`, `CLAUDE.md` y condiciones, y tests (#27)
 - 2026-12-29 — `is_admin` e itinerario en el alta (#13)
 - 2026-12-29 — `assertNotLastAdmin` pasa a `packages/db` (#9)
 - 2026-12-29 — Alta con cuenta y membresía directas; disparadores y seeds de 0a-2 (#6)
