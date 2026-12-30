@@ -44,7 +44,7 @@ Alternativa descartada: Next.js + Prisma (propuesto en las skills genéricas). M
 | Tailwind CSS | 4.x | 4.3.5 | Estilos con design tokens (`@theme`) | web |
 | shadcn/ui (Radix UI, `class-variance-authority`, `lucide-react`) | CLI vigente | `@radix-ui/react-slot` 1.5.6, `class-variance-authority` 0.7.1, `lucide-react` 1.96.0 | Componentes accesibles (diálogos, pestañas, toasts) | web |
 | `react-hook-form` + `@hookform/resolvers` | 7.x / 5.x | 7.94.0 / 5.2.2 | Formularios con Zod | web |
-| `vite-plugin-pwa` | — | **después del piloto** (no se instala en L0) | PWA instalable; el modo sin conexión está fuera del piloto y ningún requisito lo pide aún | web |
+| `vite-plugin-pwa` | — | **pendiente sin priorizar** (no se instala en L0) | PWA instalable; ningún requisito pide aún el modo sin conexión | web |
 | Fuentes Lora e Inter (`@fontsource-variable/*`) | 5.x | Lora 5.3.1, Inter 5.3.2 | Tipografías autoalojadas | web |
 | Vitest | la única versión que declare compatible Vite 7 (se fija en SP-01) | 5.1.2 | Unitarios e integración con BD real | todos |
 | Playwright | 1.5x | `@playwright/test` 1.59.1 | e2e (incluye viewport móvil) | todos |
@@ -102,6 +102,7 @@ Notas de SP-01:
 
 ## Historial de cambios
 
+- 2026-12-30 — `vite-plugin-pwa` pasa a pendiente sin priorizar (#21)
 - 2026-12-29 — Resultado R-SP-04 y recuento de integración de R-SP-03 (#4)
 - 2026-12-29 — PostgreSQL 18 (probada 18.7) y Garage 2.5.0; `pg_dump`/`pg_restore` 18 o superior (#4)
 - 2026-12-28 — Resultados R-SP-03, 05 y 06 y versión de PostgreSQL (#4)
