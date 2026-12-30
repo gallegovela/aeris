@@ -73,7 +73,7 @@ Todo lo demás es agregable. Logros y justificantes los ven el titular y el equi
 
 ## Invariantes por hospital
 
-| Invariante (`CLAUDE.md`, redacción nueva) | Implementación |
+| Invariante (`CLAUDE.md`) | Implementación |
 | --- | --- |
 | Mínimo un administrador activo por hospital (Q11) | Tres capas: (1) servicio: transacción con `SELECT … FOR UPDATE` sobre las filas `is_admin and status='active'` del hospital antes de suspender, cambiar rol o dar de baja; (2) BD: disparadores diferidos sobre `membership` y `hospital` que bloquean la fila del hospital y exigen ≥ 1 admin activo en hospitales `active` ([design](design.md) §Disparador); (3) el alta del hospital crea su primer admin en la misma transacción |
 | Administradores fuera del ranking | el ranking parte de `enrollment.role='resident'` con membresía `active`; un administrador no puede ser residente |
@@ -90,6 +90,7 @@ Todo lo demás es agregable. Logros y justificantes los ven el titular y el equi
 
 ## Historial de cambios
 
+- 2026-12-30 — Las invariantes ya son las de `CLAUDE.md` (#21)
 - 2026-12-29 — Itinerario, curso, inscripción e `invitation_course`; `is_admin` sustituye a `membership.role`; módulo y baremo por itinerario (#13)
 - 2026-12-29 — `PrivateScope` y `PERMISSIONS` según el diseño de 0b (#9)
 - 2026-12-29 — Cierre del modelo para la migración inicial: columnas, restricciones y FK compuestas de todas las tablas; `hospital_id` en todas las de negocio; huecos `question.position`, `image_url`, `title`/`reference_option` de casos, `attempt`/`attempt_item`, `session.created_at`, `invitation.created_by` nulo, `question_confirmation.id`, `module_link.position`; sin `citext` ni `enum` (#6)

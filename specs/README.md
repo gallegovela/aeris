@@ -19,7 +19,7 @@ Estados: `borrador` → `requisitos listos` → `diseñado` → `en desarrollo` 
 | [landing](landing/README.md) | POR | M01 Portada pública | 2 Identidad | borrador |
 | [modules](modules/README.md) | MOD | M04 Catálogo + M05 Configuración + M06 Ficha | 3 Contenido | borrador |
 | [question-bank](question-bank/README.md) | BNK | M10 Banco de preguntas (CSV, versiones) | 3 Contenido | borrador |
-| [library](library/README.md) | BIB | M11 Biblioteca (solo enlaces en el piloto) | 3 Contenido | borrador |
+| [library](library/README.md) | BIB | M11 Biblioteca (solo enlaces por ahora) | 3 Contenido | borrador |
 | [practice](practice/README.md) | PRA | M07 Estudio guiado + M08 Simulacros (motor común) | 4 Residente | borrador |
 | [clinical-cases](clinical-cases/README.md) | CAS | M09 Casos clínicos | 4 Residente | borrador |
 | [tracking](tracking/README.md) | SEG | M12 Mi progreso + M13 Seguimiento docente | 5 Seguimiento | borrador |
@@ -37,10 +37,11 @@ La carpeta de un módulo se resuelve por la etiqueta del issue: `module:platafor
 - [`stack.md`](plataforma/stack.md): librerías, versiones y spike de compatibilidad.
 - [`data-model.md`](plataforma/data-model.md): modelo de datos completo.
 - [`lines.md`](plataforma/lines.md): líneas de implementación paralelas.
-- [`design.md`](plataforma/design.md): arquitectura, despliegue, seguridad, RGPD, fechas, propuesta para `CLAUDE.md`.
+- [`design.md`](plataforma/design.md): arquitectura, despliegue, seguridad, RGPD, fechas, producción y texto de `CLAUDE.md`.
 
 ## Historial de cambios
 
+- 2026-12-30 — `plataforma`: paso a producción y actualización de `CLAUDE.md` (RF-PLAT-29, CA-PLAT-24..28, PP-PLAT-34..39); «Fuera del piloto» en las specs de módulo significa ya «pendiente sin priorizar» (#21)
 - 2026-12-29 — `courses`: módulo nuevo (modelo Hospital → Itinerario → Curso → Inscripción); ajustes en `plataforma`, `rules-engine`, `auth`, `hospitals`, `profiles`, `modules`, `tracking`, `achievements`, `ranking`, `landing` y `layout` (#13)
 - 2026-12-29 — `auth`: diseño de 1a (RF-AUT-11..15, CA-AUT-12..18, PP-AUT-12..20); ajustes en `plataforma` y `profiles` (#11)
 - 2026-12-29 — `rules-engine`: diseño de 0b (RF-REG-12, CA-REG-15, PP-REG-13..15); orden de L0/L1 y ajustes en `plataforma`, `hospitals`, `auth`, `layout`, `profiles` y `practice` (#9)

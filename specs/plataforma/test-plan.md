@@ -6,6 +6,12 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 >
 > **No ejecutables en esta PR** (se marcan ⏭️ «no ejecutable en esta PR»; no cuentan como superado ni como fallo): SP-01..06 de [stack.md](stack.md) y PP-PLAT-07. Se ejecutan en L0a.
 
+> **Issue #21 (producción, solo documentación)**: a su PR se le aplican **PP-PLAT-G1 y PP-PLAT-34..39** y, como regresión, **PP-PLAT-03 (solo los pasos 1, 2 y 4, con los tres comandos siguientes)**. Los demás casos no aplican.
+>
+> 1. `npm run test:stack:run -- grep -c "hospital_id" specs/plataforma/data-model.md` → 10 o más.
+> 2. `npm run test:stack:run -- sh -c 'sed -n "/^## Invariantes por hospital/,/^## Preguntas retiradas/p" specs/plataforma/data-model.md | grep -c "^| "'` → `10`.
+> 3. `npm run test:stack:run -- grep -c "membership" specs/plataforma/data-model.md` → 10 o más.
+
 > **Issue #6 (0a-2)**: a su PR se le aplican **PP-PLAT-G1, PP-PLAT-24..33** y, como regresión, **PP-PLAT-11, 12, 14, 15, 17, 19, 20 y 22**. PP-PLAT-07 pasa a la pieza 0f (⏭️).
 
 > **Issue #4 (0a-1)**: a la PR del esqueleto se le aplican **PP-PLAT-G1, PP-PLAT-11..23**. Los casos documentales PP-PLAT-01..06 y 08..10 eran de la PR de #2 y **no aplican**; PP-PLAT-07 tampoco (⏭️).
@@ -71,12 +77,7 @@ El contenedor `tests` no monta el repositorio: copia el árbol al construirse. T
 - **Pasos**: `grep -ni "cambio de hora\|año natural\|madridYear\|due == start\|no_pace" specs/plataforma/design.md`
 - **Resultado esperado**: aparecen líneas para los cuatro conceptos, con comportamiento definido: `Cambio de hora`, `Año natural` o `madridYear`, `due == start` y `no_pace`. Si falta alguno, el caso falla. Los tests reales son PP-REG-01..04.
 
-### PP-PLAT-06 — Demo del piloto y exclusiones (CA-PLAT-06)
-
-- **Cubre**: CA-PLAT-06
-- **Tipo**: documental
-- **Pasos**: `grep -n "Fuera del piloto" specs/plataforma/design.md`
-- **Resultado esperado**: la sección menciona campana, Biblioteca con ficheros e histórico.
+### ~~PP-PLAT-06 — Demo del piloto y exclusiones~~ (retirado #21: ya no hay piloto; sustituido por PP-PLAT-37)
 
 ### PP-PLAT-07 — Restauración de copia (RF-PLAT-03)
 
@@ -324,8 +325,60 @@ El contenedor `tests` no monta el repositorio: copia el árbol al construirse. T
 - **Pasos**: `npm run test:stack:run -- npm run lint`; `npm run test:stack:run -- npm run typecheck`; `npm run test:stack:run -- npm test`; `npm run test:stack:run -- npm run test:integration`; `npm run test:stack:run -- npm run check:versions`
 - **Resultado esperado**: los cinco salen 0; `test:integration` sin omitidos.
 
+### PP-PLAT-34 — `CLAUDE.md` actualizado (CA-PLAT-24, #21)
+
+- **Cubre**: CA-PLAT-24
+- **Tipo**: automático
+- **Pasos**:
+  1. `npm run test:stack:run -- grep -niE "exactamente dos|Por decidir con el usuario|todavía no es un repositorio|inicializarlo" CLAUDE.md`
+  2. `npm run test:stack:run -- sh -c 'for k in "## Modo producción" "Google y LinkedIn" "no hay registro público" "Mínimo un administrador activo por hospital" "## Stack y comandos" "El repositorio está en GitHub"; do grep -q -- "$k" CLAUDE.md || echo FALTA "$k"; done'`
+- **Resultado esperado**: (1) no imprime nada (salida 1 de `grep`); (2) sale 0 sin ninguna línea `FALTA`.
+
+### PP-PLAT-35 — Comandos de `CLAUDE.md` en `package.json` (CA-PLAT-25, #21)
+
+- **Cubre**: CA-PLAT-25
+- **Tipo**: automático
+- **Pasos**: `npm run test:stack:run -- node -e 'const s=require("./package.json").scripts;const t=require("fs").readFileSync("CLAUDE.md","utf8");const n=[...t.matchAll(/npm run ([a-z0-9:_-]+)/g)].map(m=>m[1]);if(t.includes("npm test"))n.push("test");const bad=n.filter(x=>!s[x]);const npx=t.match(/npx /g);console.log("citados",n.length,"faltan",bad.join(","),"npx",npx?npx.length:0);process.exit(bad.length||npx||n.length<15?1:0)'`
+- **Resultado esperado**: sale 0; imprime `citados <n>` con n ≥ 15, `faltan` vacío y `npx 0`.
+
+### PP-PLAT-36 — Decisiones en `requisites.md` §6 (CA-PLAT-26, #21)
+
+- **Cubre**: CA-PLAT-26
+- **Tipo**: automático
+- **Pasos**:
+  1. `npm run test:stack:run -- sh -c 'for k in "Fin del piloto" "modo producción" "Google y LinkedIn" "No se restringen correos" "No hay registro público" "se crea el usuario" "le asigna el alias" "primer acceso" "panel de cada curso" "Página de condiciones en HTML" "no son prioritarias"; do grep "^| 2026-12-30 |.*| Responsable del proyecto |" requisites.md | grep -q -- "$k" || echo FALTA "$k"; done'`
+  2. `npm run test:stack:run -- grep -n "^| 2026-12.*Mínimo un administrador activo por hospital" requisites.md`
+  3. `git diff origin/main...HEAD -- requisites.md`
+- **Resultado esperado**: (1) sale 0 sin ninguna línea `FALTA`; (2) sale 0 con una línea; (3) solo añade filas a la tabla de §6 (ninguna línea eliminada).
+
+### PP-PLAT-37 — Specs de plataforma sin piloto y pendientes de producción (CA-PLAT-27, #21)
+
+- **Cubre**: CA-PLAT-27 (y CA-PLAT-06)
+- **Tipo**: automático
+- **Pasos**:
+  1. `npm run test:stack:run -- sh -c 'for f in specs/plataforma/README.md specs/plataforma/design.md specs/plataforma/stack.md specs/plataforma/data-model.md specs/plataforma/lines.md; do sed "/^## Historial de cambios/,\$d" $f | grep -i "piloto" | grep -viE "sustituid|«el piloto»|sin piloto|fin del piloto|no hay piloto|Fuera del piloto»" | sed "s|^|$f: |"; done'`
+  2. `npm run test:stack:run -- sh -c 'sed -n "/^## Producción/,/^## .CLAUDE.md/p" specs/plataforma/design.md | grep -E "^\| (Copias de seguridad|CI en las PR|RGPD)"'`
+  3. `npm run test:stack:run -- grep -nE "^\| Terceros de acceso: (Google|LinkedIn) .*Validación del DPD pendiente" specs/plataforma/design.md`
+  4. `npm run test:stack:run -- grep -n "Pendiente sin priorizar\*\*" specs/plataforma/design.md`
+- **Resultado esperado**: (1) no imprime nada (las únicas menciones que quedan son decisiones sustituidas, el fin del piloto y la constatación de que no hay piloto); (2) tres líneas; (3) dos líneas; (4) al menos una línea que nombra campana, Biblioteca, histórico de trimestres y exportación.
+
+### PP-PLAT-38 — `check:specs` (CA-PLAT-28, #21)
+
+- **Cubre**: CA-PLAT-28
+- **Tipo**: automático
+- **Pasos**: `npm run test:stack:run -- npm run check:specs`
+- **Resultado esperado**: sale 0 e imprime `OK: 17 módulos`.
+
+### PP-PLAT-39 — Solo documentación (RF-PLAT-29, #21)
+
+- **Cubre**: RF-PLAT-29
+- **Tipo**: automático
+- **Pasos**: `git diff --name-only origin/main...HEAD`
+- **Resultado esperado**: solo aparecen `CLAUDE.md`, `requisites.md` y ficheros bajo `specs/` (ni código ni `aeris.md`, `Guia_modulos_AERIS.md`, `diseño/` u `original/`).
+
 ## Comprobaciones manuales
 
+- (#21) El responsable lee el `CLAUDE.md` nuevo y las filas de `requisites.md` §6 y confirma que recogen sus decisiones.
 - (#6) Dos stacks a la vez en el mismo servidor (dos *worktrees* con `COMPOSE_PROJECT_NAME` distinto, uno con una migración de más): ambos pasan `test:integration` y, tras los dos `down`, no queda ninguno de sus esquemas `t_…`. Lo ejecuta el programador y lo anota en la PR.
 - (#6) **Antes de fusionar** (fusionar despliega y la aplicación migra al arrancar; sin permisos, producción queda caída): el responsable concede al usuario de producción `CREATE` sobre su BD y, si no es el propietario, `USAGE, CREATE` sobre `public`. La PR lo avisa en su descripción. Después del despliegue: ejecutar una vez, en el servidor, `docker exec -e SEED_HOSPITAL_ADMINS=<correos> aeris-prod-app-1 npm run db:seed`.
 - PostgreSQL de producción es la versión 18 (`SHOW server_version` en la BD de producción, por el responsable) y el host de copias tiene `pg_dump` y `pg_restore` 18 o superior.
@@ -341,6 +394,8 @@ Ninguna a mano: `test:stack:down` (workflow) borra el esquema de la ejecución; 
 
 ## Historial de cambios
 
+- 2026-12-30 — Revisión del arquitecto: comandos ejecutables para la regresión de PP-PLAT-03 y PP-PLAT-37 sin la exclusión `aviso` (#21)
+- 2026-12-30 — PP-PLAT-34..39 (CA-PLAT-24..28, RF-PLAT-29); retirado PP-PLAT-06 (#21)
 - 2026-12-29 — PP-PLAT-01, 03, 11, 25 y 26 ajustados a inscripciones y migraciones `0002`–`0004` (#13)
 - 2026-12-29 — Revisión del arquitecto: PP-PLAT-32 (b), PP-PLAT-31 (redes por servicio), PP-PLAT-14 en la regresión y permisos de producción antes de fusionar (#6)
 - 2026-12-29 — PP-PLAT-24..33 (CA-PLAT-17..23); URL `aeris-web`/`aeris-mailpit` en PP-PLAT-17 y 19; PP-PLAT-07 pasa a 0f (#6)
