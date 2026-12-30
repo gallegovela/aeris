@@ -6,6 +6,7 @@ import {
   createSession,
   deleteSession,
   findAccount,
+  findActiveHospital,
   findCourses,
   findMembership,
   findMemberships,
@@ -123,6 +124,24 @@ export async function logout(deps: AuthDeps, sessionToken: string | undefined): 
   if (sessionToken) await deleteSession(deps.db, hashToken(sessionToken));
 }
 
+/** El hospital al que se puede cambiar: el rol de plataforma, a cualquiera activo. */
+async function switchTarget(
+  db: AuthDeps["db"],
+  actor: Actor,
+  hospitalId: string,
+): Promise<{ hospitalId: string; membershipId: string | null }> {
+  const member = (await findMemberships(db, actor.accountId)).find(
+    (m) => m.hospitalId === hospitalId,
+  );
+  if (actor.platformRoles.includes("platform_admin")) {
+    if (await findActiveHospital(db, hospitalId)) {
+      return { hospitalId, membershipId: member?.id ?? null };
+    }
+  }
+  if (member?.status !== "active") throw new DomainError("NotAMember");
+  return { hospitalId, membershipId: member.id };
+}
+
 /** Emite una sesión nueva en otro hospital y borra la anterior (RF-AUT-09). */
 export async function switchHospital(
   deps: AuthDeps,
@@ -130,10 +149,7 @@ export async function switchHospital(
   sessionToken: string | undefined,
   hospitalId: string,
 ): Promise<string> {
-  const target = (await findMemberships(deps.db, actor.accountId)).find(
-    (m) => m.hospitalId === hospitalId && m.status === "active",
-  );
-  if (!target) throw new DomainError("NotAMember");
+  const target = await switchTarget(deps.db, actor, hospitalId);
   if (!sessionToken) throw new DomainError("Unauthenticated");
 
   const now = deps.now();
@@ -147,7 +163,7 @@ export async function switchHospital(
     await createSession(tx, {
       idHash: created.hash,
       accountId: actor.accountId,
-      active: { hospitalId: target.hospitalId, membershipId: target.id },
+      active: target,
       // Se conserva: cambiar de hospital no alarga el tope de 30 días.
       createdAt: previous.createdAt,
       expiresAt: sessionExpiry(previous.createdAt, now),

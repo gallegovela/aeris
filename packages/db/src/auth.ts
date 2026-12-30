@@ -166,6 +166,33 @@ export async function findMemberships(db: Db, accountId: string): Promise<Member
   return rows as MembershipRecord[];
 }
 
+export interface HospitalRef {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+const hospitalRef = { id: hospital.id, name: hospital.name, slug: hospital.slug };
+
+/** Los que puede consultar el rol de plataforma. */
+export async function listActiveHospitals(db: Db): Promise<HospitalRef[]> {
+  return db
+    .select(hospitalRef)
+    .from(hospital)
+    .where(eq(hospital.status, "active"))
+    .orderBy(asc(hospital.name), asc(hospital.id));
+}
+
+/** `null` si no existe o está archivado. */
+export async function findActiveHospital(db: Db, hospitalId: string): Promise<HospitalRef | null> {
+  if (!UUID.test(hospitalId)) return null;
+  const [row] = await db
+    .select(hospitalRef)
+    .from(hospital)
+    .where(and(eq(hospital.id, hospitalId), eq(hospital.status, "active")));
+  return row ?? null;
+}
+
 export async function findPlatformRoles(db: Db, accountId: string): Promise<"platform_admin"[]> {
   if (!UUID.test(accountId)) return [];
   const rows = await db
@@ -325,7 +352,8 @@ export async function createSession(
   input: {
     idHash: string;
     accountId: string;
-    active: { hospitalId: string; membershipId: string } | null;
+    /** `membershipId: null`: consulta de plataforma sin ser miembro. */
+    active: { hospitalId: string; membershipId: string | null } | null;
     createdAt: Date;
     expiresAt: Date;
     lastSeenAt: Date;
