@@ -197,7 +197,7 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
   1. `npm run test:stack:run -- npx vitest run apps/server/test/mail-log.int.test.ts -t "servidor inaccesible"`
   2. `npm run test:stack:run -- npx vitest run apps/server/test/mail-log.int.test.ts -t "mensaje rechazado"`
   3. `npm run test:stack:run -- npx vitest run apps/server/test/mail-log.int.test.ts -t "fallo antes de enviar"`
-- **Resultado esperado**: salida 0 en los tres; `mail.failed` con `stage` y `error.code`; en el rechazo, además `command` y `responseCode` 550.
+- **Resultado esperado**: salida 0 en los tres; `mail.failed` con `stage` y `error.code`; en el rechazo, además `command` y `responseCode` 550; en «fallo antes de enviar» (tabla `magic_link` renombrada en el esquema temporal), `stage` «guardar enlace» y `code` `42P01`, sin la dirección ni el hash del token.
 
 ### PP-AUT-28 — El registro no lleva datos personales ni secretos
 - **Cubre**: CA-AUT-26 · **Tipo**: Vitest + revisión del registro
@@ -213,7 +213,7 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
 - **Pasos**:
   1. `npm run test:stack:run -- npx vitest run apps/server/test/mail-startup.int.test.ts`
   2. `npm run test:stack:logs -- web`
-- **Resultado esperado**: 1 → salida 0 (con servidor inaccesible: `mail.verify_failed` con `error.code` y `/api/health` 200); 2 → `mail.config` con `"host":"aeris-mailpit"`, `"port":1025`, `"secure":false`, `"hasCredentials":false`, `"appOrigin":"http://aeris-web:3000"`, y `mail.verify_ok`.
+- **Resultado esperado**: 1 → salida 0 (con servidor inaccesible: `mail.verify_failed` con `error.code` y `/api/health` 200); 2 → `mail.config` con `"host":"aeris-mailpit"`, `"port":1025`, `"secure":false`, `"hasCredentials":false`, `"appOrigin":"http://aeris-web:3000"`, y `mail.verify_ok`. Si aparece `mail.verify_failed`, comprobar antes que `aeris-mailpit` estaba arrancado (`web` no lo espera) y reiniciar `web` antes de darlo por un defecto.
 
 ## Pruebas globales del módulo
 
@@ -230,6 +230,7 @@ La hace el workflow.
 
 ## Historial de cambios
 
+- 2026-12-30 — Revisión del arquitecto: PP-AUT-27 precisado y nota en PP-AUT-29 (#16)
 - 2026-12-30 — PP-AUT-24..29 (registro del envío y verificación al arrancar); PP-AUT-20 ampliado (#16)
 - 2026-12-29 — Retirados PP-AUT-13 y 14; PP-AUT-02, 04, 12, 16 y 21 ajustados al modelo de inscripciones (#13)
 - 2026-12-29 — Revisión del arquitecto: PP-AUT-21..23; PP-AUT-02, 04, 08, 12 y 20 ajustados (#11)
