@@ -222,8 +222,10 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
 
 ### PP-AUT-31 — Miembro activo con Google o LinkedIn
 - **Cubre**: CA-AUT-29 · **Tipo**: Vitest + BD (proveedor simulado)
-- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/oidc.int.test.ts -t "miembro activo"`
-- **Resultado esperado**: salida 0.
+- **Pasos**:
+  1. `npm run test:stack:run -- npx vitest run apps/server/test/oidc.int.test.ts -t "miembro activo"`
+  2. `npm run test:stack:run -- npx vitest run apps/server/test/oidc.int.test.ts -t "descubrimiento en subruta"`
+- **Resultado esperado**: salida 0 en ambos (el segundo, con la forma de LinkedIn: documento bajo `/oauth` que declara otro emisor).
 
 ### PP-AUT-32 — Correo sin acceso con un proveedor
 - **Cubre**: CA-AUT-30 · **Tipo**: Vitest + BD
@@ -243,14 +245,15 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
 - **Resultado esperado**: salida 0 en ambos.
 
 ### PP-AUT-35 — Sin credenciales (aplicación arrancada)
-- **Cubre**: CA-AUT-33 · **Tipo**: curl + Vitest (imagen `runtime`)
+- **Cubre**: CA-AUT-33 · **Tipo**: curl + Vitest (imagen `runtime`) + Playwright
 - **Pasos**:
   1. `npm run test:stack:run -- curl -fsS http://aeris-web:3000/api/auth/providers`
   2. `npm run test:stack:run -- curl -s -o /dev/null -w "%{http_code}" http://aeris-web:3000/api/auth/oidc/google/start`
   3. `npm run test:stack:run -- curl -s -o /dev/null -w "%{http_code}" http://aeris-web:3000/api/auth/oidc/linkedin/callback`
   4. `npm run test:stack:run -- npx vitest run apps/server/src/config.test.ts -t "sin credenciales"`
   5. `npm run test:stack:run -- npx vitest run apps/server/test/oidc-startup.int.test.ts`
-- **Resultado esperado**: 1 → `{"providers":[]}`; 2 y 3 → `404`; 4 y 5 → salida 0 (con solo las credenciales de Google la imagen `runtime` arranca, `/api/health` da 200, lista solo `google` y LinkedIn da 404).
+  6. `npm run test:stack:run -- npx playwright test e2e/sso.spec.ts -g "sin proveedores"`
+- **Resultado esperado**: 1 → `{"providers":[]}`; 2 y 3 → `404`; 4 y 5 → salida 0 (con solo las credenciales de Google la imagen `runtime` arranca, `/api/health` da 200, lista solo `google` y LinkedIn da 404); 6 → salida 0 (en `/acceso` está el formulario de correo y ningún «Continuar con»).
 
 ### PP-AUT-36 — Proveedor añadido por configuración, de principio a fin
 - **Cubre**: CA-AUT-34, CA-AUT-28 · **Tipo**: Vitest + Playwright
@@ -278,7 +281,7 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
 - **Pasos**:
   1. `npm run test:stack:run -- curl -fsS -D - http://aeris-web:3000/condiciones.html`
   2. `npm run test:stack:run -- npx playwright test e2e/sso.spec.ts -g "condiciones"`
-- **Resultado esperado**: 1 → `200`, `content-type` `text/html` y el texto contiene `Condiciones y privacidad`, `Responsable del tratamiento` y `Acceso con Google o LinkedIn` (no es el `index.html` de la aplicación: sin `id="root"`); 2 → salida 0.
+- **Resultado esperado**: 1 → `200`, `content-type` `text/html` y el texto contiene `Condiciones y privacidad`, `Responsable del tratamiento`, `nombre y apellidos`, `Encargados del tratamiento`, `[COMPLETAR: proveedor del servidor]`, `[COMPLETAR: proveedor del correo]` y `Acceso con Google o LinkedIn` (no es el `index.html` de la aplicación: sin `id="root"`); 2 → salida 0.
 
 ### PP-AUT-40 — Proveedor caído
 - **Cubre**: CA-AUT-38 · **Tipo**: Vitest + BD + Mailpit
@@ -295,7 +298,8 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
 - Tras desplegar (#16): en `docker compose -p aeris-prod logs app`, revisar `mail.config`, `mail.verify_ok` o `mail.verify_failed`, y las líneas de la huella de ese administrador.
 
 - **Antes de usar Google o LinkedIn en producción** (#19): aplicaciones creadas con las direcciones de retorno de [design](design.md) §Aplicación y configuración; las variables `OIDC_*` en el `.env` de producción; textos «[COMPLETAR: …]» de `condiciones.html` rellenados y validados por el delegado de protección de datos; conviene que el nginx del host no registre la consulta de `/api/auth/oidc/`.
-- **Tras desplegar** (#19): un acceso real con Google y otro con LinkedIn, y uno cancelado. No verificado en diseño: emisor, permisos, PKCE, `nonce` y `email_verified` de LinkedIn, y los requisitos de publicación de ambos. Si LinkedIn falla, revisar `sso.failed` en `docker compose -p aeris-prod logs app`.
+- **Antes de usar LinkedIn en producción** (#19): `curl -fsS https://www.linkedin.com/oauth/.well-known/openid-configuration` y comprobar que `issuer` es `https://www.linkedin.com`; si no, ajustar la entrada `linkedin` de `providers.ts`.
+- **Tras desplegar** (#19): un acceso real con Google y otro con LinkedIn, y uno cancelado. No verificado: que el comportamiento real de LinkedIn coincida con su documentación, y los requisitos de publicación de ambos. Si LinkedIn falla, revisar `sso.failed` en `docker compose -p aeris-prod logs app`.
 - Aspecto de la pantalla de acceso y de las condiciones a 390 px.
 
 ## Limpieza
@@ -304,6 +308,7 @@ La hace el workflow.
 
 ## Historial de cambios
 
+- 2026-12-30 — Revisión del arquitecto: PP-AUT-31, 35 y 39 ampliados y consulta del documento de LinkedIn (#19)
 - 2026-12-30 — PP-AUT-30..40 (Google, LinkedIn, proveedor simulado y condiciones) y comprobaciones manuales (#19)
 - 2026-12-30 — Revisión del arquitecto: PP-AUT-27 precisado y nota en PP-AUT-29 (#16)
 - 2026-12-30 — PP-AUT-24..29 (registro del envío y verificación al arrancar); PP-AUT-20 ampliado (#16)

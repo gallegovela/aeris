@@ -28,7 +28,7 @@ Depende de: [rules-engine](../rules-engine/README.md) y el esquema de [plataform
 - RF-AUT-20 — **Acceso con proveedores externos** (#19): además del enlace por correo, la pantalla de acceso ofrece «Continuar con Google» y «Continuar con LinkedIn». El intercambio (OpenID Connect, código de autorización) lo hace el servidor: ni el secreto ni los tokens llegan al navegador y no se cargan scripts de terceros. Se pueden añadir proveedores sin cambiar el modelo de datos: uno OpenID Connect es una entrada de configuración más sus credenciales; otro tipo, un adaptador que entregue un correo verificado.
 - RF-AUT-21 — **Misma regla de acceso y sesión que el enlace** (#19): entra quien recibiría el enlace (RF-AUT-01, 16), con la misma sesión y el mismo hospital activo (RF-AUT-09). Sin registro público y sin restringir dominios. Solo cuenta el correo que el proveedor marca **explícitamente** como verificado, comparado sin distinguir mayúsculas. No se guarda la cuenta externa, ni nombre, foto ni tokens (sin migraciones).
 - RF-AUT-22 — **Activación por configuración** (#19): un proveedor está activo solo si tiene identificador y secreto. Inactivo no tiene botón ni rutas. Ni la falta de credenciales ni un proveedor caído impiden arrancar la aplicación o usar el enlace.
-- RF-AUT-23 — **Protección del intercambio** (#19): `state` siempre; `nonce` y PKCE cuando el proveedor los admite; datos del intento en una cookie de 10 minutos, de un solo uso y que el navegador no puede alterar. Una vuelta incorrecta, caducada, repetida o cancelada no crea sesión y devuelve a `/acceso` con un mensaje y la opción del enlace, sin el correo en la URL.
+- RF-AUT-23 — **Protección del intercambio** (#19): `state` siempre; `nonce` y PKCE cuando el proveedor los admite; datos del intento en una cookie de 10 minutos que el navegador no puede alterar y que se borra en la vuelta (con el código de un solo uso del proveedor, impide repetirla). Una vuelta incorrecta, caducada, repetida o cancelada no crea sesión y devuelve a `/acceso` con un mensaje y la opción del enlace, sin el correo en la URL.
 - RF-AUT-24 — **Límite y registro** (#19): las rutas nuevas de la API tienen límite por IP. El registro de la aplicación no contiene correos, códigos, `state`, `nonce`, tokens ni secretos; para seguir un caso se usa la huella del correo (RF-AUT-18).
 - RF-AUT-25 — **Condiciones y privacidad** (#19): una página HTML estática en `/condiciones.html`, accesible sin sesión, enlazada desde el acceso y editable sin tocar el código de la aplicación. Es un borrador: los datos legales que no conocemos quedan marcados «[COMPLETAR: …]».
 
@@ -69,9 +69,9 @@ Depende de: [rules-engine](../rules-engine/README.md) y el esquema de [plataform
 - CA-AUT-33 — Dado un entorno sin credenciales de un proveedor, entonces su botón no aparece, sus rutas dan 404 y la aplicación arranca (#19).
 - CA-AUT-34 — Dado un proveedor adicional dado de alta por configuración (en pruebas), entonces aparece su botón y funciona sin código específico (#19).
 - CA-AUT-35 — Dado cualquiera de los casos anteriores, entonces el registro no contiene correos, códigos, tokens ni secretos (#19).
-- CA-AUT-36 — Dadas más solicitudes por hora desde una IP que las permitidas en una ruta nueva, entonces se rechazan sin llamar al proveedor (#19).
+- CA-AUT-36 — Dadas más solicitudes por hora desde una IP que las permitidas en una ruta nueva de la API, entonces se rechazan sin llamar al proveedor (#19).
 - CA-AUT-37 — Dado un visitante sin sesión, entonces puede abrir la página de condiciones desde la pantalla de acceso (#19).
-- CA-AUT-38 — Dado un proveedor caído, entonces la aplicación arranca, el enlace funciona y «Continuar con …» vuelve a `/acceso` con un mensaje (#19).
+- CA-AUT-38 — Dado un proveedor caído, entonces la aplicación arranca, el enlace funciona, y un intento que falle al descubrir el proveedor o al canjear el código vuelve a `/acceso` con un mensaje (#19).
 
 ## [PENDIENTE]
 
@@ -84,7 +84,7 @@ Resuelto (#13): el curso lo fija la invitación (curso actual) y la inscripción
 
 ## Fuera de alcance de #11
 
-Crear, listar o retirar invitaciones; aprobar, rechazar o suspender perfiles; Mi perfil; portada definitiva; menú lateral; gestión de hospitales; SSO; notificaciones.
+Crear, listar o retirar invitaciones; aprobar, rechazar o suspender perfiles; Mi perfil; portada definitiva; menú lateral; gestión de hospitales; SSO institucional; notificaciones.
 
 ## Fuera de alcance de #19
 

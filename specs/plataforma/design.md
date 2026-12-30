@@ -49,7 +49,7 @@ Nombres de host en `gvinfra`: PostgreSQL es `shared-postgres` (decisión del res
 3. **Hospital activo (Q9)**: si la cuenta tiene **una** membresía activa, la sesión nace con ese hospital; si tiene **varias**, nace sin hospital y la interfaz muestra el selector (no se recuerda el último usado; propuesta por defecto); si solo tiene rol de plataforma, no necesita hospital. `POST /api/session/switch {hospitalId}` valida la membresía activa y **emite una sesión nueva** (cookie nueva, la anterior se invalida): ninguna consulta usa un `hospital_id` enviado por el cliente. Sin hospital activo, los endpoints de negocio responden 409 `NoActiveHospital`.
 4. Límite de 5 solicitudes/hora por correo y 20/hora por IP (tabla en BD; sin dependencia extra).
 5. **Baja completa** = `membership.status='suspended'` + `invitation.revoked_at` de ese hospital + borrar las sesiones activas en ese hospital.
-6. **Proveedores externos** (#19): Google y LinkedIn por OpenID Connect, con la misma regla de acceso y sesión; sin tabla `IdentityProvider` ni cuenta externa guardada (ver [`auth/design`](../auth/design.md) §Proveedores externos). El SSO institucional del hospital sigue fuera de alcance. Variables opcionales `OIDC_<PROVEEDOR>_CLIENT_ID` y `…_CLIENT_SECRET`.
+6. SSO: fuera de alcance; no se crea `IdentityProvider` (YAGNI).
 
 ## Permisos (M20, ver `rules-engine`)
 
@@ -117,7 +117,6 @@ Preguntas y casos: `*_version` inmutables; confirmaciones, intentos y decisiones
 | Derechos | Exportación de los datos propios (`GET /api/me/export`) y supresión a petición del administrador del hospital | Fuera del piloto |
 | Sin datos de pacientes | Avisos en subida; seeds y pruebas solo ficticios | Cerrado |
 | Encargado de tratamiento | Proveedor del servidor y del correo en la UE; contrato de encargo | Validar |
-| Terceros de acceso (#19) | Google y LinkedIn, solo si la persona elige su botón: saben que entra en AERIS y AERIS recibe el correo y si está verificado; no se guarda nada de la cuenta externa. Se informa en `/condiciones.html` | Validar con el DPD |
 
 ## Pruebas en contenedores
 
@@ -546,7 +545,7 @@ Si falta el permiso en desarrollo, el programador pregunta con `needs-info`; no 
 
 ## Demo del piloto (CA-PLAT-06)
 
-Recorrido: (1) `/` → «Acceder» con enlace mágico (Mailpit en pruebas); (2) residente R1 ve «Urgencias básico» → ficha → Estudio (12 preguntas, 3 por tema) → falla una, sale y vuelve; (3) simulacro; (4) 2 casos; (5) tutor: Seguimiento y Banco de preguntas; (6) admin: Perfiles; Logros y Ranking con datos ficticios. **Fuera del piloto**: campana de notificaciones, Biblioteca con ficheros, histórico de trimestres, SSO institucional, exportación de datos propios.
+Recorrido: (1) `/` → «Acceder» con enlace mágico (Mailpit en pruebas); (2) residente R1 ve «Urgencias básico» → ficha → Estudio (12 preguntas, 3 por tema) → falla una, sale y vuelve; (3) simulacro; (4) 2 casos; (5) tutor: Seguimiento y Banco de preguntas; (6) admin: Perfiles; Logros y Ranking con datos ficticios. **Fuera del piloto**: campana de notificaciones, Biblioteca con ficheros, histórico de trimestres, SSO, exportación de datos propios.
 
 ## Propuesta para `CLAUDE.md` § «Stack y comandos» (RF-PLAT-11; a aprobar por el responsable)
 
@@ -611,7 +610,6 @@ El proyecto Vitest `integration` pasa a `include: ["{apps,packages}/**/*.int.tes
 
 ## Historial de cambios
 
-- 2026-12-30 — Acceso con Google y LinkedIn: §Autenticación y §RGPD (terceros nuevos) (#19)
 - 2026-12-29 — Autenticación sin solicitud de perfil, ranking por itinerario y remisión a `courses` para las migraciones `0002`–`0004` (#13)
 - 2026-12-29 — Autenticación: canje con `POST`, sin membresía al canjear, quién recibe enlace y `Secure` según `APP_URL`; claves `MAIL_FROM` y `SMTP_URL` obligatorias y `X-Real-IP` en nginx, detalladas en `auth` (#11)
 - 2026-12-29 — Declaración de rutas con `defineRoute` y `Actor` remitidos a `rules-engine` (#9)

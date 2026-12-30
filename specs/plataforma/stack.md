@@ -103,7 +103,6 @@ Notas de SP-01:
 
 ## Historial de cambios
 
-- 2026-12-30 — `openid-client` 6.x para el acceso externo (#19)
 - 2026-12-29 — Resultado R-SP-04 y recuento de integración de R-SP-03 (#4)
 - 2026-12-29 — PostgreSQL 18 (probada 18.7) y Garage 2.5.0; `pg_dump`/`pg_restore` 18 o superior (#4)
 - 2026-12-28 — Resultados R-SP-03, 05 y 06 y versión de PostgreSQL (#4)
