@@ -27,7 +27,7 @@ Estructura común del campus: menú lateral según los roles, barra superior con
 | Grupo | Opción | Residente | Tutor | Admin. del hospital | Construida |
 | --- | --- | :-: | :-: | :-: | --- |
 | — | Inicio | ✓ | ✓ | ✓ | `/inicio` |
-| Campus | Módulos | ✓ | ✓ | ✓ | no |
+| Campus | Módulos | ✓ | ✓ | ✓ | `/modulos` (#31) |
 | Campus | Simulacros | ✓ | — | — | no |
 | Campus | Banco de preguntas | — | ✓ | ✓ | no |
 | Campus | Biblioteca | ✓ | ✓ | ✓ | no |
@@ -76,6 +76,7 @@ Indicadores de Inicio y último acceso (`dashboard`); lectura del administrador 
 
 ## Historial de cambios
 
+- 2026-12-30 — «Módulos» construida en `/modulos` (#31)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — Selector de hospital activo (Q9) y menú de plataforma (Q10); CA-NAV-07..09 (#2)
 - 2026-12-30 — Estructura del campus: RF-NAV-02..05 y 08 cambiados, RF-NAV-09..11, CA-NAV-10..17; retirados RF-NAV-07 y CA-NAV-01..03, 05, 07, 08 (#26)
