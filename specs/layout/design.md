@@ -1,51 +1,165 @@
-# Diseño técnico · Layout y vista de residente
+# Diseño técnico · Layout del campus
 
 Requisitos: [README](README.md)
 
-## Ficheros
+Solo cliente (`apps/web`), salvo el destino de la redirección del proveedor externo. Sin endpoints, tablas, migraciones ni dependencias nuevas. Consume `GET /api/me` y `POST /api/session/switch` ([auth](../auth/design.md)).
 
-| Ruta | Contenido |
+## Rutas
+
+| Ruta | Armazón | Fichero |
+| --- | --- | --- |
+| `/` | no (portada, [landing](../landing/design.md)) | `routes/index.tsx` |
+| `/acceso`, `/acceso/entrar`, `/acceso/perfil`, `/completar-datos` | no | sin cambios de ruta |
+| `/inicio` | sí | `routes/inicio.tsx` |
+| `/mi-perfil`, `/cursos`, `/cursos/$courseId` | sí | ya existen |
+
+`routes/campus.tsx` exporta `campusRoute`, ruta sin segmento (`createRoute({ getParentRoute: () => rootRoute, id: "campus", component: CampusLayout })`). Las rutas con armazón cambian su `getParentRoute` a `campusRoute`. En `main.tsx`:
+
+```ts
+rootRoute.addChildren([
+  landingRoute, emailRoute, enterRoute, profileRoute, completeDataRoute,
+  campusRoute.addChildren([inicioRoute, myProfileRoute, coursesRoute, courseRoute]),
+])
+```
+
+`routes/home.tsx` y `components/app-nav.tsx` se borran. `root.tsx` queda en `<Outlet />` más la redirección por paso pendiente, con `OPEN = ["/", "/acceso", "/acceso/entrar"]`.
+
+`CampusLayout`, en este orden:
+
+1. `me.isPending` → «Cargando…».
+2. `me.isError` → `role="alert"` con `me.error.message`.
+3. `me.data === null` → `<Navigate to="/acceso" />`.
+4. `<AppShell me={me.data}><Outlet /></AppShell>`.
+
+Las páginas del campus cambian su `<main>` por `<div>` (el `<main>` es del armazón), conservan las clases y pierden su `<Navigate to="/acceso" />`.
+
+## Lógica pura
+
+### `apps/web/src/lib/roles.ts`
+
+```ts
+export type CampusRole = "platform_admin" | "admin" | "tutor" | "resident";
+export const ROLE_LABELS: Record<CampusRole, string>; // «Administrador de plataforma», «Administrador», «Tutor», «Residente»
+/** Roles de la membresía del hospital activo; [] sin membresía o suspendida. Usa `rolesOf` de `@aeris/shared`, sin `member`. */
+export function membershipRoles(me: Pick<MeResponse, "membership">): ("admin" | "tutor" | "resident")[];
+/** El mayor: platform_admin > admin > tutor > resident; `null` sin ninguno. */
+export function campusRole(me: Pick<MeResponse, "membership" | "platformRoles">): CampusRole | null;
+/** Alias de la membresía; si no hay, nombre y apellidos; si no, el correo. */
+export function displayName(me: Pick<MeResponse, "account" | "membership">): string;
+```
+
+### `apps/web/src/components/layout/nav-items.ts`
+
+Sin JSX ni iconos.
+
+```ts
+export type NavItemId = "home" | "modules" | "simulations" | "question-bank" | "library"
+  | "progress" | "achievements" | "ranking" | "courses" | "tracking" | "achievement-review"
+  | "staff-ranking" | "profiles" | "hospitals" | "platform-admins";
+export type NavItem = { id: NavItemId; label: string; to?: "/inicio" | "/cursos" }; // sin `to`: «Próximamente»
+export type NavSection = { id: "top" | "campus" | "training" | "tutoring" | "admin" | "platform"; title: string | null; items: NavItem[] };
+export function navFor(me: Pick<MeResponse, "membership" | "platformRoles">): NavSection[];
+export function sectionTitle(pathname: string): string; // «Inicio», «Cursos» (también `/cursos/x`), «Mi perfil»; otro: «»
+```
+
+Una tabla constante declara cada opción una vez con `roles: ("admin"|"tutor"|"resident")[]` (o `"all"` / `"platform"`), en el orden de la tabla del README. `navFor` filtra por `membershipRoles` y `platformRoles` y omite las secciones vacías. Títulos: `null` (Inicio), «Campus», «Formación», «Tutoría», «Administración», «Plataforma». «Logros» y «Ranking anual» de Formación y de Tutoría son opciones distintas: quien es residente y tutor ve las dos.
+
+### `apps/web/src/components/layout/hospital-choices.ts`
+
+```ts
+export type HospitalChoices =
+  | { kind: "select"; value: string; options: { id: string; name: string }[] }
+  | { kind: "label"; name: string }
+  | { kind: "none" };
+export function hospitalChoices(me: Pick<MeResponse, "memberships" | "hospital">): HospitalChoices;
+```
+
+`active` = membresías `status === "active"`. `select` si `active.length > 1`, o si `active.length === 1` y no es el hospital de la sesión. `value` es el `id` del hospital de la sesión si está en `active`; si no, `""`. En otro caso, `label` con `me.hospital.name`, o `none` sin hospital.
+
+## Componentes (`apps/web/src/components/layout/`)
+
+| Fichero | Contrato |
 | --- | --- |
-| `apps/web/src/styles/tokens.css` | `@theme` de Tailwind 4: `--color-ink:#122f45; --color-nav:#112f45; --color-teal:#086f69; --color-gold:#ab813b; --color-error:#a03e35; --color-bg:#f6f8f9; --color-line:#dce3e6; --color-text:#344b5d; --color-muted:#607384; --color-pale-green:#eaf4f1; --font-serif: Lora; --font-sans: Inter` |
-| `apps/web/src/components/layout/AppShell.tsx` | Sidebar + Header + `<Outlet/>` + Footer |
-| `apps/web/src/components/layout/nav-items.ts` | `navFor(roles: readonly Role[], viewAs: "staff"\|"resident"): NavSection[]` (función pura; unión de secciones) |
-| `apps/web/src/components/layout/Sidebar.tsx`, `Header.tsx`, `Breadcrumbs.tsx`, `UserMenu.tsx` | UI |
-| `apps/web/src/hooks/use-me.ts` | `useMe()` → `GET /api/me` (TanStack Query, `staleTime` 5 min) |
-| `apps/web/src/hooks/use-view-mode.ts` | `useViewMode(): { mode: "staff"\|"resident"; toggle() }`, estado en `sessionStorage` |
+| `AppShell.tsx` | `AppShell({ me, children })`. Columna izquierda (`hidden desk:flex`, ancho `w-60`) con logo y `NavMenu`; a la derecha `Header`, `<main>` y `<footer>` |
+| `Header.tsx` | `Header({ me })`. `<header>`: botón «Abrir menú» (`desk:hidden`), migas `<nav aria-label="Ruta">`, y en `hidden desk:flex` `HospitalSwitcher` + `UserMenu` |
+| `NavMenu.tsx` | `NavMenu({ sections, onNavigate?: () => void })`. `<nav aria-label="Principal">`. Con `to`: `<Link>` con `activeProps`. Sin `to`: `<span aria-disabled="true">` con la etiqueta y `<span>Próximamente</span>`; no enfocable. Icono por `id` (`lucide-react`) |
+| `MobileMenu.tsx` | `MobileMenu({ me, open, onClose })`. `<dialog aria-label="Menú">` nativo abierto con `showModal()`; botón «Cerrar menú»; dentro `HospitalSwitcher`, `NavMenu`, nombre, rol, enlace «Mi perfil» y `LogoutButton`. `onClose` en el evento `close`; navegar lo cierra |
+| `HospitalSwitcher.tsx` | `HospitalSwitcher({ me })`. `select` → `<select aria-label="Hospital">` (opción «Elige un hospital», deshabilitada, si `value === ""`); `label` → `<span>`; `none` → nada. Usa `useSwitchHospital`; el error va en `role="alert"` |
+| `UserMenu.tsx` | `UserMenu({ me })`. Botón con `popoverTarget` cuyo nombre accesible es «Menú de usuario: {nombre} {rol}» (prefijo en `sr-only`); `div popover="auto"` con `Link` «Mi perfil» y `LogoutButton`. Cierra al navegar (`hidePopover()`). Sin dependencias: popover nativo |
 
-`GET /api/me` lo define y entrega [`auth`](../auth/design.md) (#9); aquí solo se consume. `membership` es la del hospital activo (nulo si no hay hospital elegido). `HospitalSwitcher` (`apps/web/src/components/layout/HospitalSwitcher.tsx`) lista `memberships` activas y llama a `POST /api/session/switch`; con una sola, no se muestra. `navFor` recibe además `platformRoles`: con `platform_admin` y sin membresía solo devuelve «Hospitales».
+Pie: `Cirugía General y del Aparato Digestivo` + ` · {me.hospital.name}` si hay hospital.
 
-## Vista de residente
+El logo es `<img src="/img/aeris.png" alt="AERIS">`, enlazado a `/inicio`.
 
-Solo en cliente: `mode="resident"` cambia `navFor` y las rutas de práctica (`/estudio`, `/simulacros`, `/casos`) se sirven con el **mismo perfil** del docente. El servidor no tiene modo suplantación: las rutas de práctica aceptan cualquier rol activo y operan sobre `session.membershipId`. La exclusión de seguimiento/ranking se garantiza porque ambos parten de inscripciones `resident` ([courses](../courses/design.md), #13). Quien es residente y además tutor tiene las dos navegaciones; `navFor` recibe `rolesOf(membership)`. La barra muestra «Volver a tutoría» y una banda «Vista de residente: tu actividad de prueba no cuenta».
+## Hooks
 
-## Pantallas
+- `apps/web/src/hooks/use-switch-hospital.ts` — `useSwitchHospital()`: `useMutation` de `POST /api/session/switch`; `onSuccess` navega a `/inicio`; `onSettled` invalida `ME_KEY`. Lo usan `HospitalSwitcher` e Inicio.
+- `components/logout-button.tsx` — `onSuccess` navega a `/` antes de invalidar `ME_KEY` (así el armazón no salta a `/acceso`).
 
-Shell responsive (corte 940 px); componentes shadcn `Sheet` para el menú móvil, `DropdownMenu` para el usuario, `Breadcrumb`. Capturas de `diseño/` solo cubren administrador: las vistas de residente y móvil se **derivan** del sistema visual §1.5 y se marcan como derivadas.
+No hay `use-view-mode` ni modo de vista.
+
+## Inicio (`routes/inicio.tsx`)
+
+En este orden, dentro de un `<div>`:
+
+| Condición | Contenido |
+| --- | --- |
+| siempre | `<h1>` «Hola, {account.firstName}» (sin nombre: «Hola») |
+| `me.hospital` | `<p>` nombre del hospital |
+| `campusRole(me) != null` | `<p>` `ROLE_LABELS[campusRole(me)]` |
+| membresía activa | un `<p>` por línea de `grantLines(false, enrollments)` |
+| membresía activa sin roles | «Sin cursos asignados» |
+| membresía suspendida, o sin membresías, invitaciones ni rol de plataforma | «Acceso no disponible» |
+| sin membresía, con membresías activas y sin rol de plataforma | «Elige un hospital» |
+| sin membresía activa (nula o suspendida) y con activas | un botón por hospital activo (`useSwitchHospital`) |
+| `invitations.length > 0` | enlace «Crear mi perfil» a `/acceso/perfil` |
+| `campusRole(me) != null` | «Próximamente verás aquí tu actividad.» |
+
+## Entrada al campus
+
+| Origen | Cambio |
+| --- | --- |
+| `routes/acceso/enter.tsx`, `routes/acceso/profile.tsx`, `routes/completar-datos.tsx` | `navigate({ to: "/inicio" })` |
+| `routes/acceso/profile.tsx` «Volver al inicio» | `to="/inicio"` |
+| `apps/server/src/auth/oidc.service.ts` (éxito) | `location: "/inicio"` |
+
+No cambia la sesión ni los permisos.
+
+## Estilos
+
+`tokens.css` añade `--breakpoint-desk: 941px` (variante `desk:`). El oro de las migas, el teal de la opción activa (`bg-success-soft text-primary`) y la tinta salen de tokens. `index.css`: con `prefers-reduced-motion: reduce`, sin transiciones ni animaciones. Las capturas solo cubren administrador en escritorio: móvil, tutor y residente se **derivan** de §1.5.
 
 ## Seguridad
 
-Ocultar en UI no es seguridad: cada ruta usa `authorize` (REG). `X-Robots-Tag` lo añade el middleware de la app.
+Ocultar en UI no es seguridad: cada ruta de la API usa `authorize`. El menú no se guarda ni decide nada en el servidor. `X-Robots-Tag` ya lo añade `app.ts`.
 
-## Fuera del piloto
+## Errores
 
-Campana de notificaciones.
+| Caso | Respuesta | En pantalla |
+| --- | --- | --- |
+| `GET /api/me` 401 | — | redirección a `/acceso` |
+| `GET /api/me` 5xx | — | mensaje en `role="alert"` |
+| `POST /api/session/switch` 403 u otro | el de `auth` | `message` junto al selector |
 
 ## Tests
 
 | CA | Test | Tipo |
 | --- | --- | --- |
-| CA-NAV-01/02 | `nav-items.test.ts` + `roles.int.test.ts` (403) | Vitest |
-| CA-NAV-03 | `e2e/layout.spec.ts` (proyecto móvil 390×844) | Playwright |
-| CA-NAV-04 | `e2e/layout.spec.ts` + `curl -I` | Playwright |
-| CA-NAV-05 | `e2e/preview-mode.spec.ts` y `tracking.int.test.ts` | Playwright + Vitest |
-| CA-NAV-06 | `npm run lint:tokens` (script que busca `#[0-9a-f]{6}` fuera de `tokens.css`) | script |
-| CA-NAV-07/08 | `e2e/hospital-switch.spec.ts` y `nav-items.test.ts` | Playwright + Vitest |
-| CA-NAV-09 | `nav-items.test.ts` | Vitest |
+| CA-NAV-04 | `e2e/layout.spec.ts` («noindex») | Playwright |
+| CA-NAV-06 | `apps/web/src/styles/tokens.test.ts`: recorre `apps/web/src` y falla si hay `#[0-9a-fA-F]{3,8}\b` fuera de `tokens.css` | Vitest |
+| CA-NAV-09, 10 | `nav-items.test.ts` («residente», «tutor», «administrador», «suma», «plataforma», «sin roles»); `lib/roles.test.ts` | Vitest |
+| CA-NAV-10, 11, 12, 15 | `e2e/layout.spec.ts` («menú», «Próximamente», «barra superior», «sin vista de residente») | Playwright |
+| CA-NAV-13 | `e2e/layout.spec.ts` («390») | Playwright |
+| CA-NAV-14 | `hospital-choices.test.ts`; `e2e/layout.spec.ts` («cambiar de hospital», «un solo hospital») | Vitest + Playwright |
+| CA-NAV-16 | `e2e/layout.spec.ts` («sin sesión») | Playwright |
+| CA-NAV-17 | `e2e/login.spec.ts`, `e2e/profile.spec.ts`, `e2e/sso.spec.ts`; `apps/server/test/oidc.int.test.ts` | Playwright + Vitest |
+
+No hay proyecto móvil en `playwright.config.ts`: los casos móviles usan `page.setViewportSize({ width: 390, height: 844 })` y su título empieza por «390:».
 
 ## Historial de cambios
 
-- 2026-12-29 — `navFor` recibe la lista de roles (#13)
-- 2026-12-29 — `GET /api/me` pasa a `auth` (#9)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — `/api/me` con `memberships` y `platformRoles`, selector de hospital (Q9, Q10) (#2)
+- 2026-12-29 — `GET /api/me` pasa a `auth` (#9)
+- 2026-12-29 — `navFor` recibe la lista de roles (#13)
+- 2026-12-30 — Armazón del campus, `/inicio`, menú móvil y selector; sin vista de residente; `navFor(me)` (#26)

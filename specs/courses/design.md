@@ -514,8 +514,8 @@ Textos y etiquetas exactos (los usa el e2e). Formularios con `react-hook-form` +
 
 | Ruta | Contenido |
 | --- | --- |
-| `root.tsx` | `AppNav` + `Outlet`. Con sesión y `pendingProfileStep(me) != null`, redirige a `/acceso/perfil` (`accept`) o `/completar-datos` (`complete`); no redirige en `/acceso` ni `/acceso/entrar` |
-| `AppNav` | solo con sesión y sin paso pendiente: «Inicio», «Mi perfil» y, si es administrador o tiene una inscripción de tutor, «Cursos» |
+| `root.tsx` | `Outlet`. Con sesión y `pendingProfileStep(me) != null`, redirige a `/acceso/perfil` (`accept`) o `/completar-datos` (`complete`); no redirige en `/`, `/acceso` ni `/acceso/entrar` (#26) |
+| Menú | el armazón y el menú son de [layout](../layout/design.md), que sustituye a `AppNav` (#26) |
 | `/acceso/perfil` | «Nombre», «Apellidos» (precargados si la cuenta los tiene), «Alias» (precargado con el de la invitación; cambia al cambiar de hospital); sin fecha; «Crear mi perfil»; «Cerrar sesión» |
 | `/completar-datos` | título «Completa tus datos», «Nombre», «Apellidos», «Guardar», «Cerrar sesión» → `/` |
 | `/mi-perfil` | «Nombre», «Apellidos», «Alias» (solo con membresía activa); de solo lectura: correo, hospital, líneas de `grantLines` y «Incorporación: dd/mm/aaaa»; «Guardar» → «Datos guardados.» |
@@ -559,6 +559,7 @@ Del cliente solo llegan el curso, el correo, el alias, el rol y la fecha; hospit
 
 ## Historial de cambios
 
+- 2026-12-30 — `AppNav` lo sustituye el menú de `layout`; `/` no redirige (#26)
 - 2026-12-30 — Panel del curso, invitaciones, alumnos, perfil y primer acceso (#20)
 - 2026-12-30 — Revisión del arquitecto: PK de `invitation_course` con `role`, nombres editables con membresía suspendida, `CourseMismatch` al ampliar, suspensión oculta al tutor y `granted_on` en Europe/Madrid (#20)
 - 2026-12-29 — Creado (#13)
