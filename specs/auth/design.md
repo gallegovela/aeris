@@ -5,6 +5,8 @@ Requisitos: [README](README.md) · Visión general: [plataforma/design](../plata
 **Sin migraciones**: `account`, `invitation`, `magic_link`, `session`, `rate_limit`, `membership` y `platform_role_assignment` ya existen (#6). `SESSION_SECRET` no se usa: los tokens son aleatorios y en BD solo se guarda su SHA-256.
 
 > Desde #13 la invitación fija rol y cursos: el detalle del modelo, los contratos de membresía y la aceptación están en [courses/design](../courses/design.md).
+>
+> Desde #20 la aceptación pide nombre, apellidos y alias (sin fecha de incorporación), `GET /api/me` devuelve además nombre y apellidos propios y el alias propuesto, `Mailer` añade `sendInvitation` y el mensaje de `AlreadyMember` es «Ya tienes un perfil en ese hospital.»: [courses/design](../courses/design.md). La regla de acceso (`canReceiveLink`) no cambia.
 
 ## Ficheros
 
@@ -352,6 +354,7 @@ Tokens y sesiones solo como hash; el token va en el fragmento y en el cuerpo del
 
 ## Historial de cambios
 
+- 2026-12-30 — Nota sobre los cambios de aceptación, `/api/me` y `Mailer` (#20)
 - 2026-12-30 — Revisión del arquitecto: URL SMTP no fiable, `error.cause` solo para Drizzle, parte local de la dirección oculta, `test/support/auth.ts` y tests precisados (#16)
 - 2026-12-30 — Registro del envío y verificación SMTP al arrancar: `mail-log.ts`, `Mailer` con acuse, `allowMagicLink` devuelve el límite superado, sucesos, saneado y tests; Nodemailer 10.1.4 (#16)
 - 2026-12-29 — Aceptación de invitación en lugar de solicitud de perfil; actor con inscripciones; repositorio, sesión, web y tests reescritos tras la revisión del arquitecto (#13)

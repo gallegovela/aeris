@@ -158,6 +158,9 @@ Sin `resource`, el servicio filtra por `membership.id` de la sesión (lo propio)
 | `profile.list`, `profile.suspend`, `profile.reactivate`, `profile.updateRole` | A | — | — |
 | `profile.updateOwn` | M | M | — |
 | `invitation.create` | T A | — | — (además `canInvite`) |
+| `course.list` (#20) | T A | — | — (el servicio filtra por los cursos gestionados) |
+| `course.manage` (#20) | T A | — | course |
+| `enrollment.create` (#20) | A | — | — |
 | `module.read` | R T A | — | itinerary (el servicio de `modules` limita al residente a los publicados asignados) |
 | `module.write`, `module.publish`, `question.write`, `case.write` | T A | — | itinerary |
 | `study.use`, `attempt.use`, `case.decide`, `progress.read` | R T A | R T A | — |
@@ -381,6 +384,7 @@ Dos conexiones distintas, 20 rondas por caso. En cada ronda ambas hacen `BEGIN`,
 
 ## Historial de cambios
 
+- 2026-12-30 — Acciones `course.list`, `course.manage` y `enrollment.create` (#20)
 - 2026-12-29 — Actor con inscripciones y `isAdmin`, alcance por curso e itinerario, `canInvite`, curso actual sobre cursos como datos; sin `approve`/`reject` (#13)
 - 2026-12-29 — Revisión del arquitecto: cursos como tutor efectivos, contenido de `resource.courseIds` y escrituras siempre con recurso (#13)
 - 2026-12-25 — Creado (#2)

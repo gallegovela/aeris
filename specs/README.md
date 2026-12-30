@@ -41,6 +41,7 @@ La carpeta de un módulo se resuelve por la etiqueta del issue: `module:platafor
 
 ## Historial de cambios
 
+- 2026-12-30 — `courses`: panel del curso, invitaciones y alumnos, con la primera entrega de «Mi perfil»; ajustes en `profiles`, `plataforma`, `rules-engine` y `auth` (#20)
 - 2026-12-29 — `courses`: módulo nuevo (modelo Hospital → Itinerario → Curso → Inscripción); ajustes en `plataforma`, `rules-engine`, `auth`, `hospitals`, `profiles`, `modules`, `tracking`, `achievements`, `ranking`, `landing` y `layout` (#13)
 - 2026-12-29 — `auth`: diseño de 1a (RF-AUT-11..15, CA-AUT-12..18, PP-AUT-12..20); ajustes en `plataforma` y `profiles` (#11)
 - 2026-12-29 — `rules-engine`: diseño de 0b (RF-REG-12, CA-REG-15, PP-REG-13..15); orden de L0/L1 y ajustes en `plataforma`, `hospitals`, `auth`, `layout`, `profiles` y `practice` (#9)
