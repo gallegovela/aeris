@@ -19,6 +19,11 @@ export type Actor = {
   } | null;
   /** Tiene membresías activas y la sesión no ha elegido hospital. */
   needsHospitalChoice: boolean;
+  /**
+   * Hospital de la sesión cuando la cuenta tiene el rol de plataforma, sea o no
+   * miembro. No es una membresía: solo abre las lecturas de `PLATFORM_READS`.
+   */
+  platformView: { hospitalId: string } | null;
 };
 
 export type Resource = {
@@ -69,6 +74,7 @@ export const PERMISSIONS = {
   // Además, `canInvite` decide qué se puede conceder.
   "invitation.create": hospital(staff),
   "course.list": hospital(staff),
+  "course.read": hospital(staff, { within: "course" }),
   "course.manage": hospital(staff, { within: "course" }),
   "enrollment.create": hospital(admin),
   // El servicio de `modules` limita al residente a los publicados asignados.
@@ -92,6 +98,40 @@ export const PERMISSIONS = {
 } as const satisfies Record<string, PermissionRule>;
 
 export type Action = keyof typeof PERMISSIONS;
+
+/** Lecturas de hospital que alcanza el rol de plataforma. Lista cerrada: todo lo demás se deniega. */
+export const PLATFORM_READS = [
+  "profile.list",
+  "course.list",
+  "course.read",
+  "module.read",
+  "tracking.read",
+  "achievement.read",
+  "ranking.read",
+  "file.read",
+] as const satisfies readonly Action[];
+
+export type ReadScope = { hospitalId: string; membershipId: string | null; asAdmin: boolean };
+
+/** El hospital que se consulta con el rol de plataforma. */
+function platformViewOf(actor: Actor): Actor["platformView"] {
+  return actor.platformRoles.includes("platform_admin") ? actor.platformView : null;
+}
+
+/** De qué hospital se lee y si se ve como su administrador. `null`: de ninguno. */
+export function readScope(actor: Actor): ReadScope | null {
+  const { membership } = actor;
+  const view = platformViewOf(actor);
+  if (view) {
+    return { hospitalId: view.hospitalId, membershipId: membership?.id ?? null, asAdmin: true };
+  }
+  if (!membership || membership.status !== "active") return null;
+  return {
+    hospitalId: membership.hospitalId,
+    membershipId: membership.id,
+    asAdmin: membership.isAdmin,
+  };
+}
 
 export type Decision = "allow" | "forbidden" | "not_active" | "not_found" | "no_hospital";
 
@@ -129,9 +169,9 @@ export function tutorScope(actor: Actor): { courseIds: string[]; itineraryIds: s
 
 /** Administrador activo: todos; tutor activo: su alcance; resto: ninguno. */
 export function managedCourseIds(actor: Actor, courses: readonly CourseRef[]): string[] {
-  const { membership } = actor;
-  if (!membership || membership.status !== "active") return [];
-  if (membership.isAdmin) return courses.map((course) => course.id);
+  const scope = readScope(actor);
+  if (!scope) return [];
+  if (scope.asAdmin) return courses.map((course) => course.id);
   return tutorScope(actor).courseIds;
 }
 
@@ -174,6 +214,11 @@ export function decide(actor: Actor, action: Action, resource?: Resource): Decis
   const rule: PermissionRule = PERMISSIONS[action];
   if (rule.scope === "platform") {
     return actor.platformRoles.includes("platform_admin") ? "allow" : "forbidden";
+  }
+  const view = platformViewOf(actor);
+  if (view && (PLATFORM_READS as readonly Action[]).includes(action)) {
+    const foreign = resource?.hospitalId !== undefined && resource.hospitalId !== view.hospitalId;
+    return foreign ? "not_found" : "allow";
   }
   const { membership } = actor;
   if (!membership) return actor.needsHospitalChoice ? "no_hospital" : "forbidden";

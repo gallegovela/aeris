@@ -139,6 +139,21 @@ describe("inventario de rutas", () => {
     });
   });
 
+  // Cubre: CA-REG-16
+  it("rechaza una acción de lectura de plataforma en una ruta que no es GET", () => {
+    for (const action of ["course.read", "module.read"] as const) {
+      expect(() =>
+        defineRoute({
+          method: "post",
+          path: "/",
+          auth: { action },
+          "x-audience": "staff",
+          responses,
+        }),
+      ).toThrow(Error);
+    }
+  });
+
   it("rechaza al definir un permiso y una audiencia incoherentes", () => {
     const base = { method: "get", path: "/", responses } as const;
     const invalid = [

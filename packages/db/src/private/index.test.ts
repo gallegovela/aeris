@@ -7,6 +7,7 @@ const actor = (status: MembershipStatus): Actor => ({
   platformRoles: [],
   membership: { id: "me", hospitalId: "h1", isAdmin: false, status, enrollments: [] },
   needsHospitalChoice: false,
+  platformView: null,
 });
 
 const rejection = (who: Actor): unknown => {
