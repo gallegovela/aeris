@@ -199,7 +199,8 @@ Solo `apps/server`. Sin migraciones, dependencias, variables de entorno ni cambi
 | modificar | `src/auth/mailer.ts` | devuelve el acuse y expone `verify` |
 | modificar | `src/auth/rate-limit.ts` | devuelve qué límite se supera |
 | modificar | `src/auth/auth.service.ts`, `auth.routes.ts` | líneas de cada solicitud |
-| modificar | `src/index.ts` | `void checkMail(…)` tras `serve` |
+| modificar | `src/app.ts` | `AppDeps.smtpSecrets?` |
+| modificar | `src/index.ts` | pasa `smtpSecrets`; `void checkMail(…)` tras `serve` |
 | modificar | `src/health.test.ts`, `test/authorize.test.ts`, `test/origin.test.ts`, `test/privacy.int.test.ts`, `test/routes.test.ts` | el mailer falso devuelve `{}` |
 | crear | `test/mail-log.int.test.ts` | CA-AUT-22..26 con BD |
 | crear | `test/mail-startup.int.test.ts` | CA-AUT-27 sobre `AERIS_RUNTIME_DIR` |
