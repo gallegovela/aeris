@@ -8,10 +8,12 @@ import {
   ensureAccount,
   findCourses,
   insertHospitalWithAdmins,
+  invitation,
   membership,
   question,
   questionConfirmation,
   questionVersion,
+  replaceInvitationCourses,
   runMigrations,
   studyModule,
   uuidv7,
@@ -47,6 +49,13 @@ export interface Fixture {
   moduleId: string;
   questions: FixtureQuestion[];
   caseVersionIds: string[];
+  /** R1 (el del tutor y los residentes) y R2 del itinerario por defecto. */
+  courseId: string;
+  otherCourseId: string;
+  /** Invitación pendiente de residente de R1, creada por el tutor. */
+  invitationId: string;
+  /** La deja como al principio, aunque se haya retirado. */
+  restoreInvitation(): Promise<void>;
   /** Quienes no son el titular. */
   actors: Record<"tutor" | "admin" | "resident2" | "platform", Actor>;
   owner: Actor;
@@ -268,6 +277,41 @@ async function seed(db: Database, size: number): Promise<Fixture> {
   }));
   await db.insert(questionConfirmation).values(confirmations);
 
+  const [r1, r2] = await findCourses(db, hospitalId);
+  if (!r1 || !r2) throw new Error("El hospital no tiene cursos");
+  const invitationId = uuidv7();
+  const invited = "invitado@fixture.example";
+  async function restoreInvitation() {
+    if (!r1) return;
+    await db.transaction(async (tx) => {
+      await ensureAccount(tx, invited);
+      await tx
+        .insert(invitation)
+        .values({
+          id: invitationId,
+          hospitalId,
+          email: invited,
+          alias: "Invitado",
+          createdBy: tutor.id,
+        })
+        .onConflictDoUpdate({ target: invitation.id, set: { revokedAt: null, joinDate: null } });
+      await replaceInvitationCourses(tx, hospitalId, invitationId, [
+        {
+          itineraryId: r1.itineraryId,
+          courseId: r1.id,
+          role: "resident",
+          grantedOn: "2026-01-01",
+        },
+      ]);
+    });
+  }
+  await restoreInvitation();
+
+  const [admin] = await db
+    .select({ accountId: membership.accountId })
+    .from(membership)
+    .where(eq(membership.id, membershipIds[0] ?? ""));
+
   const actor = (
     role: "resident" | "tutor" | "admin",
     member: { id: string; accountId?: string; enrollments?: Enrollment[] },
@@ -289,9 +333,13 @@ async function seed(db: Database, size: number): Promise<Fixture> {
     moduleId,
     questions,
     caseVersionIds,
+    courseId: r1.id,
+    otherCourseId: r2.id,
+    invitationId,
+    restoreInvitation,
     actors: {
       tutor: actor("tutor", tutor),
-      admin: actor("admin", { id: membershipIds[0] ?? "" }),
+      admin: actor("admin", { id: membershipIds[0] ?? "", accountId: admin?.accountId }),
       resident2: actor("resident", other),
       platform: platformActor(),
     },

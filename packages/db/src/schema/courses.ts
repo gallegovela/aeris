@@ -112,9 +112,14 @@ export const invitationCourse = pgTable(
     itineraryId: uuid("itinerary_id").notNull(),
     courseId: uuid("course_id").notNull(),
     role: text("role").notNull(),
+    /** Día (en Madrid) en que `courseId` era el curso concedido. */
+    grantedOn: date("granted_on")
+      .notNull()
+      .default(sql`(now() at time zone 'Europe/Madrid')::date`),
   },
   (t) => [
-    primaryKey({ name: "invitation_course_pk", columns: [t.invitationId, t.courseId] }),
+    // Con `role`: tras un aniversario, residente y tutor pueden coincidir en curso.
+    primaryKey({ name: "invitation_course_pk", columns: [t.invitationId, t.courseId, t.role] }),
     check("invitation_course_role_ck", sql`${t.role} in ('resident', 'tutor')`),
     uniqueIndex("invitation_course_resident_uq")
       .on(t.invitationId, t.itineraryId)

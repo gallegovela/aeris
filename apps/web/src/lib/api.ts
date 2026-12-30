@@ -33,8 +33,14 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   return (text === "" ? undefined : JSON.parse(text)) as T;
 }
 
-export const postJson = <T = void>(path: string, body?: unknown) =>
+const sendJson = <T>(method: string, path: string, body?: unknown) =>
   apiFetch<T>(path, {
-    method: "POST",
+    method,
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
+
+export const postJson = <T = void>(path: string, body?: unknown) =>
+  sendJson<T>("POST", path, body);
+export const patchJson = <T = void>(path: string, body: unknown) =>
+  sendJson<T>("PATCH", path, body);
+export const deleteJson = <T = void>(path: string) => sendJson<T>("DELETE", path);

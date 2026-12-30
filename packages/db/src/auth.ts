@@ -1,7 +1,7 @@
 // Acceso, sesión e invitaciones. Son consultas sobre la propia cuenta
 // (cruzan hospitales por definición) o sobre tablas sin hospital; ninguna toca
 // tablas privadas. Un hospital archivado no da acceso (RF-AUT-16).
-import type { EnrollmentRole, MembershipStatus } from "@aeris/shared";
+import type { EnrollmentRole, InvitedCourse, MembershipStatus } from "@aeris/shared";
 import { and, asc, desc, eq, gt, isNull, lt, lte, or, sql, sum } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Tx } from "./hospitals.js";
@@ -35,8 +35,12 @@ export interface InvitationRecord {
   hospitalId: string;
   hospitalName: string;
   isAdmin: boolean;
+  email: string;
+  alias: string | null;
+  joinDate: string | null;
+  createdBy: string | null;
   /** Orden: itinerario y posición. */
-  courses: { itineraryId: string; courseId: string; role: EnrollmentRole }[];
+  courses: InvitedCourse[];
 }
 
 export interface SessionRecord {
@@ -122,10 +126,20 @@ export async function markEmailVerified(db: Db, accountId: string, now: Date): P
 export async function findAccount(
   db: Db,
   accountId: string,
-): Promise<{ id: string; email: string } | null> {
+): Promise<{
+  id: string;
+  email: string;
+  firstName: string | null;
+  lastName: string | null;
+} | null> {
   if (!UUID.test(accountId)) return null;
   const [row] = await db
-    .select({ id: account.id, email: account.email })
+    .select({
+      id: account.id,
+      email: account.email,
+      firstName: account.firstName,
+      lastName: account.lastName,
+    })
     .from(account)
     .where(eq(account.id, accountId));
   return row ?? null;
@@ -169,22 +183,27 @@ const liveInvitation = (email: string) =>
     isNull(invitation.usedAt),
   );
 
-const invitationColumns = {
+export const invitationColumns = {
   id: invitation.id,
   hospitalId: invitation.hospitalId,
   hospitalName: hospital.name,
   isAdmin: invitation.isAdmin,
+  email: invitation.email,
+  alias: invitation.alias,
+  joinDate: invitation.joinDate,
+  createdBy: invitation.createdBy,
 };
 
-async function withCourses(
+export async function withCourses<T extends Omit<InvitationRecord, "courses">>(
   db: Db,
-  row: Omit<InvitationRecord, "courses">,
-): Promise<InvitationRecord> {
+  row: T,
+): Promise<T & Pick<InvitationRecord, "courses">> {
   const courses = await db
     .select({
       itineraryId: invitationCourse.itineraryId,
       courseId: invitationCourse.courseId,
       role: invitationCourse.role,
+      grantedOn: invitationCourse.grantedOn,
     })
     .from(invitationCourse)
     .innerJoin(
@@ -204,7 +223,12 @@ async function withCourses(
         eq(invitationCourse.invitationId, row.id),
       ),
     )
-    .orderBy(asc(itinerary.createdAt), asc(itinerary.id), asc(course.position));
+    .orderBy(
+      asc(itinerary.createdAt),
+      asc(itinerary.id),
+      asc(course.position),
+      asc(invitationCourse.role),
+    );
   // Los valores de `role` los garantiza la restricción de la tabla.
   return { ...row, courses: courses as InvitationRecord["courses"] };
 }

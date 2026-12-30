@@ -1,6 +1,21 @@
 export { assertNotLastAdmin, isMinAdminViolation } from "./admins.js";
 export { defaultAlias } from "./alias.js";
+export { type AuditAction, recordAudit } from "./audit.js";
 export * from "./auth.js";
+export {
+  deleteUnusedAccount,
+  findInvitation,
+  findMemberByEmail,
+  insertInvitation,
+  isAliasTaken,
+  listInvitations,
+  listResidents,
+  lockAccountEmail,
+  lockInvitationById,
+  replaceInvitationCourses,
+  updateInvitation,
+} from "./invitations.js";
+export { updateAccountNames, updateAlias } from "./profiles.js";
 export {
   addEnrollment,
   type CourseRecord,

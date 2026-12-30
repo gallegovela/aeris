@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import { expect, type Page, test } from "@playwright/test";
+import { line } from "./support/access";
 import { inviteToValme, uniqueEmail } from "./support/db";
 
 const APP = "http://localhost:3100";
@@ -71,8 +72,8 @@ test.describe("con un proveedor añadido por configuración", () => {
     await page.getByLabel("Correo").fill(email);
     await page.getByRole("button", { name: "Autorizar" }).click();
 
-    await expect(page.getByText("Sesión iniciada")).toBeVisible();
-    await expect(page.getByRole("link", { name: "Crear mi perfil" })).toBeVisible();
+    await expect(page).toHaveURL(/\/acceso\/perfil$/);
+    await expect(line(page, "Te han invitado como")).toBeVisible();
   });
 
   // Cubre: CA-AUT-32

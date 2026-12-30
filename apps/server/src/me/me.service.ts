@@ -7,15 +7,20 @@ import {
   findInvitations,
   findMemberships,
   type InvitationRecord,
+  isUniqueViolation,
   type MembershipRecord,
+  updateAccountNames,
+  updateAlias,
 } from "@aeris/db";
 import {
   type Actor,
   DomainError,
   type EnrollmentView,
+  invitedCourseId,
   madridToday,
   type MeResponse,
   type MembershipView,
+  type ProfileUpdate,
   resolveEnrollments,
 } from "@aeris/shared";
 import type { AppDeps } from "../app.js";
@@ -82,21 +87,24 @@ export async function toMembershipView(
 async function toInvitationView(
   db: Db,
   invitation: InvitationRecord,
+  today: string,
 ): Promise<MeResponse["invitations"][number]> {
-  const { hospitalId, hospitalName, isAdmin } = invitation;
+  const { hospitalId, hospitalName, isAdmin, alias, joinDate } = invitation;
   const courses = await findCourses(db, hospitalId);
   return {
     hospitalId,
     hospitalName,
     isAdmin,
-    courses: invitation.courses.map(({ itineraryId, courseId, role }) => {
+    alias,
+    courses: invitation.courses.map((item) => {
+      const courseId = invitedCourseId(item, joinDate, courses, today);
       const course = courseOf(courses, courseId);
       return {
-        itineraryId,
+        itineraryId: item.itineraryId,
         itineraryName: course.itineraryName,
         courseId,
         courseName: course.name,
-        role,
+        role: item.role,
       };
     }),
   };
@@ -116,9 +124,10 @@ export async function getMe(db: AppDeps["db"], actor: Actor, now: Date): Promise
     (invitation) => !memberships.some((m) => m.hospitalId === invitation.hospitalId),
   );
 
+  const today = madridToday(now);
   return {
-    account: { email: account.email },
-    membership: current ? await toMembershipView(db, current, madridToday(now)) : null,
+    account: { email: account.email, firstName: account.firstName, lastName: account.lastName },
+    membership: current ? await toMembershipView(db, current, today) : null,
     hospital: current
       ? { id: current.hospitalId, name: current.hospitalName, slug: current.hospitalSlug }
       : null,
@@ -128,7 +137,43 @@ export async function getMe(db: AppDeps["db"], actor: Actor, now: Date): Promise
       isAdmin,
       status,
     })),
-    invitations: await Promise.all(open.map((invitation) => toInvitationView(db, invitation))),
+    invitations: await Promise.all(
+      open.map((invitation) => toInvitationView(db, invitation, today)),
+    ),
     platformRoles: actor.platformRoles,
   };
+}
+
+/**
+ * Nombre y apellidos son de la cuenta y se guardan siempre; el alias es de la
+ * membresía del hospital de la sesión y exige que esté activa.
+ */
+export async function updateProfile(
+  db: AppDeps["db"],
+  actor: Actor,
+  input: ProfileUpdate,
+): Promise<void> {
+  const { firstName, lastName, alias } = input;
+  const { membership } = actor;
+  try {
+    await db.transaction(async (tx) => {
+      const account = await findAccount(tx, actor.accountId);
+      if (!account) throw new DomainError("Unauthenticated");
+      if (alias !== undefined) {
+        if (!membership) {
+          throw new DomainError(actor.needsHospitalChoice ? "NoActiveHospital" : "Forbidden");
+        }
+        if (membership.status !== "active") throw new DomainError("ProfileNotActive");
+      }
+      await updateAccountNames(tx, account.id, { firstName, lastName });
+      if (alias !== undefined && membership) {
+        await updateAlias(tx, membership.hospitalId, membership.id, alias);
+      }
+    });
+  } catch (error) {
+    if (isUniqueViolation(error, "membership_hospital_id_alias_uq")) {
+      throw new DomainError("AliasTaken");
+    }
+    throw error;
+  }
 }

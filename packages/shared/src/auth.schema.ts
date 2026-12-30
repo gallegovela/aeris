@@ -1,5 +1,6 @@
 // Contratos de acceso, sesión y aceptación de invitaciones.
 import { z } from "zod";
+import { aliasSchema, personNameSchema } from "./person.schema.js";
 
 export const magicLinkRequestSchema = z.object({ email: z.email().max(254) });
 export type MagicLinkRequest = z.infer<typeof magicLinkRequestSchema>;
@@ -10,16 +11,12 @@ export type RedeemRequest = z.infer<typeof redeemRequestSchema>;
 export const switchHospitalRequestSchema = z.object({ hospitalId: z.uuid() });
 export type SwitchHospitalRequest = z.infer<typeof switchHospitalRequestSchema>;
 
-/** Estricto: `role`, `course`, `isAdmin`… → 422. */
+/** Estricto: `joinDate`, `role`, `course`, `isAdmin`… → 422. */
 export const acceptInvitationSchema = z.strictObject({
   hospitalId: z.uuid(),
-  // Cuenta caracteres como `char_length`, no unidades UTF-16.
-  alias: z
-    .string()
-    .trim()
-    .refine((s) => [...s].length >= 2 && [...s].length <= 30),
-  /** Se ignora si la invitación no concede «residente». */
-  joinDate: z.iso.date().optional(),
+  alias: aliasSchema,
+  firstName: personNameSchema,
+  lastName: personNameSchema,
 });
 export type AcceptInvitation = z.infer<typeof acceptInvitationSchema>;
 
@@ -56,7 +53,11 @@ export const SSO_ERRORS = ["cancelado", "sin_correo", "sin_acceso", "fallo", "li
 export type SsoError = (typeof SSO_ERRORS)[number];
 
 export const meResponseSchema = z.object({
-  account: z.object({ email: z.string() }),
+  account: z.object({
+    email: z.string(),
+    firstName: z.string().nullable(),
+    lastName: z.string().nullable(),
+  }),
   /** La del hospital activo, con cualquier estado. */
   membership: membershipSchema.nullable(),
   hospital: z.object({ id: z.uuid(), name: z.string(), slug: z.string() }).nullable(),
@@ -74,6 +75,9 @@ export const meResponseSchema = z.object({
       hospitalId: z.uuid(),
       hospitalName: z.string(),
       isAdmin: z.boolean(),
+      /** El propuesto por quien invita. */
+      alias: z.string().nullable(),
+      /** Con el curso que tendría hoy al aceptar. */
       courses: z.array(enrollmentSchema.omit({ joinDate: true })),
     }),
   ),

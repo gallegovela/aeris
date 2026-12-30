@@ -19,7 +19,7 @@ const db = createDb(pool);
 const app = createApp({
   db,
   resolveActor: sessionResolver({ db }),
-  mailer: { sendMagicLink: async () => ({}) },
+  mailer: { sendMagicLink: async () => ({}), sendInvitation: async () => ({}) },
   appUrl: `http://localhost:${APP_PORT}`,
   providers: [
     createOidcProvider(

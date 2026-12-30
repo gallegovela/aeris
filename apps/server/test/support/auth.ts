@@ -13,9 +13,10 @@ import {
   invitationCourse,
   membership,
   runMigrations,
+  updateAccountNames,
   uuidv7,
 } from "@aeris/db";
-import type { MembershipStatus, MeResponse } from "@aeris/shared";
+import { madridToday, type MembershipStatus, type MeResponse } from "@aeris/shared";
 import { z } from "@hono/zod-openapi";
 import { expect } from "vitest";
 import { withTempSchema } from "../../../../packages/db/src/testing/temp-schema.js";
@@ -83,16 +84,25 @@ export async function mailCount(email: string): Promise<number> {
   return (await mailIds(email)).length;
 }
 
-function createHarness(db: Database, smtpUrl: string, providers: ExternalProvider[]) {
+function createHarness(db: Database, smtpUrl: string, failInvitationMail: boolean, providers: ExternalProvider[]) {
   const clock = { now: new Date("2026-06-15T10:00:00Z") };
   const now = () => clock.now;
   const appUrl = "http://aeris-web:3000";
+  const smtp = createMailer({ smtpUrl, from: "AERIS <no-responder@aeris.example>" });
+  const mailer = failInvitationMail
+    ? {
+        ...smtp,
+        sendInvitation: async (to: string) => {
+          throw new Error(`Rechazado: ${to}`);
+        },
+      }
+    : smtp;
   const app = createApp({
     db,
     checkDb: async () => true,
     checkStorage: async () => true,
     resolveActor: sessionResolver({ db, now }),
-    mailer: createMailer({ smtpUrl, from: "AERIS <no-responder@aeris.example>" }),
+    mailer,
     smtpSecrets: smtpSecrets(smtpUrl),
     smtpUnreliable: !describeSmtpUrl(smtpUrl).parsed,
     appUrl,
@@ -130,7 +140,10 @@ function createHarness(db: Database, smtpUrl: string, providers: ExternalProvide
   const requestLink = async (email: string, headers?: Record<string, string>) =>
     (await call("/api/auth/magic-link", { method: "POST", body: { email }, headers })).status;
 
-  /** Token del siguiente correo sin leer; el envío no se espera en la respuesta. */
+  /**
+   * Token del siguiente correo sin leer que lleve enlace (el aviso de invitación
+   * no lo lleva); el envío no se espera en la respuesta.
+   */
   async function waitForToken(email: string): Promise<string> {
     for (let i = 0; i < 100; i += 1) {
       const id = (await mailIds(email)).find((candidate) => !seen.has(candidate));
@@ -139,8 +152,8 @@ function createHarness(db: Database, smtpUrl: string, providers: ExternalProvide
         const response = await fetch(`${MAILPIT}/api/v1/message/${id}`);
         const { Text } = (await response.json()) as { Text: string };
         const token = /\/acceso\/entrar#token=([\w-]+)/.exec(Text)?.[1];
-        if (!token) throw new Error("El correo no lleva enlace");
-        return token;
+        if (token) return token;
+        continue;
       }
       await sleep(100);
     }
@@ -194,16 +207,19 @@ function createHarness(db: Database, smtpUrl: string, providers: ExternalProvide
     hospitalId: string,
     email: string,
     grant: GrantByName = { resident: "R1" },
+    options: { alias?: string; joinDate?: string; createdBy?: string; grantedOn?: string } = {},
   ): Promise<string> {
     const id = uuidv7();
+    const { grantedOn = madridToday(clock.now), ...values } = options;
     const courses = await grantedCourses(hospitalId, grant);
+    await db.transaction((tx) => ensureAccount(tx, email));
     await db
       .insert(invitation)
-      .values({ id, hospitalId, email, isAdmin: grant.admin ?? false });
+      .values({ ...values, id, hospitalId, email, isAdmin: grant.admin ?? false });
     if (courses.length > 0) {
       await db
         .insert(invitationCourse)
-        .values(courses.map((c) => ({ ...c, hospitalId, invitationId: id })));
+        .values(courses.map((c) => ({ ...c, grantedOn, hospitalId, invitationId: id })));
     }
     return id;
   }
@@ -212,17 +228,35 @@ function createHarness(db: Database, smtpUrl: string, providers: ExternalProvide
   async function addMember(
     hospitalId: string,
     email: string,
-    options: GrantByName & { status?: MembershipStatus } = {},
+    options: GrantByName & {
+      status?: MembershipStatus;
+      /** `false`: la cuenta queda sin nombre ni apellidos. */
+      names?: boolean;
+      alias?: string;
+      joinDate?: string;
+    } = {},
   ): Promise<{ accountId: string; membershipId: string }> {
-    const { status = "active", ...wanted } = options;
+    const {
+      status = "active",
+      names = true,
+      // Lo aleatorio va delante: el recorte a 30 no puede dejar dos alias iguales.
+      alias = `${randomBytes(4).toString("hex")}-${email}`.slice(0, 30),
+      joinDate,
+      ...wanted
+    } = options;
     const grant = Object.keys(wanted).length > 0 ? wanted : { resident: "R1" as const };
     const accountId = await db.transaction((tx) => ensureAccount(tx, email));
+    if (names) {
+      await db.transaction((tx) =>
+        updateAccountNames(tx, accountId, { firstName: "Nombre", lastName: "Ficticio" }),
+      );
+    }
     const membershipId = uuidv7();
     await db.insert(membership).values({
       id: membershipId,
       hospitalId,
       accountId,
-      alias: email.slice(0, 30),
+      alias,
       isAdmin: grant.admin ?? false,
       status,
     });
@@ -230,7 +264,15 @@ function createHarness(db: Database, smtpUrl: string, providers: ExternalProvide
     if (courses.length > 0) {
       await db
         .insert(enrollment)
-        .values(courses.map((c) => ({ ...c, id: uuidv7(), hospitalId, membershipId })));
+        .values(
+          courses.map((c) => ({
+            ...c,
+            id: uuidv7(),
+            hospitalId,
+            membershipId,
+            joinDate: c.role === "resident" ? (joinDate ?? null) : null,
+          })),
+        );
     }
     return { accountId, membershipId };
   }
@@ -245,6 +287,7 @@ function createHarness(db: Database, smtpUrl: string, providers: ExternalProvide
     signIn,
     me,
     hospital,
+    courseNamed,
     invite,
     addMember,
   };
@@ -254,7 +297,7 @@ export type Harness = ReturnType<typeof createHarness>;
 
 export async function withAuth(
   fn: (harness: Harness) => Promise<void>,
-  options: { smtpUrl?: string; providers?: ExternalProvider[] } = {},
+  options: { smtpUrl?: string; failInvitationMail?: boolean; providers?: ExternalProvider[] } = {},
 ): Promise<void> {
   const smtpUrl = options.smtpUrl ?? process.env.SMTP_URL ?? "";
   const databaseUrl = process.env.DATABASE_URL ?? "";
@@ -262,7 +305,7 @@ export async function withAuth(
     await runMigrations(databaseUrl, schema);
     const pool = createPool(databaseUrl, schema);
     try {
-      await fn(createHarness(createDb(pool), smtpUrl, options.providers ?? []));
+      await fn(createHarness(createDb(pool), smtpUrl, options.failInvitationMail ?? false, options.providers ?? []));
     } finally {
       await pool.end();
     }

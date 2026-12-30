@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -38,6 +39,8 @@ export const account = pgTable(
     id: uuid("id").primaryKey(),
     email: text("email").notNull(),
     fullName: text("full_name"),
+    firstName: text("first_name"),
+    lastName: text("last_name"),
     emailVerifiedAt: instant("email_verified_at"),
     createdAt: createdAt(),
   },
@@ -111,9 +114,17 @@ export const invitation = pgTable(
     revokedAt: instant("revoked_at"),
     isAdmin: boolean("is_admin").notNull().default(false),
     usedAt: instant("used_at"),
+    /** El propuesto por quien invita. */
+    alias: text("alias"),
+    /** Fecha de incorporación del residente. */
+    joinDate: date("join_date"),
   },
   (t) => [
     unique("invitation_hospital_id_id_uq").on(t.hospitalId, t.id),
+    check("invitation_alias_ck", sql`${t.alias} is null or char_length(${t.alias}) between 2 and 30`),
+    uniqueIndex("invitation_hospital_id_alias_uq")
+      .on(t.hospitalId, sql`lower(${t.alias})`)
+      .where(sql`${t.revokedAt} is null and ${t.usedAt} is null`),
     uniqueIndex("invitation_hospital_id_email_uq")
       .on(t.hospitalId, sql`lower(${t.email})`)
       .where(sql`${t.revokedAt} is null and ${t.usedAt} is null`),

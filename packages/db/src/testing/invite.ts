@@ -1,13 +1,20 @@
 // Invitación desde la línea de comandos, solo para pruebas:
 // `tsx packages/db/src/testing/invite.ts <slug> <correo> <concesión>…`
-// con concesión `admin`, `resident:R2` o `tutor:R1` (itinerario por defecto).
+// con concesión `admin`, `resident:R2` o `tutor:R1` (itinerario por defecto) y,
+// opcionales, `alias=<texto>` y `join=<aaaa-mm-dd>`.
 import { fileURLToPath } from "node:url";
-import { DEFAULT_ITINERARY, type EnrollmentRole, validateGrant } from "@aeris/shared";
+import {
+  DEFAULT_ITINERARY,
+  type EnrollmentRole,
+  madridToday,
+  validateGrant,
+} from "@aeris/shared";
 import { eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { readDbEnv, runCli } from "../cli/env.js";
 import { createDb, createPool } from "../client.js";
 import { findCourses } from "../courses.js";
+import { ensureAccount } from "../hospitals.js";
 import { uuidv7 } from "../id.js";
 import { hospital, invitation } from "../schema/core.js";
 import { invitationCourse } from "../schema/courses.js";
@@ -31,8 +38,11 @@ export async function createInvitation(
     if (!target) throw new Error("No existe ese hospital");
 
     const all = await findCourses(tx, target.id);
+    const option = (name: string) =>
+      grants.find((grant) => grant.startsWith(`${name}=`))?.slice(name.length + 1) ?? null;
+    const grantedOn = madridToday(new Date());
     const courses = grants
-      .filter((grant) => grant !== "admin")
+      .filter((grant) => grant !== "admin" && !grant.includes("="))
       .map((grant) => {
         const [, role, name] = GRANT.exec(grant) ?? [];
         const course = all.find(
@@ -43,15 +53,22 @@ export async function createInvitation(
           itineraryId: course.itineraryId,
           courseId: course.id,
           role: role as EnrollmentRole,
+          grantedOn,
         };
       });
     const isAdmin = grants.includes("admin");
     if (!validateGrant({ admin: isAdmin, courses })) throw new Error("Concesión no válida");
 
     const id = uuidv7();
-    await tx
-      .insert(invitation)
-      .values({ id, hospitalId: target.id, email: email.toLowerCase(), isAdmin });
+    await ensureAccount(tx, email);
+    await tx.insert(invitation).values({
+      id,
+      hospitalId: target.id,
+      email: email.toLowerCase(),
+      isAdmin,
+      alias: option("alias"),
+      joinDate: option("join"),
+    });
     if (courses.length > 0) {
       await tx
         .insert(invitationCourse)

@@ -14,10 +14,23 @@ export const ERRORS = {
   NotInvited: { status: 403, message: "No tienes invitación para ese hospital." },
   NotAMember: { status: 403, message: "No perteneces a ese hospital." },
   AliasTaken: { status: 409, message: "Ese alias ya está en uso." },
-  AlreadyMember: { status: 409, message: "Ya tienes un perfil o una solicitud en ese hospital." },
+  AlreadyMember: { status: 409, message: "Ya tienes un perfil en ese hospital." },
+  MemberExists: {
+    status: 409,
+    message: "Esa persona ya es miembro del hospital. Inscríbela directamente en el curso.",
+  },
+  MemberNeedsAdmin: {
+    status: 409,
+    message: "Esa persona ya es miembro del hospital. Pide al administrador que la inscriba.",
+  },
+  MemberSuspended: { status: 409, message: "Esa persona está suspendida en el hospital." },
+  InvitationExists: {
+    status: 409,
+    message: "Ese correo ya tiene una invitación pendiente. Pide al administrador que añada el curso.",
+  },
   CourseMismatch: {
     status: 422,
-    message: "La fecha de incorporación no encaja con el curso de la invitación.",
+    message: "La fecha de incorporación no encaja con ese curso.",
   },
   EnrollmentConflict: {
     status: 409,

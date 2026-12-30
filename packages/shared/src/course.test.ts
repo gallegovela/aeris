@@ -4,6 +4,8 @@ import {
   courseIdAtJoin,
   type CourseRef,
   currentCourseId,
+  invitedCourseId,
+  invitedStoredCourseId,
   resolveEnrollments,
 } from "./course.js";
 
@@ -85,6 +87,38 @@ describe("curso actual por aniversario", () => {
 
   it("un curso desconocido es un error", () => {
     expect(() => current("x", null, "2026-06-01")).toThrow(RangeError);
+  });
+});
+
+// Cubre: CA-CUR-24
+describe("curso de una invitación", () => {
+  const row = (courseId: string, role: "resident" | "tutor" = "resident") => ({
+    itineraryId: "a",
+    courseId,
+    role,
+    grantedOn: "2026-06-01",
+  });
+
+  it("un aniversario entre invitar y aceptar hace avanzar al residente", () => {
+    const item = row("r2");
+    expect(invitedStoredCourseId(item, "2025-06-10", courses)).toBe("r2");
+    expect(invitedCourseId(item, "2025-06-10", courses, "2026-06-09")).toBe("r2");
+    expect(invitedCourseId(item, "2025-06-10", courses, "2026-06-10")).toBe("r3");
+  });
+
+  it("guarda el curso de la fecha de incorporación, que no retrocede", () => {
+    expect(invitedStoredCourseId(row("r3"), "2024-06-01", courses)).toBe("r1");
+    expect(invitedCourseId(row("r3"), "2024-06-01", courses, "2026-06-01")).toBe("r3");
+  });
+
+  it("sin fecha, o como tutor, es el curso concedido", () => {
+    expect(invitedCourseId(row("r2"), null, courses, "2030-06-01")).toBe("r2");
+    expect(invitedStoredCourseId(row("r2", "tutor"), "2020-01-01", courses)).toBe("r2");
+    expect(invitedCourseId(row("r2", "tutor"), "2020-01-01", courses, "2030-06-01")).toBe("r2");
+  });
+
+  it("una fecha que no encaja deja el curso concedido", () => {
+    expect(invitedStoredCourseId(row("r2"), "2020-06-01", courses)).toBe("r2");
   });
 });
 

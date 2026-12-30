@@ -11,6 +11,10 @@ Requisitos: [README](README.md)
 | `packages/db/src/profiles.ts` | consultas sobre `membership` con `hospitalId` |
 | `apps/web/src/routes/perfiles/index.tsx`, `mi-perfil.tsx` | UI (tabla shadcn, pestañas con contador, diálogos de confirmación) |
 
+## Mi perfil (#20)
+
+El diseño de la primera entrega (contratos, repositorio, rutas, pantallas y tests) está en [courses/design](../courses/design.md) §Mi perfil. `PATCH /api/me/profile` sustituye a `PATCH /api/me/alias`, y `account.first_name` + `account.last_name` sustituyen a `fullName` en `ProfileRow` (`firstName: string | null; lastName: string | null`).
+
 ## Endpoints
 
 | Método y ruta | Rol | Respuestas |
@@ -18,7 +22,7 @@ Requisitos: [README](README.md)
 | `GET /api/profiles?status=&q=` | admin | 200 `ProfileRow[]` |
 | `POST /api/profiles/:id/suspend`, `/reactivate` | admin | 200 `ProfileRow`; 404; 409 transición inválida o `LastAdmin` |
 | `PATCH /api/profiles/:id` | admin | 200; 422; 409 `EnrollmentConflict`; 409 `LastAdmin` si quita el último administrador |
-| `PATCH /api/me/alias` | cualquier perfil activo | 200; 409 alias repetido |
+| `PATCH /api/me/profile` (#20) | sesión; el alias exige perfil activo | 204; 409 alias repetido |
 
 Transiciones válidas: `active→suspended`; `suspended→active` (#13).
 
@@ -54,6 +58,7 @@ Pantalla «Aviso de proceso de invitación» se limita a texto estático.
 
 ## Historial de cambios
 
+- 2026-12-30 — Mi perfil se diseña en `courses`; `PATCH /api/me/profile`; nombre y apellidos sustituyen a `fullName` (#20)
 - 2026-12-29 — Inscripciones en lugar de rol y curso; sin aprobar ni rechazar (#13)
 - 2026-12-29 — `assertNotLastAdmin` en `packages/db` y declaración de rutas (#9)
 - 2026-12-25 — Creado (#2)

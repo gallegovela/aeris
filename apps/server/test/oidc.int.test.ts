@@ -116,7 +116,12 @@ describe("acceso con proveedor externo", () => {
         const accepted = await h.call("/api/memberships/accept", {
           method: "POST",
           cookie: result.session,
-          body: { hospitalId: valme.id, alias: "Invitado" },
+          body: {
+            hospitalId: valme.id,
+            alias: "Invitado",
+            firstName: "Nombre",
+            lastName: "Ficticio",
+          },
         });
         expect(accepted.status).toBe(201);
       },

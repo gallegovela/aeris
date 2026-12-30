@@ -59,6 +59,36 @@ export function courseIdAtJoin(
   return ordered[target]?.id ?? null;
 }
 
+/** Fila de una invitación: `courseId` era el curso concedido el día `grantedOn`. */
+export type InvitedCourse = {
+  itineraryId: string;
+  courseId: string;
+  role: EnrollmentRole;
+  grantedOn: string;
+};
+
+/** Curso a guardar en la inscripción. Tutor o sin fecha: `courseId`. */
+export function invitedStoredCourseId(
+  item: InvitedCourse,
+  joinDate: string | null,
+  courses: readonly CourseRef[],
+): string {
+  if (item.role !== "resident") return item.courseId;
+  return courseIdAtJoin(item.courseId, joinDate, courses, item.grantedOn) ?? item.courseId;
+}
+
+/** Curso que tendría hoy al aceptar. */
+export function invitedCourseId(
+  item: InvitedCourse,
+  joinDate: string | null,
+  courses: readonly CourseRef[],
+  today: string,
+): string {
+  if (item.role !== "resident") return item.courseId;
+  const stored = invitedStoredCourseId(item, joinDate, courses);
+  return currentCourseId(stored, joinDate, courses, today);
+}
+
 /**
  * ÚNICA función de curso actual: la usan la sesión, `/api/me` y el alcance del
  * tutor. Las inscripciones de tutor no avanzan.
