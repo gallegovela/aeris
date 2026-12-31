@@ -4,6 +4,7 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { AppDeps } from "./app.js";
 import { authRoutes } from "./auth/auth.routes.js";
 import { courseRoutes } from "./courses/courses.routes.js";
+import { dashboardRoutes } from "./dashboard/dashboard.routes.js";
 import { oidcRoutes } from "./auth/oidc.routes.js";
 import { meRoutes } from "./me/me.routes.js";
 
@@ -16,6 +17,7 @@ export function registerRoutes(app: OpenAPIHono, deps: AppDeps): void {
   app.route("/api", oidcRoutes(deps));
   app.route("/api", meRoutes(deps));
   app.route("/api", courseRoutes(deps));
+  app.route("/api", dashboardRoutes(deps));
 
   const assets = serveStatic({ root: webDist });
   const index = serveStatic({ root: webDist, path: "index.html" });
