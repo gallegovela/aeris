@@ -6,3 +6,19 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:${HOST_PORT:-3000}:3000"
+    # La aplicación comparte el .env con `backup`, pero no recibe las credenciales
+    # del destino de las copias.
+    environment:
+      RCLONE_CONFIG_BACKUP_ACCESS_KEY_ID: ""
+      RCLONE_CONFIG_BACKUP_SECRET_ACCESS_KEY: ""
+
+  # En espera: el `cron` del host lanza las copias con `docker exec`.
+  backup:
+    build:
+      context: .
+      target: backup
+    env_file: .env
+    init: true
+    restart: unless-stopped
+    networks:
+      - gvinfra

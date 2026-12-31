@@ -29,7 +29,10 @@
     "db:check": "tsx scripts/db-generate.ts --check",
     "db:migrate": "node packages/db/dist/cli/migrate.js",
     "db:seed": "node packages/db/dist/cli/seed.js",
-    "db:seed:test": "tsx packages/db/src/testing/seed-test.ts"
+    "db:seed:test": "tsx packages/db/src/testing/seed-test.ts",
+    "db:backup": "node apps/server/dist/backup/cli.js backup",
+    "db:restore": "node apps/server/dist/backup/cli.js restore",
+    "test:backup": "vitest run apps/server/src/backup apps/server/test/backup"
   },
   "devDependencies": {
     "@playwright/test": "1.59.1",

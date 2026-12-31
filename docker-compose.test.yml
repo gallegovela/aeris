@@ -37,6 +37,13 @@ services:
         aliases:
           - aeris-mailpit
 
+  # Solo para construir la etapa `backup` y pasar sus comprobaciones; sin secretos.
+  backup:
+    build:
+      context: .
+      target: backup
+    init: true
+
   tests:
     build:
       context: .
