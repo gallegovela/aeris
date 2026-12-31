@@ -16,6 +16,8 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 
 > **Issue #4 (0a-1)**: a la PR del esqueleto se le aplican **PP-PLAT-G1, PP-PLAT-11..23**. Los casos documentales PP-PLAT-01..06 y 08..10 eran de la PR de #2 y **no aplican**; PP-PLAT-07 tampoco (⏭️).
 
+> **Issue #32 (0f, copias)**: a su PR se le aplican **PP-PLAT-G1, PP-PLAT-07, 23 y 40..45** y, como regresión, **PP-PLAT-20, 21, 25, 28, 31, 33, 34, 35 y 37** (PP-PLAT-28 sin cambios; en 33, `check:versions` incluido). No necesitan configuración externa.
+
 ## Preparación
 
 Ejecutar desde la raíz del repositorio, en la rama de la PR. `.env` copiado desde `SOURCE_APP_PATH` (lo hace el workflow; plantilla `.env.template`, con la BD y el bucket del entorno, nunca los de producción). Los casos no borran datos ajenos ni dan por hecho que la BD o el bucket están vacíos. `npm run test:stack:up` (lo hace el workflow). **Todo se ejecuta con `npm run test:stack:run -- <cmd>`** (o `git`, para el historial): en `testPR` no hay Docker ni shell directos.
@@ -81,11 +83,10 @@ El contenedor `tests` no monta el repositorio: copia el árbol al construirse. T
 
 ### PP-PLAT-07 — Restauración de copia (RF-PLAT-03)
 
-- **Cubre**: RF-PLAT-03
-- **Tipo**: ejecución
-- **Estado**: ⏭️ no ejecutable hasta la pieza **0f · copias y restauración** (#6; antes se asignaba a L0a/0a-2): necesita una BD y un bucket vacíos aprovisionados y las herramientas de copia en la imagen ([`design.md`](design.md) §Copias).
-- **Pasos (en 0f)**: `npm run test:stack:run -- npm run test:backup` (carga el seed de pruebas; comprueba que `pg_dump` y `pg_restore` son 18 o superior; hace `pg_dump` y `rclone sync` del bucket del entorno; restaura en una BD vacía y un bucket vacío, **distintos de los configurados y de los de producción**, cuyo aprovisionamiento diseña 0f; compara recuentos de `membership` y `question_confirmation` y las sumas de comprobación de los objetos).
-- **Resultado esperado**: salida 0, recuentos iguales y mismos objetos. Con un `pg_dump` 17 delante en el `PATH` (falso, que solo imprime `pg_dump (PostgreSQL) 17.0`), la copia sale ≠ 0 antes de volcar. Con un `pg_restore` 17 delante en el `PATH` (falso, que solo imprime `pg_restore (PostgreSQL) 17.0`), la restauración sale ≠ 0 antes de restaurar.
+- **Cubre**: RF-PLAT-03, RF-PLAT-32, CA-PLAT-31 (#32)
+- **Tipo**: Vitest + BD + S3
+- **Pasos**: `npm run test:stack:run -- npm run test:backup`
+- **Resultado esperado**: sale 0, sin omitidos, y ejecuta `backup.test.ts`, `backup.int.test.ts` y `backup-restore.int.test.ts`. En el último: esquema temporal con el seed de pruebas, al menos una fila en `membership` y en `question_confirmation` y dos objetos bajo un prefijo propio; tras la copia se borran **solo** ese esquema y esos objetos y se restaura en la misma BD y bucket; los recuentos por tabla son iguales; los objetos tienen el mismo `sha256`; suspender al único administrador falla en el esquema restaurado; una segunda restauración falla con `El destino no está vacío` sin cambiar recuentos. Al terminar no quedan el esquema ni los objetos.
 
 ### PP-PLAT-09 — Administradores mínimos (CA-PLAT-09)
 
@@ -177,7 +178,7 @@ El contenedor `tests` no monta el repositorio: copia el árbol al construirse. T
   3. `npm run test:stack:run -- npx playwright test` (usa `playwright.config.ts` y `e2e/smoke.spec.ts` de la raíz, con `baseURL` = `APP_URL`)
   4. `npm run test:stack:run -- grep -nE "^  [a-z-]+:" docker-compose.test.yml docker-compose.yml`
   5. `npm run test:stack:run -- grep -n "external: true" docker-compose.yml docker-compose.test.yml`
-- **Resultado esperado**: (1) `{"status":"ok","db":"up","storage":"up"}`; (2) HTML con `<title>AERIS</title>` y la cabecera `X-Robots-Tag: noindex, nofollow`; (3) sale 0 (smoke: `/` y `/api/health`); (4) en el de pruebas los servicios son solo `web`, `mailpit` y `tests`, y la única red externa es `gvinfra` (se admiten las claves de red `default` y `gvinfra`); en el otro solo `app` y `gvinfra`; en ninguno `postgres`, `garage` ni `minio`; (5) una línea por fichero.
+- **Resultado esperado**: (1) `{"status":"ok","db":"up","storage":"up"}`; (2) HTML con `<title>AERIS</title>` y la cabecera `X-Robots-Tag: noindex, nofollow`; (3) sale 0 (smoke: `/` y `/api/health`); (4) en el de pruebas los servicios son solo `web`, `mailpit`, `tests` y `backup` (#32), y la única red externa es `gvinfra` (se admiten las claves de red `default` y `gvinfra`); en el otro solo `app` y `gvinfra`; en ninguno `postgres`, `garage` ni `minio`; (5) una línea por fichero.
 
 ### PP-PLAT-18 — Workflow de CI (CA-PLAT-11, #4)
 
@@ -217,7 +218,7 @@ El contenedor `tests` no monta el repositorio: copia el árbol al construirse. T
 - **Cubre**: CA-PLAT-14
 - **Tipo**: automático (estático)
 - **Pasos**: `npm run test:stack:run -- cat docker-compose.prod.yml`
-- **Resultado esperado**: el fichero existe, define solo el servicio `app` con `restart: unless-stopped` y un único puerto publicado, `127.0.0.1:${HOST_PORT:-3000}:3000` (solo loopback), sin `postgres`, `garage` ni claves `name:`/`!reset`. La validación con `docker compose config` es manual (abajo).
+- **Resultado esperado**: el fichero existe y define solo los servicios `app` y `backup` (#32), ambos con `restart: unless-stopped`; un único puerto publicado, el de `app`, `127.0.0.1:${HOST_PORT:-3000}:3000` (solo loopback); sin `postgres`, `garage` ni claves `name:`/`!reset`. La validación con `docker compose config` es manual (abajo).
 
 ### PP-PLAT-22 — PostgreSQL 18 y versiones anotadas (CA-PLAT-15, #4)
 
@@ -231,10 +232,13 @@ El contenedor `tests` no monta el repositorio: copia el árbol al construirse. T
 
 ### PP-PLAT-23 — Herramientas de copia 18 o superior (CA-PLAT-16, #4)
 
-- **Cubre**: CA-PLAT-16 (la ejecución de la copia es PP-PLAT-07, en 0a-2)
-- **Tipo**: documental
-- **Pasos**: `npm run test:stack:run -- grep -n "Herramientas de copia" specs/plataforma/design.md`
-- **Resultado esperado**: una línea que exige `pg_dump` y `pg_restore` de la versión **18 o superior** y que el script salga ≠ 0 con una versión anterior.
+- **Cubre**: CA-PLAT-16
+- **Tipo**: automático (#32)
+- **Pasos**:
+  1. `npm run test:stack:run -- npx vitest run apps/server/src/backup/backup.test.ts`
+  2. `npm run test:stack:run -- pg_dump --version`
+  3. `npm run test:stack:run -- pg_restore --version`
+- **Resultado esperado**: (1) sale 0, sin omitidos, con los casos: con un `pg_dump` falso 17 en el `PATH`, `runBackup` falla con `se exige 18 o superior` sin escribir en el destino; con un `pg_restore` falso 17, `runRestore` falla igual antes de descargar; (2) y (3) imprimen versión 18.
 
 ### PP-PLAT-24 — Migración de un esquema vacío (CA-PLAT-17, #6)
 
@@ -309,7 +313,7 @@ El contenedor `tests` no monta el repositorio: copia el árbol al construirse. T
   3. `npm run test:stack:run -- cat docker-compose.test.yml`
   4. `npm run test:stack:run -- curl -fsS http://aeris-web:3000/api/health`
   5. `npm run test:stack:run -- curl -fsS http://aeris-mailpit:8025/api/v1/messages`
-- **Resultado esperado**: (1) sale 0, con los casos (con `docker` falso): dos `up` en directorios distintos generan esquemas distintos; un segundo `up` borra el anterior antes de crear otro; `down` borra el esquema y el fichero; si el borrado falla, `down` sale 1 y conserva el fichero; `run` sin `up` sale 1; (2) sale 0 e imprime el esquema; (3) `web` y `tests` tienen `DB_SCHEMA` en `environment`; las redes de cada servicio son: `web`, `default` (con alias `aeris-web`) y `gvinfra`; `mailpit`, **solo** `default` (con alias `aeris-mailpit`), sin `gvinfra`; `tests`, `default` y `gvinfra`; la única red externa es `gvinfra`; (4) `"status":"ok"`; (5) sale 0 y devuelve JSON.
+- **Resultado esperado**: (1) sale 0, con los casos (con `docker` falso): dos `up` en directorios distintos generan esquemas distintos; un segundo `up` borra el anterior antes de crear otro; `down` borra el esquema y el fichero; si el borrado falla, `down` sale 1 y conserva el fichero; `run` sin `up` sale 1; (2) sale 0 e imprime el esquema; (3) `web` y `tests` tienen `DB_SCHEMA` en `environment`; las redes de cada servicio son: `web`, `default` (con alias `aeris-web`) y `gvinfra`; `mailpit`, **solo** `default` (con alias `aeris-mailpit`), sin `gvinfra`; `tests`, `default` y `gvinfra`; `backup` (#32), sin `networks`, `env_file` ni `environment`; la única red externa es `gvinfra`; (4) `"status":"ok"`; (5) sale 0 y devuelve JSON.
 
 ### PP-PLAT-32 — Migración al arrancar (CA-PLAT-23, #6)
 
@@ -376,15 +380,70 @@ El contenedor `tests` no monta el repositorio: copia el árbol al construirse. T
 - **Pasos**: `git diff --name-only origin/main...HEAD`
 - **Resultado esperado**: solo aparecen `CLAUDE.md`, `requisites.md` y ficheros bajo `specs/` (ni código ni `aeris.md`, `Guia_modulos_AERIS.md`, `diseño/` u `original/`).
 
+### PP-PLAT-40 — Copia cifrada con manifiesto (CA-PLAT-29, #32)
+
+- **Cubre**: CA-PLAT-29, RF-PLAT-30
+- **Tipo**: Vitest + BD + S3
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/backup.int.test.ts`
+- **Resultado esperado**: sale 0, sin omitidos: la copia de un esquema temporal y un prefijo propio deja en el destino una carpeta `YYYYMMDDTHHmmssZ` con `db.dump.age`, `files.tar.age` y `manifest.json.age`; los tres empiezan por `age-encryption.org`; descifrados con la clave del test, los `sha256` coinciden y el manifiesto lista los objetos (con su prefijo) y los recuentos; con el bucket de origen inexistente, falla y no queda ningún `manifest.json.age` nuevo.
+
+### PP-PLAT-41 — Configuración de copias (CA-PLAT-29, #32)
+
+- **Cubre**: CA-PLAT-29, RF-PLAT-33
+- **Tipo**: automático
+- **Pasos**:
+  1. `npm run test:stack:run -- env BACKUP_DEST= npm run db:backup`
+  2. `npm run test:stack:run -- env BACKUP_DEST=/tmp/copias BACKUP_AGE_RECIPIENT= npm run db:backup`
+  3. `npm run test:stack:run -- env BACKUP_DEST=/tmp/copias BACKUP_AGE_IDENTITY_FILE= npm run db:restore`
+  4. `npm run test:stack:run -- curl -fsS http://aeris-web:3000/api/health`
+  5. `npm run test:stack:run -- env NODE_ENV=production BACKUP_DEST=/tmp/copias npm run db:backup`
+  6. `npm run test:stack:run -- env NODE_ENV=production BACKUP_DEST=backup npm run db:backup`
+- **Resultado esperado**: (1) sale 1 con `ERROR: Falta BACKUP_DEST`; (2) sale 1 con `ERROR: Falta BACKUP_AGE_RECIPIENT`; (3) sale 1 con `ERROR: Falta BACKUP_AGE_IDENTITY_FILE`; (4) `"status":"ok"` (la aplicación no exige configuración de copias); (5) y (6) salen 1 con `ERROR: Valor no válido en BACKUP_DEST`. Ningún paso imprime URL ni claves.
+
+### PP-PLAT-42 — Orden de copia de extremo a extremo (CA-PLAT-29, #32)
+
+- **Cubre**: CA-PLAT-29
+- **Tipo**: Vitest + BD + S3
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/backup.int.test.ts -t "CLI"`
+- **Resultado esperado**: sale 0 con al menos un test pasado (los de otros nombres salen como omitidos por el filtro `-t`): lanza `node $AERIS_RUNTIME_DIR/apps/server/dist/backup/cli.js backup` con un esquema temporal y `BACKUP_DEST` en un directorio temporal; sale 0, imprime `OK: copia <fecha>, <n> ficheros, 0 caducadas borradas`, deja los tres ficheros `.age` y la salida no contiene la URL de la BD ni las claves S3.
+
+### PP-PLAT-43 — Retención de 30 días (CA-PLAT-30, #32)
+
+- **Cubre**: CA-PLAT-30, RF-PLAT-31
+- **Tipo**: Vitest
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/src/backup/backup.test.ts apps/server/test/backup.int.test.ts`
+- **Resultado esperado**: sale 0, sin omitidos, con los casos: `expiredSnapshots` borra las de más de 30 días, conserva la de 30 justos y la recién hecha e ignora nombres ajenos; una copia correcta con una carpeta de 31 días y otra de 29 borra solo la primera; una copia fallida no borra ninguna.
+
+### PP-PLAT-44 — Servicio `backup` e imagen (CA-PLAT-32, #32)
+
+- **Cubre**: CA-PLAT-32
+- **Tipo**: automático (estático y herramientas)
+- **Precondiciones**: `test:stack:up` ha terminado bien: construye el servicio `backup` de `docker-compose.test.yml`, cuya etapa comprueba sus herramientas al construirse.
+- **Pasos**:
+  1. `npm run test:stack:run -- cat docker-compose.prod.yml`
+  2. `npm run test:stack:run -- cat Dockerfile`
+  3. `npm run test:stack:run -- grep -nE -A4 "^  backup:" docker-compose.test.yml`
+  4. `npm run test:stack:run -- sh -c 'pg_dump --version && rclone version && age --version && ls $AERIS_RUNTIME_DIR/apps/server/dist/backup/cli.js'`
+- **Resultado esperado**: (1) `backup` con `build.target: backup`, `env_file: .env`, `init: true`, `restart: unless-stopped`, red `gvinfra` y sin `ports`; `app.environment` deja en `""` `RCLONE_CONFIG_BACKUP_ACCESS_KEY_ID` y `RCLONE_CONFIG_BACKUP_SECRET_ACCESS_KEY`; (2) la etapa `backup-tools` no copia más que `install-tools.sh`; `backup` parte de ella, copia `/app` desde `runtime` y tiene un `RUN` que comprueba `pg_dump` y `pg_restore` 18, `rclone`, `age` y `cli.js`; `test` ejecuta el mismo script; (3) `target: backup`, sin `env_file`; (4) sale 0.
+
+### PP-PLAT-45 — Lint, tipos y pruebas (CA-PLAT-29..32, #32)
+
+- **Cubre**: regresión
+- **Tipo**: automático
+- **Pasos**: `npm run test:stack:run -- npm run lint`; `npm run test:stack:run -- npm run typecheck`; `npm run test:stack:run -- npm test`; `npm run test:stack:run -- npm run test:integration`; `npm run test:stack:run -- npm run build`; `npm run test:stack:run -- npm run check:specs`
+- **Resultado esperado**: todos salen 0, sin omitidos.
+
 ## Comprobaciones manuales
 
+- (#32) El programador construye la etapa `backup` (`docker build --target backup .`) y comprueba `docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q`; lo anota en la PR.
+- (#32) Tras fusionar, el responsable configura destino, clave y `cron`, ejecuta una copia real y **una restauración real** en una BD y un bucket realmente vacíos (design §Operación, incluido el esquema `public`), comprueba que el correo del `cron` llega ante un fallo y que puede leer un justificante con la copia de `FILE_ENC_KEY` cuando existan.
 - (#21) El responsable lee el `CLAUDE.md` nuevo y las filas de `requisites.md` §6 y confirma que recogen sus decisiones.
 - (#6) Dos stacks a la vez en el mismo servidor (dos *worktrees* con `COMPOSE_PROJECT_NAME` distinto, uno con una migración de más): ambos pasan `test:integration` y, tras los dos `down`, no queda ninguno de sus esquemas `t_…`. Lo ejecuta el programador y lo anota en la PR.
 - (#6) **Antes de fusionar** (fusionar despliega y la aplicación migra al arrancar; sin permisos, producción queda caída): el responsable concede al usuario de producción `CREATE` sobre su BD y, si no es el propietario, `USAGE, CREATE` sobre `public`. La PR lo avisa en su descripción. Después del despliegue: ejecutar una vez, en el servidor, `docker exec -e SEED_HOSPITAL_ADMINS=<correos> aeris-prod-app-1 npm run db:seed`.
 - PostgreSQL de producción es la versión 18 (`SHOW server_version` en la BD de producción, por el responsable) y el host de copias tiene `pg_dump` y `pg_restore` 18 o superior.
 - `docker compose -f docker-compose.yml -f docker-compose.prod.yml config -q` sale 0 (lo ejecuta el programador y lo anota en la PR).
 - **Después de fusionar**: copiar `scripts/ci/ci.yml` a `.github/workflows/ci.yml` en `main` y ver la CI en verde (confirma las versiones de las acciones).
-- `docker compose -f docker-compose.test.yml config --services` lista solo `web`, `mailpit` y `tests` (lo ejecuta el programador y lo anota en la PR).
+- `docker compose -f docker-compose.test.yml config --services` lista solo `web`, `mailpit`, `tests` y `backup` (#32) (lo ejecuta el programador y lo anota en la PR).
 - Revisión de contenido de `stack.md` por el arquitecto (elección de librerías).
 - Validación del RGPD (hipótesis de Q6) con el DPD del Servicio.
 
@@ -394,6 +453,8 @@ Ninguna a mano: `test:stack:down` (workflow) borra el esquema de la ejecución; 
 
 ## Historial de cambios
 
+- 2026-12-30 — 0f, revisión del arquitecto: PP-PLAT-07 sin configuración externa, PP-PLAT-17, 31, 40, 41, 44 y 45 ajustados (#32)
+- 2026-12-30 — 0f: PP-PLAT-07 y 23 pasan a ejecutables, PP-PLAT-21 admite `backup`, nuevos PP-PLAT-40..45 (CA-PLAT-29..32) (#32)
 - 2026-12-30 — Revisión del arquitecto: comandos ejecutables para la regresión de PP-PLAT-03 y PP-PLAT-37 sin la exclusión `aviso` (#21)
 - 2026-12-30 — PP-PLAT-34..39 (CA-PLAT-24..28, RF-PLAT-29); retirado PP-PLAT-06 (#21)
 - 2026-12-29 — PP-PLAT-01, 03, 11, 25 y 26 ajustados a inscripciones y migraciones `0002`–`0004` (#13)

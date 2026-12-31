@@ -65,7 +65,7 @@ flowchart TD
 
 ## Pieza 0f · copias y restauración (#6)
 
-Línea L0, `module:plataforma`, depende de 0a-2: scripts de copia y restauración, `test:backup`, PP-PLAT-07 (RF-PLAT-22, CA-PLAT-16). Requiere que el responsable aprovisione una BD y un bucket vacíos para restaurar. **Antes de cargar datos reales en producción.**
+Issue #32. Línea L0, `module:plataforma`, depende de 0a-2: órdenes de copia y restauración, servicio `backup`, `test:backup`, PP-PLAT-07 (RF-PLAT-22, CA-PLAT-16). No requiere configuración externa para desarrollar ni probar; activar las copias sí (destino, clave y `cron`; [`design.md`](design.md) §Copias y restauración). **Antes de cargar datos reales en producción.**
 
 ## División de 0a (Q21, #4)
 
@@ -73,6 +73,7 @@ Línea L0, `module:plataforma`, depende de 0a-2: scripts de copia y restauració
 
 ## Historial de cambios
 
+- 2026-12-30 — 0f pasa a diseñada (#32)
 - 2026-12-29 — Orden de L0 y L1: `auth` depende de 0b y no de `hospitals`; 0c, 0d y 0e tras 1a; `GET /api/me` pasa a `auth`; definición de hecho de las piezas con endpoints (#9)
 - 2026-12-29 — 1b `profiles` depende de 0e `layout` (#9, revisión del arquitecto)
 - 2026-12-29 — Regla de migraciones entre líneas y pieza 0f de copias (#6)
