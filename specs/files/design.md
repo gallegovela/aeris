@@ -114,10 +114,14 @@ export function readFile(deps: FilesDeps, actor: Actor, id: string): Promise<{ d
 /** Para otras piezas; no tiene ruta. */
 export function deleteFile(deps: FilesDeps, hospitalId: string, id: string): Promise<"deleted" | "missing" | "in_use">;
 /** Antes de enlazar un fichero a un contenido; si no cumple, `NotFound`. */
-export function assertUsableFile(db: AppDeps["db"], input: {
-  hospitalId: string; fileId: string; purpose: FilePurpose; ownerMembershipId?: string;
-}): Promise<void>;
+export type UsableFileInput = { hospitalId: string; fileId: string } & (
+  | { purpose: ImagePurpose; ownerMembershipId?: never }
+  | { purpose: "achievement_proof"; ownerMembershipId: string } // obligatorio: nadie enlaza el justificante de otro
+);
+export function assertUsableFile(db: AppDeps["db"], input: UsableFileInput): Promise<void>;
 ```
+
+`assertUsableFile` lanza `NotFound` si no hay fichero con ese `hospitalId` y `fileId`, si su propósito no coincide o, en justificantes, si `file.ownerMembershipId !== input.ownerMembershipId` (también si llega sin definir).
 
 - **Subida**: sin `actor.membership` → `Forbidden`. `uploadProof` comprueba la clave **antes** de todo (`FileEncryptionUnavailable`). Después: tamaño → `detectType` → `processImage` (imágenes) → cifrado (justificante) → `storage.put` → `insertFile`. Si `insertFile` falla, `storage.remove` (mejor esfuerzo) y se propaga el error. Si `put` falla, no se inserta nada (500).
 - `id` = `uuidv7()`; `storageKey` = `<hospitalId>/<id>`; `ownerMembershipId` = membresía del actor; `encrypted` = `true` solo en justificantes. No se guarda ni se registra el nombre original.
@@ -203,6 +207,8 @@ export function createMemoryStorage(): FileStorage & { keys(): string[] };
 - `FileUploadField`: base interna (aviso, `input file` con etiqueta y `accept`, estado «Subiendo…», error en `role="alert"`, «Quitar»). Un 413 sin JSON (proxy) muestra el mensaje de `TooLarge`.
 - `ImageUpload({ purpose, value, onChange, disabled? })` y `ProofUpload({ value, onChange, disabled? })`, con `value: string | null` (id del fichero) y `onChange(ref: FileRef | null)`. «Quitar» solo limpia el valor. `ImageUpload` previsualiza con `ImageViewer`; `ProofUpload` enlaza «Ver justificante» (pestaña nueva).
 - `ImageViewer({ src, alt })`: miniatura en un botón «Ampliar imagen» que abre un `<dialog>` nativo a pantalla completa (`showModal`), con «Cerrar», Esc, pellizco (`touch-action: pinch-zoom`) y botón «Acercar»/«Ajustar» (tamaño real con desplazamiento). Recibe `src`, así sirve también para imágenes por enlace.
+  - `ImageViewer` solo tiene el estado (`useRef`, `useState`) y devuelve `<ImageViewerView … />`.
+  - `ImageViewerView({ src, alt, dialogRef, zoomed, onToggleZoom }: { src: string; alt: string; dialogRef: RefObject<HTMLDialogElement | null>; zoomed: boolean; onToggleZoom: () => void })`, en el mismo fichero y exportado, **sin hooks**: el botón de la miniatura lleva `aria-label="Ampliar imagen"` y su `onClick` llama a `dialogRef.current?.showModal()`; el botón de texto «Cerrar» llama a `dialogRef.current?.close()`. Así las pruebas invocan los `onClick` con un doble del `dialog`, sin DOM ni dependencias nuevas.
 - Solo tokens de diseño, sin colores literales.
 
 ## Seguridad
@@ -224,15 +230,17 @@ export function createMemoryStorage(): FileStorage & { keys(): string[] };
 
 | CA | Test | Tipo |
 | --- | --- | --- |
-| CA-FIL-01, 05 | `apps/server/test/files.int.test.ts` | Vitest + BD |
+| CA-FIL-01, 05 (y CA-LOG-08) | `apps/server/test/files.int.test.ts`; los casos de justificante (9 MB → 413, ejecutable → 415) llevan «justificante» en el nombre | Vitest + BD |
 | CA-FIL-02 | `apps/server/src/files/image.test.ts` (imágenes generadas con `sharp`; incluye salida > 8 MB) | Vitest |
 | CA-FIL-03 | `apps/server/src/files/sniff.test.ts` y `files.int.test.ts` (415 sin guardar) | Vitest |
 | CA-FIL-04, 07, 09, 12 | `apps/server/test/files.access.int.test.ts` | Vitest + BD |
 | CA-FIL-06, 08 | `apps/server/test/files.storage.int.test.ts` (Garage; lee el objeto crudo con el cliente S3) | Vitest + BD + S3 |
 | CA-FIL-10 | `files.access.int.test.ts`, `privacy.int.test.ts` | Vitest + BD |
 | CA-FIL-11 | `apps/server/test/files.startup.int.test.ts` (imagen `runtime`), `config.test.ts` | Vitest + BD |
-| CA-FIL-13 | `apps/web/src/components/files/files-ui.test.ts` (`renderToStaticMarkup`), `apps/web/src/lib/files.test.ts` | Vitest |
+| CA-FIL-13 | `apps/web/src/components/files/files-ui.test.ts` (`renderToStaticMarkup`; abrir y cerrar con `ImageViewerView` y un doble de `showModal`/`close`), `apps/web/src/lib/files.test.ts` (con `fetch` sustituido: `uploadImage` y `uploadProof` envían `FormData` sin `content-type`) | Vitest |
 | RF-FIL-07 | `apps/server/src/files/crypto.test.ts` | Vitest |
+| RF-FIL-08 | `files.startup.int.test.ts` borra de Garage el objeto de la imagen que sube (`finally`), como `files.storage.int.test.ts` | Vitest + BD + S3 |
+| Contrato `assertUsableFile` | `files.access.int.test.ts`, con «justificante» en el nombre: ajeno → `NotFound`, propio → correcto; `// @ts-expect-error` al omitir `ownerMembershipId` (lo comprueba `typecheck`) | Vitest + BD |
 
 Cambios en el soporte de pruebas (definición de hecho de [lines](../plataforma/lines.md)):
 
@@ -245,3 +253,4 @@ Cambios en el soporte de pruebas (definición de hecho de [lines](../plataforma/
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — `FileStorage` con Garage (S3), prefijo por hospital (#2)
 - 2026-12-30 — Diseño detallado: acción `image.upload`, lectura cerrada con punto de extensión, justificantes por curso del titular, clave opcional, contratos para consumidores, componentes y límite de nginx; se retira `removePrefix` (#30)
+- 2026-12-31 — Revisión del arquitecto: `assertUsableFile` exige el titular en justificantes; `ImageViewerView` y pruebas de subida, visor y limpieza (#30)

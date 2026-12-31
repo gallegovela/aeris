@@ -35,7 +35,7 @@ En los casos con `-t`, el resultado solo es válido si Vitest informa de al meno
 ### PP-FIL-01 — Límites de tamaño
 - **Cubre**: CA-FIL-01, CA-FIL-05 · **Tipo**: automático
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/files.int.test.ts`
-- **Resultado esperado**: salida 0; imagen PNG de 14 MB → 413 `TooLarge`; PDF de 9 MB → 413; ninguna fila en `file` ni objeto guardado.
+- **Resultado esperado**: salida 0; imagen PNG de 14 MB → 413 `TooLarge`; justificante PDF de 9 MB → 413 (test con «justificante» en el nombre); ninguna fila en `file` ni objeto guardado.
 
 ### PP-FIL-02 — Procesado de imagen
 - **Cubre**: CA-FIL-02 · **Tipo**: automático
@@ -45,12 +45,12 @@ En los casos con `-t`, el resultado solo es válido si Vitest informa de al meno
 ### PP-FIL-03 — Rechazo de DICOM y tipo real
 - **Cubre**: CA-FIL-03 · **Tipo**: automático
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/src/files/sniff.test.ts apps/server/test/files.int.test.ts`
-- **Resultado esperado**: salida 0; DICOM y un no-PNG llamado `.png` → 415 sin guardar nada.
+- **Resultado esperado**: salida 0; DICOM, un no-PNG llamado `.png` y un ejecutable subido como justificante (test con «justificante» en el nombre) → 415 sin guardar nada.
 
 ### PP-FIL-04 — Acceso a justificantes
 - **Cubre**: CA-FIL-04 · **Tipo**: automático
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/files.access.int.test.ts -t "justificante"`
-- **Resultado esperado**: salida 0; titular, administrador, tutor de su curso y consulta de plataforma → 200; otro residente y tutor de otro curso → 404.
+- **Resultado esperado**: salida 0; titular, administrador, tutor de su curso y consulta de plataforma → 200; otro residente y tutor de otro curso → 404; `assertUsableFile` con el justificante de otro residente → `NotFound`.
 
 ### PP-FIL-05 — Objeto cifrado y prefijo en Garage
 - **Cubre**: CA-FIL-06 · **Tipo**: automático
@@ -80,7 +80,7 @@ En los casos con `-t`, el resultado solo es válido si Vitest informa de al meno
 ### PP-FIL-10 — Arranque sin clave de cifrado
 - **Cubre**: CA-FIL-11 · **Tipo**: automático
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/files.startup.int.test.ts apps/server/src/config.test.ts`
-- **Resultado esperado**: salida 0; sin `FILE_ENC_KEY` y con una no válida, `GET /api/health` → 200; subida de justificante → 503 sin filas ni objetos; subida de imagen → 201; el valor de la clave no aparece en el registro.
+- **Resultado esperado**: salida 0; sin `FILE_ENC_KEY` y con una no válida, `GET /api/health` → 200; subida de justificante → 503 sin filas ni objetos; subida de imagen → 201; el valor de la clave no aparece en el registro. El test borra de Garage el objeto de la imagen que sube, también si falla (RF-FIL-08).
 
 ### PP-FIL-11 — Punto de extensión de lectura
 - **Cubre**: CA-FIL-12 · **Tipo**: automático
@@ -90,7 +90,7 @@ En los casos con `-t`, el resultado solo es válido si Vitest informa de al meno
 ### PP-FIL-12 — Componentes de subida y visor
 - **Cubre**: CA-FIL-13 · **Tipo**: automático
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/web/src/components/files/files-ui.test.ts apps/web/src/lib/files.test.ts`
-- **Resultado esperado**: salida 0; el marcado de `ImageUpload` y `ProofUpload` contiene el aviso; `ImageViewer` incluye «Ampliar imagen», un `dialog` y «Cerrar».
+- **Resultado esperado**: salida 0; el marcado de `ImageUpload` y `ProofUpload` contiene el aviso; `ImageViewer` incluye «Ampliar imagen», un `dialog` y «Cerrar»; con un doble del `dialog`, «Ampliar imagen» llama a `showModal` y «Cerrar» a `close`; `uploadImage` y `uploadProof` envían `FormData` sin `content-type: application/json`.
 
 ## Comprobaciones manuales
 
@@ -109,3 +109,4 @@ La hace el workflow.
 - 2026-12-28 — PP-FIL-05 usa el bucket del `.env` del entorno (#4)
 - 2026-12-29 — `db:seed:test` y URL `aeris-web` (#6)
 - 2026-12-30 — PP-FIL-G2..G5 y 08..12; PP-FIL-04 con el alcance por curso; sin seed (las pruebas crean su esquema) (#30)
+- 2026-12-31 — PP-FIL-01, 03, 04, 10 y 12 ampliados tras la revisión del arquitecto (#30)

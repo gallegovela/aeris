@@ -60,7 +60,7 @@ La FK `question_version.image_file_id`, `question.current_version_id` y sus equi
 | `attempt_item` | `id`, `hospital_id`, `membership_id`, `attempt_id`, `position int`, `question_id`, `version_id`, `option_order jsonb` (índices originales en el orden mostrado), `selected? text` (letra **original** de la versión) | `unique(attempt_id, position)`; `unique(attempt_id, question_id)`; FK `(hospital_id, membership_id, attempt_id) → attempt(hospital_id, membership_id, id)`; FK de versión como en `question_confirmation`. El total del intento es el número de ítems | solo el titular |
 | `case_decision` | `hospital_id`, `membership_id`, `case_version_id`, `selected text`, `decided_at` | PK `(membership_id, case_version_id)`; FK a `membership` y `(hid, case_version_id) → clinical_case_version` | solo el titular |
 
-Todo lo demás es agregable. Logros y justificantes los ven el titular y el equipo docente del **mismo hospital**.
+Todo lo demás es agregable. Logros y justificantes los ven el titular, los administradores del hospital y los tutores de los **cursos actuales del titular** (Q31).
 
 **Privacidad por construcción**: las tablas privadas se definen en `packages/db/src/schema/private.ts`, que **no** se exporta desde `@aeris/db`; solo las importan `packages/db/src/private/*.ts` (de `practice` y `clinical-cases`), cuyas funciones exigen `PrivateScope` (`{ hospitalId, ownerMembershipId }` del actor; solo con `asOwner(actor)`, subruta `@aeris/db/private`). Test de arquitectura (PP-REG-05) y test que recorre los endpoints docentes **con tutor, administrador y `platform_admin` sin membresía** (PP-REG-06).
 
@@ -90,6 +90,7 @@ Todo lo demás es agregable. Logros y justificantes los ven el titular y el equi
 
 ## Historial de cambios
 
+- 2026-12-31 — Logros y justificantes: titular, administradores y tutores de los cursos actuales del titular (Q31) (#30)
 - 2026-12-30 — `account.first_name`/`last_name`, `invitation.alias`/`join_date`, `invitation_course.granted_on`; PK de `invitation_course` con `role` (#20)
 - 2026-12-30 — Las invariantes ya son las de `CLAUDE.md` (#21)
 - 2026-12-29 — Itinerario, curso, inscripción e `invitation_course`; `is_admin` sustituye a `membership.role`; módulo y baremo por itinerario (#13)

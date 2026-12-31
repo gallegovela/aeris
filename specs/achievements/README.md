@@ -12,7 +12,7 @@ Depende de: [files](../files/README.md), [profiles](../profiles/README.md)
 - RF-LOG-04 — Acciones **Validar** y **Devolver con comentario** (comentario obligatorio). Solo los validados puntúan; validar dos veces no suma dos veces (idempotente).
 - RF-LOG-05 — Estado vacío «Todavía no hay logros en {año}».
 - RF-LOG-06 — Un logro `returned` se corrige y se reenvía (vuelve a `pending`) (Q17, decidido); un `pending` puede editarse y borrarse; un `validated` no se toca.
-- RF-LOG-07 — Los justificantes los ve el titular y el equipo docente del mismo hospital; se borran al borrar la membresía. Los logros pertenecen a la membresía del hospital activo; el revisor ve solo el alias (Q16).
+- RF-LOG-07 — Los justificantes los ven el titular, los administradores del hospital y los tutores de los cursos actuales del titular (Q31, RF-FIL-10); se borran al borrar la membresía. Los logros pertenecen a la membresía del hospital activo; el revisor ve solo el alias (Q16).
 
 ## Criterios de aceptación
 
@@ -29,6 +29,7 @@ Depende de: [files](../files/README.md), [profiles](../profiles/README.md)
 
 ## Historial de cambios
 
+- 2026-12-31 — RF-LOG-07: justificantes para titular, administradores y tutores de los cursos actuales del titular (Q31) (#30)
 - 2026-12-29 — Revisión por curso y nadie revisa lo propio: CA-LOG-10 (#13)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — Reenvío de logros devueltos (Q17), membresías (Q9), solo alias (Q16); CA-LOG-09 (#2)
