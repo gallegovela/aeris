@@ -1,6 +1,6 @@
 # Ficheros e imágenes (`FIL`) · M21
 
-Estado: diseñado
+Estado: en desarrollo
 Origen: `requisites.md` M21, NF-06, NF-07, P5; issues #2 y #30.
 Depende de: [plataforma](../plataforma/README.md), [rules-engine](../rules-engine/README.md) (permisos), [auth](../auth/README.md) (sesión), [courses](../courses/README.md) (cursos del titular)
 

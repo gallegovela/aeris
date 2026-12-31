@@ -11,7 +11,7 @@ Estados: `borrador` → `requisitos listos` → `diseñado` → `en desarrollo` 
 | [plataforma](plataforma/README.md) | PLAT | Transversal: stack, despliegue, modelo de datos, RGPD, líneas paralelas | 1 Base | borrador |
 | [hospitals](hospitals/README.md) | HOS | Hospitales multi-hospital y rol de plataforma (nuevo, Q2) | 1 Base | diseñado |
 | [rules-engine](rules-engine/README.md) | REG | M20 Permisos, fechas, avance, ritmo | 1 Base | diseñado |
-| [files](files/README.md) | FIL | M21 Ficheros e imágenes | 1 Base | diseñado |
+| [files](files/README.md) | FIL | M21 Ficheros e imágenes | 1 Base | en desarrollo |
 | [layout](layout/README.md) | NAV | M03 Navegación y layout (M19 «Vista de residente», retirada en #26) | 1 Base | diseñado |
 | [auth](auth/README.md) | AUT | M02 Autenticación y solicitud de perfil | 2 Identidad | diseñado |
 | [courses](courses/README.md) | CUR | Itinerarios, cursos e inscripciones (nuevo, #13) | 2 Identidad | diseñado |
