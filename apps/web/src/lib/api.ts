@@ -13,7 +13,10 @@ export class ApiError extends Error {
 
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers);
-  if (init?.body !== undefined) headers.set("content-type", "application/json");
+  // Con `FormData` la cabecera, con su separador, la pone el navegador.
+  if (init?.body !== undefined && !(init.body instanceof FormData)) {
+    headers.set("content-type", "application/json");
+  }
   const response = await fetch(path, { ...init, headers });
   const text = await response.text();
 
