@@ -33,7 +33,7 @@ Alternativa descartada: Next.js + Prisma (propuesto en las skills genéricas). M
 | `pg` (node-postgres) | 8.x | 8.23.1 | Driver | `packages/db` |
 | Nodemailer | 10.x (incluye sus tipos) | 10.1.4 | SMTP (Mailpit en pruebas) | auth, notificaciones futuras |
 | `openid-client` | 6.x (incluye sus tipos) | la fija `package.json` de `apps/server` (#19, aprobado en #18) | OpenID Connect (Google, LinkedIn) | auth |
-| `sharp` | 0.34.x | 0.34.5 | Redimensionar, quitar metadatos, detectar formato real | files |
+| `sharp` | 0.35.x (sin avisos de `npm audit`, #30) | 0.35.6 | Redimensionar, quitar metadatos, detectar formato real | files |
 | `file-type` | 21.x | 21.3.4 | Tipo real por firma (rechazar DICOM) | files |
 | `csv-parse` / `csv-stringify` | 6.x | 6.2.1 / 6.9.0 | Importar/exportar CSV UTF-8 | question-bank |
 | `@date-fns/tz` + `date-fns` | 4.x | 1.5.0 / 4.4.0 | Fechas en Europe/Madrid | rules-engine |
@@ -98,11 +98,12 @@ Notas de SP-01:
 
 - `@hookform/resolvers` queda en 5.2.2: desde versiones posteriores de la línea 5.x declara `ajv@^8` como dependencia opcional y `npm ls --all` marca `invalid` el `ajv` 6 de ESLint.
 - `@vitejs/plugin-react` 5.x: la 6.x exige Vite 8. `vite` se declara también en la raíz para que Vitest no instale Vite 8.
-- **[PENDIENTE]** `npm audit` avisa en `sharp` 0.34.x y `csv-parse` 6.x (y en `esbuild`, transitiva de `drizzle-kit`). Las correcciones publicadas salen de las líneas previstas (`sharp` 0.35, `csv-parse` 7). Propuesta: subir de línea antes de usarlas (`files`, `question-bank`).
+- **[PENDIENTE]** `npm audit` avisa en `csv-parse` 6.x (y en `esbuild`, transitiva de `drizzle-kit`). La corrección publicada sale de la línea prevista (`csv-parse` 7). Propuesta: subir de línea antes de usarla (`question-bank`). `sharp` se subió a 0.35.6 en `files` (#30) y `file-type` 21.3.4 no tiene avisos.
 - `nodemailer` subió a 10.1.4 en `auth` (#11): es la primera versión sin avisos de `npm audit`.
 
 ## Historial de cambios
 
+- 2026-12-31 — `sharp` pasa a 0.35.6 (#30)
 - 2026-12-30 — `vite-plugin-pwa` pasa a pendiente sin priorizar (#21)
 - 2026-12-29 — Resultado R-SP-04 y recuento de integración de R-SP-03 (#4)
 - 2026-12-29 — PostgreSQL 18 (probada 18.7) y Garage 2.5.0; `pg_dump`/`pg_restore` 18 o superior (#4)
