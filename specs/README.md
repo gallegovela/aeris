@@ -17,7 +17,7 @@ Estados: `borrador` → `requisitos listos` → `diseñado` → `en desarrollo` 
 | [courses](courses/README.md) | CUR | Itinerarios, cursos e inscripciones (nuevo, #13) | 2 Identidad | diseñado |
 | [profiles](profiles/README.md) | PER | M17 Administración de perfiles + M18 Mi perfil | 2 Identidad | borrador |
 | [landing](landing/README.md) | POR | M01 Portada pública | 2 Identidad | diseñado |
-| [modules](modules/README.md) | MOD | M04 Catálogo + M05 Configuración + M06 Ficha | 3 Contenido | diseñado |
+| [modules](modules/README.md) | MOD | M04 Catálogo + M05 Configuración + M06 Ficha | 3 Contenido | en desarrollo |
 | [question-bank](question-bank/README.md) | BNK | M10 Banco de preguntas (CSV, versiones) | 3 Contenido | borrador |
 | [library](library/README.md) | BIB | M11 Biblioteca (solo enlaces por ahora) | 3 Contenido | borrador |
 | [practice](practice/README.md) | PRA | M07 Estudio guiado + M08 Simulacros (motor común) | 4 Residente | borrador |

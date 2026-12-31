@@ -176,7 +176,7 @@ Diálogo «Configurar módulo» para tutores y administradores.
 Reglas adicionales:
 - Se recomienda **un módulo por trimestre** y mantener estable el banco mientras está activo (añadir/quitar preguntas altera el porcentaje).
 - Un residente puede seguir repasando tras el plazo o tras cambiar de curso **si empezó el módulo y sigue publicado**.
-- **[PENDIENTE]**: borrado/archivado de módulos, duplicar un módulo para el trimestre siguiente, cierre formal de convocatoria y copia del trimestre cerrado (la guía lo sugiere).
+- Sin borrado ni archivado, duplicado, cierre de convocatoria ni copia del trimestre: para retirar un módulo basta con despublicarlo (Q43 de #1).
 
 ### M06 · Ficha del módulo (vista del residente)
 
@@ -381,7 +381,7 @@ Servicio de almacenamiento privado.
 4. **Nota de los simulacros**: escala y penalización.
 5. **Estructura de los casos clínicos** y su ciclo de publicación.
 6. **Biblioteca**: solo enlaces o también ficheros; categorías.
-7. **Ciclo de vida del módulo**: cierre de convocatoria, archivado, duplicado para el siguiente trimestre, conservación de la copia del trimestre cerrado.
+7. **Ciclo de vida del módulo**: resuelto (Q43 de #1): basta con despublicar.
 8. **Edición de preguntas ya respondidas**: efecto sobre el avance de los residentes.
 9. **Seguimiento**: métricas extra, exportaciones, histórico.
 10. **Logros devueltos**: corrección y reenvío.
@@ -418,3 +418,12 @@ Servicio de almacenamiento privado.
 | 2026-12-30 | `/` es la portada «Quiénes somos» y el campus empieza en Inicio, con un panel según el rol mayor (plataforma, administrador del hospital, tutor, residente). | M01, M03 (#25) | Responsable del proyecto |
 | 2026-12-30 | Se guarda la fecha de último acceso. | Paneles de inicio, RGPD (#25) | Responsable del proyecto |
 | 2026-12-30 | El menú lateral suma las opciones de todos los roles y el selector de hospital está arriba a la derecha. | M03, `specs/layout` (#25) | Responsable del proyecto |
+| 2026-12-30 | Listado y orden por olas: Ficheros y Módulos; Banco de preguntas y Biblioteca; Estudio guiado y Casos; Simulacros y Seguimiento; Ranking. Logros, en cualquier momento tras la ola 1 (Q36). | `specs/plataforma/lines.md` (#31) | Responsable del proyecto |
+| 2026-12-30 | El estudio guiado y los simulacros van en dos piezas seguidas (Q37). | `specs/plataforma/lines.md` (#31) | Responsable del proyecto |
+| 2026-12-30 | El tutor prueba el contenido con una vista previa de cada pregunta y caso, que no guarda nada; sustituye a la «vista de residente» (Q38). | M19, banco de preguntas y casos (#31) | Responsable del proyecto |
+| 2026-12-30 | El contenido inicial de producción lo crea el equipo docente desde la web (Q39). | `specs/modules` (#31) | Responsable del proyecto |
+| 2026-12-30 | Sin tope de 100 preguntas en los simulacros; se puede elegir todo el banco (Q40). | Simulacros (#31) | Responsable del proyecto |
+| 2026-12-30 | Un caso es una sola decisión entre 2 y 6 opciones, con explicación después, y estado borrador o publicado (Q41). | Casos clínicos (#31) | Responsable del proyecto |
+| 2026-12-30 | La Biblioteca admite solo enlaces (Q42). | Biblioteca (#31) | Responsable del proyecto |
+| 2026-12-30 | Basta con despublicar un módulo (Q43). | M05, `specs/modules` (#31) | Responsable del proyecto |
+| 2026-12-30 | Las copias de seguridad no se adelantan; quedan en un issue sin etiqueta (Q44). | NF-13 (#31) | Responsable del proyecto |

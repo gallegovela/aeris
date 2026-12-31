@@ -1,6 +1,6 @@
 # Módulos formativos (`MOD`) · M04 + M05 + M06
 
-Estado: diseñado
+Estado: en desarrollo
 Origen: `requisites.md` M04, M05, M06; issues #2, #13, #31; decisiones Q36, Q39 y Q43 de #1.
 Depende de: [rules-engine](../rules-engine/README.md), [auth](../auth/README.md), [courses](../courses/README.md), [layout](../layout/README.md). No depende de `files` (las portadas son ilustraciones fijas) ni de `profiles`.
 
