@@ -11,18 +11,23 @@ import { FIELD_ERRORS } from "../../lib/field-errors";
 
 const done = "rounded-md bg-success-soft p-2 text-sm";
 
+const ROLE_OPTIONS = { resident: "Residente", tutor: "Tutor" } as const;
+
 export function InviteForm({
   courseId,
-  isAdmin,
+  roles,
+  canEnroll,
   onChange,
 }: {
   courseId: string;
-  isAdmin: boolean;
+  /** Lo que el servidor deja conceder, y si deja inscribir (RF-DSH-12). */
+  roles: Invite["role"][];
+  canEnroll: boolean;
   onChange: () => Promise<void>;
 }) {
   const form = useForm<Invite>({
     resolver: zodResolver(inviteSchema),
-    defaultValues: { email: "", alias: "", role: "resident" },
+    defaultValues: { email: "", alias: "", role: roles[0] },
   });
   const role = useWatch({ control: form.control, name: "role" });
   /** Inscripción directa de quien ya es miembro, con lo que se acaba de enviar. */
@@ -64,12 +69,15 @@ export function InviteForm({
         error={errors.alias && FIELD_ERRORS.alias}
         {...form.register("alias")}
       />
-      {isAdmin && (
+      {roles.length > 1 && (
         <>
           <Label htmlFor="role">Rol</Label>
           <select id="role" className={fieldClass} {...form.register("role")}>
-            <option value="resident">Residente</option>
-            <option value="tutor">Tutor</option>
+            {roles.map((option) => (
+              <option key={option} value={option}>
+                {ROLE_OPTIONS[option]}
+              </option>
+            ))}
           </select>
         </>
       )}
@@ -100,7 +108,7 @@ export function InviteForm({
           {send.error.message}
         </p>
       )}
-      {isMember && !enroll.isSuccess && (
+      {isMember && canEnroll && !enroll.isSuccess && (
         <Button
           type="button"
           variant="outline"

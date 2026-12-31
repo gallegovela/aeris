@@ -7,6 +7,7 @@ import { Button } from "../../components/ui/button";
 import { useCourses } from "../../hooks/use-courses";
 import { useMe } from "../../hooks/use-me";
 import { apiFetch, deleteJson } from "../../lib/api";
+import { cacheScope } from "../../lib/cache-scope";
 import { campusRoute } from "../campus";
 import { InviteForm } from "./invite-form";
 
@@ -83,18 +84,10 @@ function InvitationCard({
   );
 }
 
-function Panel({
-  membershipId,
-  courseId,
-  isAdmin,
-}: {
-  membershipId: string;
-  courseId: string;
-  isAdmin: boolean;
-}) {
+function Panel({ scope, courseId }: { scope: string; courseId: string }) {
   const queryClient = useQueryClient();
-  const courses = useCourses(membershipId);
-  const key = ["course", membershipId, courseId];
+  const courses = useCourses(scope);
+  const key = ["course", scope, courseId];
   const base = `/api/courses/${courseId}`;
   const students = useQuery({
     queryKey: [...key, "students"],
@@ -144,9 +137,16 @@ function Panel({
               </ul>
             )}
           </Section>
-          <Section title="Invitar">
-            <InviteForm courseId={courseId} isAdmin={isAdmin} onChange={refresh} />
-          </Section>
+          {course && course.inviteRoles.length > 0 && (
+            <Section title="Invitar">
+              <InviteForm
+                courseId={courseId}
+                roles={course.inviteRoles}
+                canEnroll={course.canEnroll}
+                onChange={refresh}
+              />
+            </Section>
+          )}
         </>
       )}
     </>
@@ -159,15 +159,10 @@ function CoursePage() {
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 p-6">
-      {me.data?.membership && (
-        <Panel
-          key={courseId}
-          membershipId={me.data.membership.id}
-          courseId={courseId}
-          isAdmin={me.data.membership.isAdmin}
-        />
+      {me.data?.hospital && (
+        <Panel key={courseId} scope={cacheScope(me.data)} courseId={courseId} />
       )}
-      {me.data && !me.data.membership && <p>No tienes cursos que gestionar</p>}
+      {me.data && !me.data.hospital && <p>No tienes cursos que gestionar</p>}
     </div>
   );
 }
