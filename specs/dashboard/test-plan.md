@@ -34,21 +34,21 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
 - **Pasos**:
   1. `npm run test:stack:run -- npx vitest run apps/web/src/lib/dashboard-view.test.ts -t "rol mayor"`
   2. `npm run test:stack:run -- npx playwright test e2e/dashboard.spec.ts -g "rol mayor"`
-- **Resultado esperado**: salida 0; administrador y tutor ve el panel de administrador; tutor y residente, el de tutor.
+- **Resultado esperado**: salida 0; administrador de plataforma que además es administrador del hospital ve el panel de plataforma (con el del hospital debajo); administrador y tutor, el de administrador; tutor y residente, el de tutor.
 
 ### PP-DSH-02 — Definiciones de las cifras
 - **Cubre**: CA-DSH-02 · **Tipo**: Vitest + BD
 - **Pasos**:
   1. `npm run test:stack:run -- npx vitest run packages/shared/src/dashboard.test.ts packages/shared/src/dates.test.ts`
   2. `npm run test:stack:run -- npx vitest run apps/server/test/dashboard.int.test.ts -t "cifras del administrador"`
-- **Resultado esperado**: salida 0; cuentan los accesos de hoy−6 y hoy−29 y no los de hoy−7 y hoy−30; una persona con dos roles cuenta en ambos y una vez en el total.
+- **Resultado esperado**: salida 0; cuentan los accesos de hoy−6 y hoy−29 y no los de hoy−7 y hoy−30; una invitación sin usar de 8 días cuenta como «más de 7 días» y una de 7 no; altas y aceptadas cuentan con hoy−29 y no con hoy−30; una persona con dos roles cuenta en ambos y una vez en el total.
 
 ### PP-DSH-03 — Curso sin tutor
 - **Cubre**: CA-DSH-03 · **Tipo**: Vitest + BD + Playwright
 - **Pasos**:
   1. `npm run test:stack:run -- npx vitest run apps/server/test/dashboard.int.test.ts -t "curso sin tutor"`
   2. `npm run test:stack:run -- npx playwright test e2e/dashboard.spec.ts -g "curso sin tutor"`
-- **Resultado esperado**: salida 0; tienen aviso el curso sin tutor, el de tutor suspendido y el del tutor que hoy es su residente.
+- **Resultado esperado**: salida 0; tienen aviso el curso sin tutor, el de tutor suspendido y el del tutor que hoy es su residente. En el e2e, el aviso sale en «R3 · Cirugía General y Digestiva» de Valme.
 
 ### PP-DSH-04 — Panel del tutor
 - **Cubre**: CA-DSH-04 · **Tipo**: Vitest + BD + Playwright
@@ -110,7 +110,7 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
 
 ### PP-DSH-13 — Paneles en la aplicación arrancada
 - **Cubre**: CA-DSH-02, CA-DSH-06, CA-DSH-07 · **Tipo**: curl (script)
-- **Precondiciones**: preparación hecha. `admin1@valme.example` y `residente1@valme.example` no se usan en otros casos de este plan.
+- **Precondiciones**: base recién preparada (`test:stack:up` y seed). `admin2@valme.example` no se usa en otros casos de este plan (se siembra con acceso hace 12 días); `admin1@valme.example` y `residente1@valme.example` no entran en ningún otro paso de este plan salvo la regresión (PP-DSH-G4). El seed solo rellena fechas de acceso nulas: repetir este caso exige un `test:stack:up` nuevo.
 - **Pasos**: ejecutar:
 
 ```sh
@@ -128,11 +128,16 @@ console.log("B",r.status,d.activeUsers.last7Days.admin>=1,d.courses.length,d.inv
 console.log("C",(await api("/api/dashboard/tutor",{c:a})).status,(await api("/api/dashboard/platform",{c:a})).status);
 const x=await login("residente1@valme.example");
 console.log("D",(await api("/api/dashboard/admin",{c:x})).status,(await api("/api/dashboard/tutor",{c:x})).status,(await api("/api/dashboard/platform",{c:x})).status);
+const week=async()=>(await (await api("/api/dashboard/admin",{c:a})).json()).activeUsers.last7Days.admin;
+const before=await week();
+const y=await login("admin2@valme.example");
+const me=(await api("/api/me",{c:y})).status;
+console.log("E",me,(await week())-before);
 })();
 '
 ```
 
-- **Resultado esperado**, línea a línea: `A 401 401 401`; `B 200 true 5 true true false`; `C 403 403`; `D 403 403 403`.
+- **Resultado esperado**, línea a línea: `A 401 401 401`; `B 200 true 5 true true false`; `C 403 403`; `D 403 403 403`; `E 200 1` (el acceso de `admin2` queda registrado en la aplicación arrancada).
 
 ### PP-DSH-14 — Privacidad, permisos y rutas declaradas
 - **Cubre**: CA-REG-05, CA-REG-06, CA-REG-11, CA-DSH-04 · **Tipo**: Vitest + BD
@@ -155,4 +160,5 @@ La hace el workflow.
 
 ## Historial de cambios
 
+- 2026-12-31 — PP-DSH-13 comprueba el registro del acceso; PP-DSH-01..03 precisan límites y datos (#33)
 - 2026-12-31 — Creado: PP-DSH-G1..G4 y PP-DSH-01..14 (#33)

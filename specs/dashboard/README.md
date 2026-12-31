@@ -60,7 +60,7 @@ Cada persona ve en Inicio las cifras de su rol. El administrador de plataforma e
 
 ## Riesgos anotados
 
-- **Grupos pequeños**: con uno o dos residentes, el total de «entraron en 7 días» permite deducir quién ha entrado. Se mantiene lo decidido (solo el total). Pendiente de validar con el delegado de protección de datos.
+- **Grupos pequeños**: con uno o dos residentes, el total de «entraron en 7 días» del tutor permite deducir quién ha entrado. Lo mismo ocurre con las cifras por rol del panel del administrador (también el de plataforma): con dos administradores, uno sabe si el otro ha entrado en 7 días. Se mantiene lo decidido (solo totales). Pendiente de validar con el delegado de protección de datos.
 - Al desplegar, los usuarios activos empiezan en cero hasta que cada persona vuelva a usar el campus.
 
 ## Fuera de alcance
@@ -69,4 +69,5 @@ Indicadores de módulos sin construir; gráficas y comparación con periodos ant
 
 ## Historial de cambios
 
+- 2026-12-31 — Riesgo de grupos pequeños ampliado al panel del administrador (#33)
 - 2026-12-31 — Creado: RF-DSH-01..13, CA-DSH-01..12 (#33)

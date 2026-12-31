@@ -16,7 +16,7 @@ Sin dependencias npm nuevas. **Una sola PR.** Una migración.
 | modificar | `packages/db/src/schema/core.ts` | `membership.lastAccessOn` |
 | crear | `packages/db/migrations/0008_*.sql` y `meta/` | columna `last_access_on` |
 | crear | `packages/db/src/dashboard.ts` (exportar en `index.ts`) | repositorio |
-| modificar | `packages/db/src/testing/{seed-test,fixtures}.ts` | §Datos de prueba |
+| modificar | `packages/db/src/testing/{seed-test,fixtures}.ts`, `apps/server/test/seed.int.test.ts` | §Datos de prueba |
 | modificar | `apps/server/src/auth/session.ts` | registrar el último acceso |
 | crear | `apps/server/src/dashboard/{dashboard.routes,dashboard.service}.ts` | endpoints |
 | modificar | `apps/server/src/routes.ts`, `courses/courses.service.ts` | router; permisos de escritura por curso |
@@ -257,15 +257,23 @@ No hay códigos nuevos: `Unauthenticated`, `Forbidden`, `ProfileNotActive`, `NoA
 
 - Permiso comprobado en cada ruta; el hospital no llega del cliente.
 - Respuestas construidas campo a campo desde funciones puras; no existe ruta que devuelva filas de actividad.
-- `listHospitalFigures` es la única función que abarca varios hospitales y solo devuelve agregados.
+- Aparte de las búsquedas de los datos propios de una persona (por cuenta, correo o token), `listHospitalFigures` es la única función que abarca varios hospitales, y solo devuelve agregados.
 - Ninguna consulta toca `schema/private.ts`.
 - La privacidad comprueba además que la fecha de acceso no sale (§Tests).
 
 ## Datos de prueba
 
 - `testing/fixtures.ts`: `ACCESS_DAYS_AGO` (`admin1@valme` 0, `admin2@valme` 12, `tutor@valme` 2, `residente1..5@valme` 0, 6, 7, 29, 40, `admin@prueba` 3) y `SEED_INVITATIONS` en Valme, curso R2 como residente, `createdBy` = tutor, ids `fixtureId(7, n)`: (1) `seed-pendiente@valme.example`, creada hoy; (2) `seed-antigua@valme.example`, hace 10 días; (3) `residente2@valme.example`, creada hace 20 y usada hace 5. Alias «Invitado pendiente», «Invitado antiguo», «Invitado aceptado».
-- `testing/seed-test.ts`: fechas relativas a hoy en Madrid. Las membresías de `residente3..5` se **insertan** con `created_at` de hace 90 días. `last_access_on` se rellena solo si es nulo. Cada invitación se inserta con `onConflictDoNothing` y sus `invitation_course` solo si la invitación se ha insertado. Sin cuentas con membresía nuevas.
-- `e2e/support/db.ts`: `addPlatformAdmin(email: string): Promise<void>` (cuenta con nombres y rol de plataforma). Los e2e nuevos **no** usan `plataforma@aeris.example` (límite de 5 enlaces por hora).
+- `testing/seed-test.ts`: fechas relativas a hoy en Madrid. Las membresías de `residente3..5` se **insertan** con `created_at` de hace 90 días. `last_access_on` se rellena solo si es nulo. De cada correo invitado se crea la cuenta con `ensureAccount` (como al invitar, RF-CUR-13). Cada invitación se inserta con `onConflictDoNothing` y sus `invitation_course` solo si la invitación se ha insertado. Sin membresías nuevas por las invitaciones.
+- `apps/server/test/seed.int.test.ts`: `TABLES` añade `invitation` e `invitation_course`, para que repetir el seed pruebe que no se duplican (tras la primera pasada, 3 y 3).
+- `e2e/support/db.ts`: `addPlatformAdmin(email: string): Promise<void>` (cuenta con nombres y rol de plataforma).
+
+### Cuentas y datos de los e2e nuevos (`e2e/dashboard.spec.ts`)
+
+- **Solo cuentas `uniqueEmail`**, creadas con `addValmeMember`, `addMember` o `addPlatformAdmin`; nunca las del seed ni `plataforma@aeris.example` (límite de 5 enlaces por hora y por correo, y estos e2e se ejecutan dos veces).
+- `test.use({ extraHTTPHeaders: ownIp() })`, como `layout.spec.ts`.
+- La base se comparte con otros tests: **no se esperan cifras exactas**, solo secciones, textos y presencia o ausencia de acciones.
+- «Curso sin tutor» se comprueba en la tarjeta «R3 · Cirugía General y Digestiva» de Valme. Ningún e2e nuevo pone un tutor en R3.
 
 ## Tests por criterio de aceptación
 
@@ -273,8 +281,8 @@ Entre comillas, el texto que debe contener el nombre.
 
 | CA | Test | Tipo |
 | --- | --- | --- |
-| CA-DSH-01 | `apps/web/src/lib/dashboard-view.test.ts` («rol mayor»); `e2e/dashboard.spec.ts` («rol mayor») | Vitest + Playwright |
-| CA-DSH-02 | `packages/shared/src/dashboard.test.ts` («usuarios activos», «altas e invitaciones»); `dates.test.ts` («addDays»); `apps/server/test/dashboard.int.test.ts` («cifras del administrador»: instantes a ambos lados de la medianoche de Madrid) | unit + BD |
+| CA-DSH-01 | `apps/web/src/lib/dashboard-view.test.ts` («rol mayor», incluido plataforma sobre administrador); `e2e/dashboard.spec.ts` («rol mayor») | Vitest + Playwright |
+| CA-DSH-02 | `packages/shared/src/dashboard.test.ts` («usuarios activos»: hoy−6/−7 y hoy−29/−30; «altas e invitaciones»: pendiente sin usar de 7 días no cuenta en `pendingOver7Days` y de 8 sí; altas y aceptadas de hoy−29 cuentan y de hoy−30 no); `dates.test.ts` («addDays»); `apps/server/test/dashboard.int.test.ts` («cifras del administrador»: instantes a ambos lados de la medianoche de Madrid) | unit + BD |
 | CA-DSH-03 | `dashboard.test.ts` y `dashboard.int.test.ts` («curso sin tutor»: sin tutor, con tutor suspendido y con tutor que hoy es residente del curso); `e2e` («curso sin tutor») | unit + BD + Playwright |
 | CA-DSH-04 | `dashboard.int.test.ts` («panel del tutor»: claves exactas); `e2e` («tutor:») | BD + Playwright |
 | CA-DSH-05 | `dashboard.int.test.ts` («residente sin paneles»: 403 en las tres); `e2e` («residente:») | BD + Playwright |
@@ -298,4 +306,5 @@ Ver [README](README.md) §Fuera de alcance.
 
 ## Historial de cambios
 
+- 2026-12-31 — Revisión del arquitecto: cuentas y datos de los e2e, cuentas de las invitaciones del seed, límites en los tests y redacción de la consulta entre hospitales (#33)
 - 2026-12-31 — Creado (#33)
