@@ -81,6 +81,8 @@ export const membership = pgTable(
     isAdmin: boolean("is_admin").notNull().default(false),
     status: text("status").notNull(),
     createdAt: createdAt(),
+    /** Solo el día (Madrid) del último acceso. No sale en ninguna respuesta (RF-DSH-09). */
+    lastAccessOn: date("last_access_on"),
   },
   (t) => [
     unique("membership_hospital_id_account_id_uq").on(t.hospitalId, t.accountId),
