@@ -7,6 +7,7 @@ import {
   enrollment,
   ensureAccount,
   findCourses,
+  insertFile,
   insertHospitalWithAdmins,
   invitation,
   membership,
@@ -29,7 +30,9 @@ import {
   studyCursor,
 } from "../../../../packages/db/src/schema/private.js";
 import { withTempSchema } from "../../../../packages/db/src/testing/temp-schema.js";
+import { createMemoryStorage } from "../../src/files/storage.js";
 import { memberActor, platformActor, platformViewActor } from "./actors.js";
+import { pngImage } from "./files.js";
 
 export type Database = ReturnType<typeof createDb>;
 
@@ -52,6 +55,12 @@ export interface Fixture {
   /** R1 (el del tutor y los residentes) y R2 del itinerario por defecto. */
   courseId: string;
   otherCourseId: string;
+  /** Almacén en memoria de los ficheros. */
+  storage: ReturnType<typeof createMemoryStorage>;
+  /** Imagen de pregunta ficticia, subida por el tutor. */
+  imageFileId: string;
+  /** El contenido de esa imagen. */
+  image: Buffer;
   /** Invitación pendiente de residente de R1, creada por el tutor. */
   invitationId: string;
   /** La deja como al principio, aunque se haya retirado. */
@@ -307,6 +316,22 @@ async function seed(db: Database, size: number): Promise<Fixture> {
   }
   await restoreInvitation();
 
+  const storage = createMemoryStorage();
+  const image = await pngImage();
+  const imageFileId = uuidv7();
+  const storageKey = `${hospitalId}/${imageFileId}`;
+  await storage.put(storageKey, image, "image/png");
+  await insertFile(db, {
+    id: imageFileId,
+    hospitalId,
+    ownerMembershipId: tutor.id,
+    purpose: "question_image",
+    mime: "image/png",
+    bytes: image.length,
+    storageKey,
+    encrypted: false,
+  });
+
   const [admin] = await db
     .select({ accountId: membership.accountId })
     .from(membership)
@@ -341,6 +366,9 @@ async function seed(db: Database, size: number): Promise<Fixture> {
     otherCourseId: r2.id,
     invitationId,
     restoreInvitation,
+    storage,
+    imageFileId,
+    image,
     actors: {
       tutor: actor("tutor", tutor),
       admin: actor("admin", { id: membershipIds[0] ?? "", accountId: admin?.accountId }),

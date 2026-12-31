@@ -41,6 +41,29 @@ describe("proveedores de acceso externos", () => {
   });
 });
 
+// Cubre: CA-FIL-11
+describe("FILE_ENC_KEY", () => {
+  it("base64 de 32 bytes activa el cifrado", () => {
+    const config = loadConfig({ ...env, FILE_ENC_KEY: Buffer.alloc(32, 7).toString("base64") });
+
+    expect(config.fileEncKeyStatus).toBe("ok");
+    expect(config.fileEncKey).toEqual(Buffer.alloc(32, 7));
+  });
+
+  it.each([
+    [undefined, "missing"],
+    ["", "missing"],
+    ["<clave de cifrado de ficheros>", "invalid"],
+    [Buffer.alloc(16).toString("base64"), "invalid"],
+    ["a".repeat(64), "invalid"],
+  ])("con %s arranca sin clave (%s)", (FILE_ENC_KEY, status) => {
+    const config = loadConfig({ ...env, FILE_ENC_KEY });
+
+    expect(config.fileEncKey).toBeNull();
+    expect(config.fileEncKeyStatus).toBe(status);
+  });
+});
+
 // Cubre: CA-AUT-21
 describe("APP_URL", () => {
   it.each([undefined, "", "no es una url", "localhost:3000", "ftp://aeris.example"])(

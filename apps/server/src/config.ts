@@ -16,6 +16,18 @@ export interface Config {
   dbSchema: string;
   /** Proveedores de acceso externos; sus variables son opcionales. */
   oidc: ReturnType<typeof enabledProviders>;
+  /** Clave de los justificantes; opcional: sin ella la aplicación arranca. */
+  fileEncKey: Buffer | null;
+  fileEncKeyStatus: "ok" | "missing" | "invalid";
+}
+
+/** Base64 de 32 bytes (`openssl rand -base64 32`). */
+const FILE_ENC_KEY_PATTERN = /^[A-Za-z0-9+/]{43}=$/;
+
+function fileEncKey(value: string | undefined): Pick<Config, "fileEncKey" | "fileEncKeyStatus"> {
+  if (!value) return { fileEncKey: null, fileEncKeyStatus: "missing" };
+  if (!FILE_ENC_KEY_PATTERN.test(value)) return { fileEncKey: null, fileEncKeyStatus: "invalid" };
+  return { fileEncKey: Buffer.from(value, "base64"), fileEncKeyStatus: "ok" };
 }
 
 const required = z.string().min(1);
@@ -78,5 +90,6 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     port: data.PORT,
     dbSchema: data.DB_SCHEMA,
     oidc: enabledProviders(env),
+    ...fileEncKey(env.FILE_ENC_KEY),
   };
 }

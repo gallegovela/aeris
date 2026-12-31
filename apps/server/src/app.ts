@@ -3,6 +3,8 @@ import { OpenAPIHono } from "@hono/zod-openapi";
 import type { Hono } from "hono";
 import type { Mailer } from "./auth/mailer.js";
 import type { ExternalProvider } from "./auth/oidc.js";
+import type { ImageReadPolicies } from "./files/read-policies.js";
+import type { FileStorage } from "./files/storage.js";
 import { registerHealth, type HealthDeps } from "./health.js";
 import { actorContext, type ActorResolver } from "./http/authorize.js";
 import { handleError } from "./http/errors.js";
@@ -24,6 +26,12 @@ export interface AppDeps extends HealthDeps {
   providers?: readonly ExternalProvider[];
   /** Reloj inyectable. */
   now?: () => Date;
+  /** Almacén y clave de los ficheros; sin él, toda operación del almacén falla. */
+  files?: {
+    storage: FileStorage;
+    encryptionKey: Buffer | null;
+    imageReadPolicies?: ImageReadPolicies;
+  };
 }
 
 const noActor: ActorResolver = async () => null;
