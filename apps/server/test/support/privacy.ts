@@ -19,6 +19,22 @@ export type Probe = {
 const PROBE_EMAIL = "sonda@fixture.example";
 const NAMES = { firstName: "Nombre", lastName: "Ficticio" };
 
+const moduleBody = (f: Fixture) => ({
+  name: "Módulo ficticio",
+  cover: 1,
+  description: "",
+  syllabus: "",
+  courseIds: [f.courseId],
+  residentIds: [],
+  startDate: null,
+  dueDate: null,
+  mandatory: false,
+  simulationsAllowed: false,
+  pilotNotice: false,
+  activities: [],
+  bibliography: [],
+});
+
 /** Sondas por operación (`"GET /api/x/{id}"`): cada módulo añade las suyas. */
 export const PROBES: Record<string, (f: Fixture) => Probe> = {
   "POST /api/auth/magic-link": () => ({ body: { email: "nadie@fixture.example" } }),
@@ -61,6 +77,13 @@ export const PROBES: Record<string, (f: Fixture) => Probe> = {
         );
     },
   }),
+  "GET /api/modules": () => ({}),
+  "GET /api/modules/{id}": (f) => ({ params: { id: f.moduleId } }),
+  "GET /api/module-options": () => ({}),
+  "POST /api/modules": (f) => ({ body: { ...moduleBody(f), itineraryId: f.itineraryId } }),
+  "PUT /api/modules/{id}": (f) => ({ params: { id: f.moduleId }, body: moduleBody(f) }),
+  "POST /api/modules/{id}/publish": (f) => ({ params: { id: f.moduleId } }),
+  "POST /api/modules/{id}/unpublish": (f) => ({ params: { id: f.moduleId } }),
   "GET /api/auth/oidc/{provider}/start": () => ({ params: { provider: "google" } }),
   "GET /api/auth/oidc/{provider}/callback": () => ({ params: { provider: "google" } }),
 };
@@ -76,6 +99,8 @@ export const PLATFORM_READ_OPERATIONS: readonly string[] = [
   "GET /api/courses",
   "GET /api/courses/{courseId}/students",
   "GET /api/courses/{courseId}/invitations",
+  "GET /api/modules",
+  "GET /api/modules/{id}",
 ];
 
 const PRIVATE_KEYS = [
