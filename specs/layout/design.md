@@ -115,6 +115,8 @@ En este orden, dentro de un `<div>`:
 | `invitations.length > 0` | enlace «Crear mi perfil» a `/acceso/perfil` |
 | `campusRole(me) != null` | «Próximamente verás aquí tu actividad.» |
 
+> **#33** cambia `navFor`, `hospitalChoices`, `AppShell` e Inicio (paneles y consulta de plataforma). Prevalece [dashboard/design](../dashboard/design.md) §Web.
+
 ## Entrada al campus
 
 | Origen | Cambio |
@@ -204,3 +206,4 @@ No hay proyecto móvil en `playwright.config.ts`: los casos móviles usan `page.
 - 2026-12-29 — `navFor` recibe la lista de roles (#13)
 - 2026-12-30 — Armazón del campus, `/inicio`, menú móvil y selector; sin vista de residente; `navFor(me)` (#26)
 - 2026-12-30 — Revisión del arquitecto: pruebas de cierre de sesión y de cada entrada a `/inicio`, posición del menú de usuario, usuario sin rol y datos de los e2e (#26)
+- 2026-12-31 — Remisión a `dashboard` para menú, selector, «Solo consulta» y paneles (#33)

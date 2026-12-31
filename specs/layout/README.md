@@ -11,7 +11,7 @@ Estructura común del campus: menú lateral según los roles, barra superior con
 ## Requisitos funcionales
 
 - RF-NAV-01 — Design tokens (colores, tipografías Lora/Inter) definidos en un único fichero (`apps/web/src/styles/tokens.css`).
-- RF-NAV-02 — Menú lateral único según la tabla [Menú](#menú). Cada persona ve **la suma** de las secciones de sus roles en el hospital activo. Las opciones sin construir salen desactivadas con «Próximamente» y no navegan (#26). Ocultar no es seguridad: el permiso se comprueba en el servidor.
+- RF-NAV-02 — Menú lateral único según la tabla [Menú](#menú). Cada persona ve **la suma** de las secciones de sus roles en el hospital activo. Las opciones sin construir salen desactivadas con «Próximamente» y no navegan (#26). Ocultar no es seguridad: el permiso se comprueba en el servidor. Con el rol de plataforma y un hospital elegido, se suman además las opciones del administrador (consulta, [dashboard](../dashboard/README.md) RF-DSH-11) (#33).
 - RF-NAV-03 — Barra superior con migas («Campus docente › Sección»), y arriba a la derecha el selector de hospital y el menú de usuario (nombre o alias, rol, «Mi perfil», «Cerrar sesión»). No hay botón «Vista de residente» ni campana (#26).
 - RF-NAV-04 — En ≤ 940 px la barra lateral se oculta y un botón sándwich abre un menú con las secciones, el selector de hospital y las opciones de usuario (#26).
 - RF-NAV-05 — Pie «Cirugía General y del Aparato Digestivo · {nombre del hospital activo}»; sin hospital activo, solo la primera parte.
@@ -19,8 +19,8 @@ Estructura común del campus: menú lateral según los roles, barra superior con
 - ~~RF-NAV-07~~ (retirado #26: se elimina la «Vista de residente»; la vista depende solo del rol, decisión de #25).
 - RF-NAV-08 — Accesibilidad: el menú móvil retiene el foco, se cierra con Escape y devuelve el foco al botón; etiquetas ARIA; `prefers-reduced-motion`.
 - RF-NAV-09 — `/inicio` es la entrada del campus y exige sesión. Todos los caminos de entrada (enlace por correo, proveedor externo, aceptar invitación, completar datos) acaban en `/inicio` (#26).
-- RF-NAV-10 — Inicio provisional: saludo, rol y aviso «Próximamente». Con varios roles se muestra el mayor: administrador de plataforma > administrador del hospital > tutor > residente. Resuelve además: elegir hospital, crear perfil con invitación pendiente, «Sin cursos asignados», «Acceso no disponible» y cuenta solo de plataforma (#26).
-- RF-NAV-11 — Selector de hospital: los hospitales con membresía activa del usuario; con uno solo se muestra el nombre sin desplegable. Al cambiar se va a Inicio. El armazón admite `membership` nulo en `GET /api/me` (#26).
+- RF-NAV-10 — Inicio: saludo, rol y el panel del rol ([dashboard](../dashboard/README.md), que sustituye al aviso provisional, #33). Con varios roles se muestra el mayor: administrador de plataforma > administrador del hospital > tutor > residente. Resuelve además: elegir hospital, crear perfil con invitación pendiente, «Sin cursos asignados», «Acceso no disponible» y cuenta solo de plataforma (#26).
+- RF-NAV-11 — Selector de hospital: los hospitales con membresía activa del usuario y, para el rol de plataforma, además los hospitales activos que puede consultar (#33); con uno solo que ya es el de la sesión se muestra el nombre sin desplegable. Al cambiar se va a Inicio. El armazón admite `membership` nulo en `GET /api/me` (#26).
 
 ## Menú
 
@@ -53,7 +53,7 @@ Estructura común del campus: menú lateral según los roles, barra superior con
 - ~~CA-NAV-05~~ (retirado #26: no hay «Vista de residente»).
 - CA-NAV-06 — Dados los ficheros de `apps/web/src`, entonces no hay colores hexadecimales fuera de `tokens.css`.
 - ~~CA-NAV-07~~, ~~CA-NAV-08~~ (retirados #26: sustituidos por CA-NAV-14).
-- CA-NAV-09 — Dada una cuenta solo de plataforma, entonces el menú muestra Inicio, Hospitales y Administradores de plataforma, sin elementos de negocio (#26).
+- CA-NAV-09 — Dada una cuenta solo de plataforma **sin hospital elegido**, entonces el menú muestra Inicio, Hospitales y Administradores de plataforma, sin elementos de negocio (#26, #33). Con hospital elegido, ver CA-DSH-08.
 - CA-NAV-10 — Dado cada rol (residente, tutor, administrador), cuando abre el menú, entonces ve exactamente las opciones de la tabla; con varios roles, la suma (#26).
 - CA-NAV-11 — Dada una opción sin construir, entonces se muestra desactivada con «Próximamente» y no navega (#26).
 - CA-NAV-12 — Dado un usuario con sesión en escritorio, entonces arriba a la derecha están el hospital y el menú con su nombre o alias, rol, «Mi perfil» y «Cerrar sesión» (#26).
@@ -72,10 +72,11 @@ Estructura común del campus: menú lateral según los roles, barra superior con
 
 ## Fuera de alcance
 
-Indicadores de Inicio y último acceso (`dashboard`); lectura del administrador de plataforma en hospitales ajenos (#27); pantallas de Hospitales, Administradores, Perfiles y demás módulos; notificaciones.
+Indicadores de Inicio y último acceso ([dashboard](../dashboard/README.md)); lectura del administrador de plataforma en hospitales ajenos (#27); pantallas de Hospitales, Administradores, Perfiles y demás módulos; notificaciones.
 
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — Selector de hospital activo (Q9) y menú de plataforma (Q10); CA-NAV-07..09 (#2)
 - 2026-12-30 — Estructura del campus: RF-NAV-02..05 y 08 cambiados, RF-NAV-09..11, CA-NAV-10..17; retirados RF-NAV-07 y CA-NAV-01..03, 05, 07, 08 (#26)
+- 2026-12-31 — Consulta de plataforma en el menú y el selector e Inicio con paneles: RF-NAV-02, 10, 11 y CA-NAV-09 cambiados (#33)

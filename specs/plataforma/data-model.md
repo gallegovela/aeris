@@ -11,7 +11,7 @@ Requisitos: RF-PLAT-04, RF-PLAT-23, CA-PLAT-03, CA-PLAT-04, CA-PLAT-09, CA-PLAT-
 - **Toda tabla de negocio tiene `hospital_id uuid NOT NULL` con FK a `hospital`**. Excepciones (lista cerrada): `hospital`, `account`, `platform_role_assignment`, `magic_link`, `session`, `rate_limit`; `audit_event` lo admite nulo.
 - **FK compuestas**: toda FK entre dos tablas de negocio incluye `hospital_id`, para que la BD impida enlazar datos de hospitales distintos. Cada tabla referenciada declara para ello un `unique (hospital_id, …)`. Todas las FK a personas de un hospital son a `membership`, no a la cuenta.
 - Ninguna FK borra en cascada (`NO ACTION`). Borrado lógico (`retired_at`) en preguntas, casos y módulos.
-- Los repositorios reciben un `Scope { hospitalId; membershipId; role }` tomado de la sesión (nunca del cliente) y lo aplican siempre; no existe función de repositorio sin `hospitalId` salvo sobre las tablas sin hospital.
+- Los repositorios reciben un `Scope { hospitalId; membershipId; role }` tomado de la sesión (nunca del cliente) y lo aplican siempre; no existe función de repositorio sin `hospitalId` salvo sobre las tablas sin hospital. Única excepción: `listHospitalFigures`, que recorre los hospitales activos y devuelve solo agregados ([dashboard](../dashboard/design.md), #33).
 - Nombres explícitos y cortos (≤ 63 caracteres) para índices, restricciones y FK: `<tabla>_<columnas>_uq|idx|fk|ck`.
 
 Notación: `col?` admite nulo; el resto es `NOT NULL`. En FK, `(hid, x) → t` significa `(hospital_id, x) → t(hospital_id, id)`.
@@ -23,7 +23,7 @@ Notación: `col?` admite nulo; el resto es `NOT NULL`. En FK, `(hid, x) → t` s
 | `hospital` | `id`, `name text`, `slug text`, `status text` (def. `active`), `created_at` | `unique(slug)`; `status in ('active','archived')` |
 | `account` | `id`, `email text`, `first_name? text`, `last_name? text`, `full_name? text` (sin uso desde #20), `email_verified_at? timestamptz`, `created_at` | índice único `lower(email)`. Se crea al invitar; tener cuenta no da acceso (#20) |
 | `platform_role_assignment` | `account_id`, `role text`, `granted_by? uuid` (cuenta; nulo en el seed), `granted_at timestamptz` def. `now()` | PK `(account_id, role)`; `role = 'platform_admin'`; FK a `account` |
-| `membership` | `id`, `hospital_id`, `account_id`, `alias text`, `is_admin bool` (def. `false`), `status text`, `created_at` | `unique(hospital_id, account_id)`; índice único `(hospital_id, lower(alias))`; `unique(hospital_id, id)`; `unique(id, hospital_id, account_id)`; `status in ('active','suspended')`; `char_length(alias) between 2 and 30`; índice `(hospital_id, is_admin, status)`. **Sin `admin_slot`** |
+| `membership` | `id`, `hospital_id`, `account_id`, `alias text`, `is_admin bool` (def. `false`), `status text`, `created_at`, `last_access_on? date` (último día de acceso en Madrid; no sale en ninguna respuesta, #33) | `unique(hospital_id, account_id)`; índice único `(hospital_id, lower(alias))`; `unique(hospital_id, id)`; `unique(id, hospital_id, account_id)`; `status in ('active','suspended')`; `char_length(alias) between 2 and 30`; índice `(hospital_id, is_admin, status)`. **Sin `admin_slot`** |
 | `invitation` | `id`, `hospital_id`, `email text`, `is_admin bool` (def. `false`), `alias? text` (propuesto), `join_date? date` (del residente), `created_by? uuid` (membresía; nulo si la crea plataforma), `created_at`, `revoked_at?`, `used_at?` | `unique(hospital_id, id)`; índice único `(hospital_id, lower(email)) where revoked_at is null and used_at is null`; índice único `(hospital_id, lower(alias))` con el mismo filtro; `char_length(alias) between 2 and 30`; FK `(hid, created_by) → membership` |
 | `itinerary` | `id`, `hospital_id`, `name text`, `created_at` | `unique(hospital_id, id)`; índice único `(hospital_id, lower(name))` |
 | `course` | `id`, `hospital_id`, `itinerary_id`, `position smallint`, `name text`, `created_at` | `unique(hospital_id, id)`; `unique(hospital_id, itinerary_id, id)`; `unique(itinerary_id, position)`; `position > 0`; FK `(hid, itinerary_id) → itinerary` |
@@ -90,6 +90,7 @@ Todo lo demás es agregable. Logros y justificantes los ven el titular y el equi
 
 ## Historial de cambios
 
+- 2026-12-31 — `membership.last_access_on` y excepción de agregados entre hospitales (#33)
 - 2026-12-30 — `account.first_name`/`last_name`, `invitation.alias`/`join_date`, `invitation_course.granted_on`; PK de `invitation_course` con `role` (#20)
 - 2026-12-30 — Las invariantes ya son las de `CLAUDE.md` (#21)
 - 2026-12-29 — Itinerario, curso, inscripción e `invitation_course`; `is_admin` sustituye a `membership.role`; módulo y baremo por itinerario (#13)
