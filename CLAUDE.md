@@ -13,7 +13,7 @@ AERIS está en **producción** (decisión del 2026-12-30); ya no hay piloto.
 - Fusionar en `main` despliega, y la aplicación aplica las migraciones al arrancar. No se editan las migraciones ya aplicadas.
 - La base de datos aún no contiene datos importantes; se prepara la demo con el cliente.
 - **Acceso**: enlace por correo y SSO con Google y LinkedIn, ampliable a más proveedores (diseño y estado en `specs/auth`). Solo entra quien ha sido invitado, con cualquier dirección de correo; no hay registro público.
-- **Pendiente**: copias de seguridad (no prioritarias por ahora), activar la CI en las PR y validar el RGPD con el delegado de protección de datos (`specs/plataforma/design.md` §Producción).
+- **Pendiente**: activar las copias de seguridad (implementadas, sin configurar), activar la CI en las PR y validar el RGPD con el delegado de protección de datos (`specs/plataforma/design.md` §Producción).
 
 ## Fuentes de verdad (por orden de prioridad)
 
@@ -116,6 +116,8 @@ Hay que respetarlas en todo el código y cubrirlas con pruebas:
 | Aplicar migraciones (tras compilar) | `npm run db:migrate` |
 | Seed de producción (tras compilar) | `npm run db:seed` |
 | Seed ficticio de pruebas | `npm run db:seed:test` |
+| Copias y restauración (tras compilar) | `npm run db:backup` · `npm run db:restore` |
+| Pruebas de copias | `npm run test:stack:run -- npm run test:backup` |
 | Specs y versiones | `npm run check:specs` · `npm run check:versions` |
 
 ## Comunicación
