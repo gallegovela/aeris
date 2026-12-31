@@ -41,6 +41,7 @@ const sendJson = <T>(method: string, path: string, body?: unknown) =>
 
 export const postJson = <T = void>(path: string, body?: unknown) =>
   sendJson<T>("POST", path, body);
+export const putJson = <T = void>(path: string, body: unknown) => sendJson<T>("PUT", path, body);
 export const patchJson = <T = void>(path: string, body: unknown) =>
   sendJson<T>("PATCH", path, body);
 export const deleteJson = <T = void>(path: string) => sendJson<T>("DELETE", path);

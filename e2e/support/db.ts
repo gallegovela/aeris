@@ -107,5 +107,63 @@ export async function addMember(
   });
 }
 
-export const addValmeMember = (email: string, options: MemberOptions = {}): Promise<void> =>
+type ModuleOptions = {
+  name: string;
+  /** Nombres de los cursos destinatarios. */
+  courses: string[];
+  published?: boolean;
+  /** Preguntas ficticias, con su versión. */
+  questions?: number;
+  dueDate?: string;
+};
+
+/** Módulo de Valme; devuelve su id. */
+export async function addModule(options: ModuleOptions): Promise<string> {
+  const { name, courses, published = false, questions = 0, dueDate = null } = options;
+  return withDb(async (client) => {
+    const id = randomUUID();
+    const result = await client.query(
+      `insert into module (id, hospital_id, itinerary_id, name, cover, published, due_date)
+       select $1, i.hospital_id, i.id, $2, 1, $3, $4
+       from itinerary i join hospital h on h.id = i.hospital_id
+       where h.slug = 'valme' and i.name = $5`,
+      [id, name, published, dueDate, ITINERARY],
+    );
+    if (result.rowCount !== 1) throw new Error("Falta el hospital Valme: ejecuta db:seed:test");
+    for (const course of courses) {
+      const inserted = await client.query(
+        `insert into module_course (hospital_id, module_id, itinerary_id, course_id)
+         select m.hospital_id, m.id, m.itinerary_id, c.id
+         from module m
+         join course c on c.hospital_id = m.hospital_id and c.itinerary_id = m.itinerary_id
+         where m.id = $1 and c.name = $2`,
+        [id, course],
+      );
+      if (inserted.rowCount !== 1) throw new Error(`Falta el curso ${course}`);
+    }
+    for (let position = 1; position <= questions; position += 1) {
+      const questionId = randomUUID();
+      const versionId = randomUUID();
+      await client.query(
+        `insert into question (id, hospital_id, module_id, position, topic)
+         select $1, hospital_id, id, $3, 'Tema ficticio' from module where id = $2`,
+        [questionId, id, position],
+      );
+      await client.query(
+        `insert into question_version
+           (id, hospital_id, question_id, version, stem, options, correct, explanation)
+         select $1, hospital_id, id, 1, 'Pregunta ficticia', $3::jsonb, 'A', 'Comentario ficticio.'
+         from question where id = $2`,
+        [versionId, questionId, JSON.stringify(["Opción 1", "Opción 2"])],
+      );
+      await client.query("update question set current_version_id = $1 where id = $2", [
+        versionId,
+        questionId,
+      ]);
+    }
+    return id;
+  });
+}
+
+export const addValmeMember =(email: string, options: MemberOptions = {}): Promise<void> =>
   addMember(email, "valme", options);

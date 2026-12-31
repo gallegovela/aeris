@@ -12,6 +12,8 @@ import { coursesRoute } from "./routes/cursos/index";
 import { landingRoute } from "./routes/index";
 import { inicioRoute } from "./routes/inicio";
 import { myProfileRoute } from "./routes/mi-perfil";
+import { modulesRoute } from "./routes/modulos/index";
+import { moduleRoute } from "./routes/modulos/module";
 import { rootRoute } from "./routes/root";
 import "./styles/index.css";
 
@@ -22,7 +24,14 @@ const router = createRouter({
     enterRoute,
     profileRoute,
     completeDataRoute,
-    campusRoute.addChildren([inicioRoute, myProfileRoute, coursesRoute, courseRoute]),
+    campusRoute.addChildren([
+      inicioRoute,
+      myProfileRoute,
+      coursesRoute,
+      courseRoute,
+      modulesRoute,
+      moduleRoute,
+    ]),
   ]),
 });
 const queryClient = new QueryClient();

@@ -20,7 +20,7 @@ export type NavItemId =
   | "platform-admins";
 
 /** Sin `to`: «Próximamente». */
-export type NavItem = { id: NavItemId; label: string; to?: "/inicio" | "/cursos" };
+export type NavItem = { id: NavItemId; label: string; to?: "/inicio" | "/cursos" | "/modulos" };
 
 export type NavSection = {
   id: "top" | "campus" | "training" | "tutoring" | "admin" | "platform";
@@ -44,7 +44,7 @@ const MENU: (Omit<NavSection, "items"> & { items: (NavItem & { roles: Roles })[]
     id: "campus",
     title: "Campus",
     items: [
-      { id: "modules", label: "Módulos", roles: everyone },
+      { id: "modules", label: "Módulos", to: "/modulos", roles: everyone },
       { id: "simulations", label: "Simulacros", roles: resident },
       { id: "question-bank", label: "Banco de preguntas", roles: staff },
       { id: "library", label: "Biblioteca", roles: everyone },
@@ -105,6 +105,7 @@ export function navFor(me: Pick<MeResponse, "membership" | "platformRoles">): Na
 export function sectionTitle(pathname: string): string {
   if (pathname === "/inicio") return "Inicio";
   if (pathname === "/cursos" || pathname.startsWith("/cursos/")) return "Cursos";
+  if (pathname === "/modulos" || pathname.startsWith("/modulos/")) return "Módulos";
   if (pathname === "/mi-perfil") return "Mi perfil";
   return "";
 }
