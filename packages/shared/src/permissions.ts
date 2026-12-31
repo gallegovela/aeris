@@ -93,6 +93,8 @@ export const PERMISSIONS = {
   "achievement.review": hospital(staff, { within: "course", notOwn: true }),
   "ranking.read": hospital(everyone, { within: "itinerary" }),
   "rubric.write": hospital(admin),
+  // Sin `within`: una imagen no es de un itinerario hasta que un contenido la usa.
+  "image.upload": hospital(staff),
   // `files` añade la comprobación de titular para justificantes.
   "file.read": hospital(everyone),
 } as const satisfies Record<string, PermissionRule>;
