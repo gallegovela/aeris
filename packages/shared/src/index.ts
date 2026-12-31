@@ -7,6 +7,8 @@ export * from "./dates.js";
 export * from "./enrollment.js";
 export * from "./errors.js";
 export * from "./grading.js";
+export * from "./modules.js";
+export * from "./modules.schema.js";
 export * from "./pace.js";
 export * from "./permissions.js";
 export * from "./person.schema.js";
