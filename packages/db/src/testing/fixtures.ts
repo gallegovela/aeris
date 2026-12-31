@@ -11,6 +11,7 @@ export const FIXTURE_GROUPS = {
   questionVersion: 4,
   case: 5,
   caseVersion: 6,
+  invitation: 7,
 } as const;
 
 export const HOSPITALS = [
@@ -67,7 +68,43 @@ export const MEMBERS: readonly FixtureMember[] = [
   },
 ];
 
-export const TOPICS = ["Apendicitis", "Colecistitis", "Obstrucción intestinal", "Diverticulitis"];
+/** Días desde el último acceso de cada miembro sembrado (paneles de inicio). */
+export const ACCESS_DAYS_AGO: readonly { hospital: "valme" | "prueba"; email: string; days: number }[] =
+  [
+    { hospital: "valme", email: "admin1@valme.example", days: 0 },
+    { hospital: "valme", email: "admin2@valme.example", days: 12 },
+    { hospital: "valme", email: "tutor@valme.example", days: 2 },
+    ...[0, 6, 7, 29, 40].map((days, index) => ({
+      hospital: "valme" as const,
+      email: `residente${index + 1}@valme.example`,
+      days,
+    })),
+    { hospital: "prueba", email: "admin@prueba.example", days: 3 },
+  ];
+
+/** Invitaciones de residente de R2 en Valme, creadas por el tutor. Días antes de hoy. */
+export const SEED_INVITATIONS: readonly {
+  id: string;
+  email: string;
+  alias: string;
+  createdDaysAgo: number;
+  usedDaysAgo: number | null;
+}[] = [
+  { email: "seed-pendiente@valme.example", alias: "Invitado pendiente", createdDaysAgo: 0 },
+  { email: "seed-antigua@valme.example", alias: "Invitado antiguo", createdDaysAgo: 10 },
+  {
+    email: "residente2@valme.example",
+    alias: "Invitado aceptado",
+    createdDaysAgo: 20,
+    usedDaysAgo: 5,
+  },
+].map((item, index) => ({
+  usedDaysAgo: null,
+  ...item,
+  id: fixtureId(FIXTURE_GROUPS.invitation, index + 1),
+}));
+
+export const TOPICS =["Apendicitis", "Colecistitis", "Obstrucción intestinal", "Diverticulitis"];
 
 const MODULE_LIST: readonly { name: string; courses: number[] }[] = [
   { name: "Urgencias básico", courses: [1] },
