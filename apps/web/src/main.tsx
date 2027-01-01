@@ -7,6 +7,7 @@ import { enterRoute } from "./routes/acceso/enter";
 import { profileRoute } from "./routes/acceso/profile";
 import { bankRoute } from "./routes/banco/index";
 import { moduleBankRoute } from "./routes/banco/module";
+import { libraryRoute } from "./routes/biblioteca";
 import { campusRoute } from "./routes/campus";
 import { completeDataRoute } from "./routes/completar-datos";
 import { courseRoute } from "./routes/cursos/course";
@@ -35,6 +36,7 @@ const router = createRouter({
       moduleRoute,
       bankRoute,
       moduleBankRoute,
+      libraryRoute,
     ]),
   ]),
 });

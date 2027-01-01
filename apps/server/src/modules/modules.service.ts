@@ -133,22 +133,46 @@ async function itineraryResidents(
 const teaches = (actor: Actor, asAdmin: boolean) =>
   asAdmin || tutorScope(actor).itineraryIds.length > 0;
 
-export async function listModules(deps: ModuleDeps, actor: Actor): Promise<ModulesResponse> {
-  const { hospitalId, membershipId, asAdmin } = readerOf(actor);
-  const today = madridToday(deps.now());
-  const records = await listModuleRecords(deps.db, hospitalId);
-  const recipients = byModule(await listModuleRecipients(deps.db, hospitalId));
-  const data = await loadReadData(deps.db, hospitalId, membershipId);
+export type AccessibleModule = {
+  record: ModuleRecord;
+  recipients: Recipients;
+  access: ModuleAccess;
+};
 
-  const modules = records.flatMap((record) => {
+/**
+ * Módulos vigentes del hospital de `readerOf(actor)` con `access.visible`, por
+ * created_at, id. `started`: el de `startedModules` de quien llama (vacío sin
+ * membresía).
+ */
+export async function listAccessibleModules(
+  db: Db,
+  actor: Actor,
+  started: ReadonlyMap<string, number>,
+): Promise<AccessibleModule[]> {
+  const { hospitalId } = readerOf(actor);
+  const records = await listModuleRecords(db, hospitalId);
+  const recipients = byModule(await listModuleRecipients(db, hospitalId));
+
+  return records.flatMap((record) => {
     const target = recipients.get(record.id) ?? NO_RECIPIENTS;
     const access = moduleAccess(
       actor,
       { hospitalId, ...record, ...target },
-      data.started.has(record.id),
+      started.has(record.id),
     );
-    return access.visible ? [toCard(record, target, data, access, today)] : [];
+    return access.visible ? [{ record, recipients: target, access }] : [];
   });
+}
+
+export async function listModules(deps: ModuleDeps, actor: Actor): Promise<ModulesResponse> {
+  const { hospitalId, membershipId, asAdmin } = readerOf(actor);
+  const today = madridToday(deps.now());
+  const data = await loadReadData(deps.db, hospitalId, membershipId);
+  const entries = await listAccessibleModules(deps.db, actor, data.started);
+
+  const modules = entries.map(({ record, recipients, access }) =>
+    toCard(record, recipients, data, access, today),
+  );
 
   const { membership } = actor;
   return {

@@ -10,6 +10,7 @@ export * from "./enrollment.js";
 export * from "./errors.js";
 export * from "./files.schema.js";
 export * from "./grading.js";
+export * from "./library.schema.js";
 export * from "./modules.js";
 export * from "./modules.schema.js";
 export * from "./pace.js";

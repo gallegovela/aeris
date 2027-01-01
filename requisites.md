@@ -257,7 +257,7 @@ Repositorio de lecturas y guías de cada módulo.
 - Botón **Editar recursos** (tutor/admin) que abre la sección de bibliografía de la configuración del módulo.
 - El residente solo ve los recursos de sus módulos.
 - Las explicaciones de las preguntas pueden remitir a una fuente.
-- **[PENDIENTE]**: ¿solo enlaces externos o también ficheros subidos (PDF)? ¿categorías/etiquetas?
+- Solo enlaces externos (Q42 de #1); categorías pendientes sin priorizar.
 
 ### M12 · Mi progreso (residente)
 
@@ -380,7 +380,7 @@ Servicio de almacenamiento privado.
 3. **Ranking con varios módulos obligatorios**: reparto de los 20 puntos de estudio.
 4. **Nota de los simulacros**: escala y penalización.
 5. **Estructura de los casos clínicos** y su ciclo de publicación.
-6. **Biblioteca**: solo enlaces o también ficheros; categorías.
+6. **Biblioteca**: resuelto (Q42 de #1): solo enlaces; categorías pendientes sin priorizar.
 7. **Ciclo de vida del módulo**: resuelto (Q43 de #1): basta con despublicar.
 8. **Edición de preguntas ya respondidas**: efecto sobre el avance de los residentes.
 9. **Seguimiento**: métricas extra, exportaciones, histórico.
@@ -427,3 +427,4 @@ Servicio de almacenamiento privado.
 | 2026-12-30 | La Biblioteca admite solo enlaces (Q42). | Biblioteca (#31) | Responsable del proyecto |
 | 2026-12-30 | Basta con despublicar un módulo (Q43). | M05, `specs/modules` (#31) | Responsable del proyecto |
 | 2026-12-30 | Las copias de seguridad no se adelantan; quedan en un issue sin etiqueta (Q44). | NF-13 (#31) | Responsable del proyecto |
+| 2027-01-01 | La Biblioteca sale sin categorías, que quedan pendientes sin priorizar; el año va en el texto libre «fuente». | Biblioteca (#39) | Arquitecto |

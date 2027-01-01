@@ -130,11 +130,13 @@ type ModuleOptions = {
   /** Preguntas ficticias, con su versión. */
   questions?: number;
   dueDate?: string;
+  bibliography?: { title: string; source?: string; url: string }[];
 };
 
 /** Módulo de Valme; devuelve su id. */
 export async function addModule(options: ModuleOptions): Promise<string> {
   const { name, courses, published = false, questions = 0, dueDate = null } = options;
+  const { bibliography = [] } = options;
   return withDb(async (client) => {
     const id = randomUUID();
     const result = await client.query(
@@ -155,6 +157,13 @@ export async function addModule(options: ModuleOptions): Promise<string> {
         [id, course],
       );
       if (inserted.rowCount !== 1) throw new Error(`Falta el curso ${course}`);
+    }
+    for (const [index, { title, source = null, url }] of bibliography.entries()) {
+      await client.query(
+        `insert into module_link (id, hospital_id, module_id, kind, position, title, source, url)
+         select $1, hospital_id, id, 'bibliography', $3, $4, $5, $6 from module where id = $2`,
+        [randomUUID(), id, index + 1, title, source, url],
+      );
     }
     for (let position = 1; position <= questions; position += 1) {
       const questionId = randomUUID();

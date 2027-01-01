@@ -73,16 +73,27 @@ function defaultsOf(module: ModuleDetail | undefined): UpdateModule {
   };
 }
 
+/** Apartado en el que se abre el diálogo. */
+type Section = "bibliography";
+
 function ModuleForm({
   module,
   options,
+  section,
   onClose,
 }: {
   module: ModuleDetail | undefined;
   options: ModuleOptions;
+  section: Section | undefined;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const bibliographyRef = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => {
+    if (section !== "bibliography") return;
+    bibliographyRef.current?.scrollIntoView({ block: "start" });
+    bibliographyRef.current?.focus();
+  }, [section]);
   const [defaults] = useState(() => defaultsOf(module));
   const form = useForm<UpdateModule>({
     resolver: zodResolver(updateModuleSchema),
@@ -259,7 +270,8 @@ function ModuleForm({
         </Button>
       </Group>
 
-      <Group title="Bibliografía">
+      <fieldset ref={bibliographyRef} tabIndex={-1} className={groupClass}>
+        <legend className={legendClass}>Bibliografía</legend>
         {bibliography.fields.map((field, index) => (
           <div key={field.id} className="flex min-w-0 flex-col gap-1">
             <Field
@@ -302,7 +314,7 @@ function ModuleForm({
         >
           Añadir recurso
         </Button>
-      </Group>
+      </fieldset>
 
       <Check
         label="Publicar para residentes asignados"
@@ -325,9 +337,11 @@ function ModuleForm({
 
 export function ConfigureModuleDialog({
   moduleId,
+  section,
   onClose,
 }: {
   moduleId: string | null;
+  section?: Section;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -364,7 +378,12 @@ export function ConfigureModuleDialog({
       ) : !ready ? (
         <p className="text-muted">Cargando…</p>
       ) : (
-        <ModuleForm module={module.data} options={options.data} onClose={onClose} />
+        <ModuleForm
+          module={module.data}
+          options={options.data}
+          section={section}
+          onClose={onClose}
+        />
       )}
     </dialog>
   );
