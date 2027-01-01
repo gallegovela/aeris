@@ -31,7 +31,12 @@ export {
   touchLastAccess,
   tutorDashboard,
 } from "./dashboard.js";
-export { getVersionKeys, moduleProgress, recordConfirmation } from "./progress.js";
+export {
+  getVersionKeys,
+  moduleProgress,
+  recordConfirmation,
+  recordModuleCompletion,
+} from "./progress.js";
 export { type BibliographyRow, listBibliography } from "./library.js";
 export {
   countQuestions,
@@ -52,7 +57,9 @@ export {
 } from "./modules.js";
 export {
   appendVersion,
+  confirmedImageModules,
   findQuestion,
+  findStudyQuestion,
   insertQuestions,
   listQuestions,
   nextPosition,
@@ -60,6 +67,7 @@ export {
   type QuestionRecord,
   questionsUsingImage,
   retireQuestionRow,
+  type StudyQuestionRecord,
 } from "./questions.js";
 export { createDb, createPool } from "./client.js";
 export { AdminsRequired, ensureAccount, insertHospitalWithAdmins, type Tx } from "./hospitals.js";

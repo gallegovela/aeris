@@ -2,6 +2,8 @@
 // reciben un `PrivateScope` y filtran por sus dos campos.
 import { type Actor, DomainError } from "@aeris/shared";
 
+export * from "./study.js";
+
 declare const ownerBrand: unique symbol;
 
 export type PrivateScope = {

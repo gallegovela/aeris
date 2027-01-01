@@ -5,7 +5,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Tx } from "./hospitals.js";
 import { uuidv7 } from "./id.js";
 import { question, questionVersion } from "./schema/content.js";
-import { questionConfirmation } from "./schema/practice.js";
+import { moduleCompletion, questionConfirmation } from "./schema/practice.js";
 
 type Db = NodePgDatabase | Tx;
 
@@ -85,6 +85,24 @@ export async function moduleProgress(
     );
 
   return { done: done?.value ?? 0, total: total?.value ?? 0 };
+}
+
+/** Idempotente: se conserva la primera fecha de finalización. */
+export async function recordModuleCompletion(
+  db: Db,
+  input: { hospitalId: string; membershipId: string; moduleId: string; now: Date },
+): Promise<void> {
+  await db
+    .insert(moduleCompletion)
+    .values({
+      hospitalId: input.hospitalId,
+      membershipId: input.membershipId,
+      moduleId: input.moduleId,
+      completedAt: input.now,
+    })
+    .onConflictDoNothing({
+      target: [moduleCompletion.membershipId, moduleCompletion.moduleId],
+    });
 }
 
 /**
