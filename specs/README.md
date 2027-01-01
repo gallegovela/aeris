@@ -19,7 +19,7 @@ Estados: `borrador` → `requisitos listos` → `diseñado` → `en desarrollo` 
 | [landing](landing/README.md) | POR | M01 Portada pública | 2 Identidad | diseñado |
 | [modules](modules/README.md) | MOD | M04 Catálogo + M05 Configuración + M06 Ficha | 3 Contenido | en desarrollo |
 | [question-bank](question-bank/README.md) | BNK | M10 Banco de preguntas (CSV, versiones) | 3 Contenido | borrador |
-| [library](library/README.md) | BIB | M11 Biblioteca (solo enlaces por ahora) | 3 Contenido | borrador |
+| [library](library/README.md) | BIB | M11 Biblioteca (solo enlaces) | 3 Contenido | diseñado |
 | [practice](practice/README.md) | PRA | M07 Estudio guiado + M08 Simulacros (motor común) | 4 Residente | borrador |
 | [clinical-cases](clinical-cases/README.md) | CAS | M09 Casos clínicos | 4 Residente | borrador |
 | [tracking](tracking/README.md) | SEG | M12 Mi progreso + M13 Seguimiento docente | 5 Seguimiento | borrador |
@@ -42,6 +42,7 @@ La carpeta de un módulo se resuelve por la etiqueta del issue: `module:platafor
 
 ## Historial de cambios
 
+- 2027-01-01 — `library` diseñado: lecturas por módulo con la regla de acceso de `modules`; «Biblioteca» deja de estar en «Próximamente» en `layout` (#39)
 - 2026-12-30 — `files` diseñado: imágenes cerradas por defecto, justificantes por curso y arranque sin clave de cifrado; acción `image.upload` en `rules-engine`; notas para `question-bank`, `clinical-cases` y `achievements` (#30)
 - 2026-12-30 — `modules` diseñado: catálogo, configuración, publicación y ficha; orden por olas en `plataforma/lines.md`; «Módulos» deja de estar en «Próximamente» en `layout` (#31)
 - 2026-12-31 — `dashboard`: módulo nuevo (prefijo `DSH`); ajustes en `layout`, `courses`, `hospitals`, `rules-engine`, `auth` y `plataforma` (#33)
