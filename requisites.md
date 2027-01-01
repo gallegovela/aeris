@@ -216,7 +216,11 @@ Exámenes de práctica repetibles y privados.
 - **Historial**: continuar intentos abiertos y revisar entregados.
 - Cada intento guarda una **instantánea de la versión** de las preguntas.
 - No modifica el avance obligatorio ni el ranking; nadie más que el titular ve intentos ni notas.
-- **[PENDIENTE]**: fórmula de la nota (¿penalización por error? ¿escala 0–10?).
+- Nota = aciertos / total del intento × 10, sin penalización (Q4).
+- Simula quien puede estudiar el módulo. Si deja de admitir simulacros, los ya creados se continúan y revisan.
+- Las preguntas se eligen y ordenan siempre al azar; «Mezclar opciones» afecta solo a las opciones.
+- Los filtros de estado usan los datos del estudio guiado.
+- Con opciones mezcladas, la revisión las muestra en el orden del banco.
 
 ### M09 · Casos clínicos
 

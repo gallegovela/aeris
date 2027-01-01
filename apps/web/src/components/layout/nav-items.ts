@@ -23,7 +23,7 @@ export type NavItemId =
 export type NavItem = {
   id: NavItemId;
   label: string;
-  to?: "/inicio" | "/cursos" | "/modulos" | "/banco" | "/biblioteca";
+  to?: "/inicio" | "/cursos" | "/modulos" | "/simulacros" | "/banco" | "/biblioteca";
 };
 
 export type NavSection = {
@@ -49,7 +49,7 @@ const MENU: (Omit<NavSection, "items"> & { items: (NavItem & { roles: Roles })[]
     title: "Campus",
     items: [
       { id: "modules", label: "Módulos", to: "/modulos", roles: everyone },
-      { id: "simulations", label: "Simulacros", roles: resident },
+      { id: "simulations", label: "Simulacros", to: "/simulacros", roles: resident },
       { id: "question-bank", label: "Banco de preguntas", to: "/banco", roles: staff },
       { id: "library", label: "Biblioteca", to: "/biblioteca", roles: everyone },
     ],
@@ -114,6 +114,7 @@ export function sectionTitle(pathname: string): string {
   if (pathname === "/cursos" || pathname.startsWith("/cursos/")) return "Cursos";
   if (pathname === "/modulos" || pathname.startsWith("/modulos/")) return "Módulos";
   if (pathname.startsWith("/casos/")) return "Módulos";
+  if (pathname === "/simulacros" || pathname.startsWith("/simulacros/")) return "Simulacros";
   if (pathname === "/banco" || pathname.startsWith("/banco/")) return "Banco de preguntas";
   if (pathname === "/biblioteca") return "Biblioteca";
   if (pathname === "/mi-perfil") return "Mi perfil";

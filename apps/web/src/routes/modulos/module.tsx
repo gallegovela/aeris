@@ -44,9 +44,6 @@ function Links({ items }: { items: { title: string; url: string; source?: string
 function Sheet({ module }: { module: ModuleDetail }) {
   const topics = topicsOf(module.syllabus);
   const { progress } = module;
-  const actions = [
-    ...(module.simulationsAllowed ? ["Generar simulacro"] : []),
-  ];
 
   return (
     <>
@@ -97,11 +94,13 @@ function Sheet({ module }: { module: ModuleDetail }) {
             </Link>
           </Button>
         )}
-        {actions.map((action) => (
-          <Button key={action} variant="outline" disabled>
-            {action} <span className="text-xs font-normal">Próximamente</span>
+        {progress !== null && module.simulationsAllowed && (
+          <Button asChild variant="outline">
+            <Link to="/modulos/$moduleId/simulacro" params={{ moduleId: module.id }}>
+              Generar simulacro
+            </Link>
           </Button>
-        ))}
+        )}
         {/* Solo quien ve el módulo como residente; el docente entra por el banco. */}
         {progress !== null && (
           <Button asChild variant="outline">

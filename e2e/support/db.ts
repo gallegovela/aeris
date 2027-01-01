@@ -134,6 +134,7 @@ type ModuleOptions = {
   /** Imagen por enlace de la primera pregunta. */
   imageUrl?: string;
   dueDate?: string;
+  simulationsAllowed?: boolean;
   bibliography?: { title: string; source?: string; url: string }[];
 };
 
@@ -141,14 +142,16 @@ type ModuleOptions = {
 export async function addModule(options: ModuleOptions): Promise<string> {
   const { name, courses, published = false, questions = 0, dueDate = null } = options;
   const { bibliography = [], numbered = false, imageUrl = null } = options;
+  const { simulationsAllowed = false } = options;
   return withDb(async (client) => {
     const id = randomUUID();
     const result = await client.query(
-      `insert into module (id, hospital_id, itinerary_id, name, cover, published, due_date)
-       select $1, i.hospital_id, i.id, $2, 1, $3, $4
+      `insert into module
+         (id, hospital_id, itinerary_id, name, cover, published, due_date, simulations_allowed)
+       select $1, i.hospital_id, i.id, $2, 1, $3, $4, $6
        from itinerary i join hospital h on h.id = i.hospital_id
        where h.slug = 'valme' and i.name = $5`,
-      [id, name, published, dueDate, ITINERARY],
+      [id, name, published, dueDate, ITINERARY, simulationsAllowed],
     );
     if (result.rowCount !== 1) throw new Error("Falta el hospital Valme: ejecuta db:seed:test");
     for (const course of courses) {
@@ -196,6 +199,22 @@ export async function addModule(options: ModuleOptions): Promise<string> {
       ]);
     }
     return id;
+  });
+}
+
+/** Adelanta la hora límite de los intentos del módulo: ya han vencido. */
+export async function expireAttempts(moduleId: string): Promise<void> {
+  await withDb(async (client) => {
+    await client.query(
+      "update attempt set deadline_at = now() - interval '1 minute' where module_id = $1",
+      [moduleId],
+    );
+  });
+}
+
+export async function disallowSimulations(moduleId: string): Promise<void> {
+  await withDb(async (client) => {
+    await client.query("update module set simulations_allowed = false where id = $1", [moduleId]);
   });
 }
 
