@@ -5,6 +5,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Tx } from "./hospitals.js";
 import { uuidv7 } from "./id.js";
 import { question, questionVersion, studyModule } from "./schema/content.js";
+import { questionConfirmation } from "./schema/practice.js";
 
 type Db = NodePgDatabase | Tx;
 
@@ -87,6 +88,84 @@ export async function findQuestion(
 ): Promise<QuestionRecord | null> {
   const [row] = await selectQuestions(db).where(and(current(hospitalId), eq(question.id, id)));
   return row ?? null;
+}
+
+export type StudyQuestionRecord = QuestionContent & {
+  questionId: string;
+  versionId: string;
+  position: number;
+  topic: string;
+};
+
+/** Pregunta vigente del módulo con la versión pedida (de esa pregunta) o, sin ella, la actual. */
+export async function findStudyQuestion(
+  db: Db,
+  hospitalId: string,
+  moduleId: string,
+  questionId: string,
+  versionId?: string,
+): Promise<StudyQuestionRecord | null> {
+  const [row] = await db
+    .select({
+      questionId: question.id,
+      versionId: questionVersion.id,
+      position: question.position,
+      topic: question.topic,
+      stem: questionVersion.stem,
+      options: questionVersion.options,
+      correct: questionVersion.correct,
+      explanation: questionVersion.explanation,
+      reference: questionVersion.reference,
+      sourceUrl: questionVersion.sourceUrl,
+      imageFileId: questionVersion.imageFileId,
+      imageUrl: questionVersion.imageUrl,
+    })
+    .from(question)
+    .innerJoin(studyModule, ofModule)
+    .innerJoin(
+      questionVersion,
+      and(
+        eq(questionVersion.hospitalId, question.hospitalId),
+        eq(questionVersion.questionId, question.id),
+        eq(questionVersion.id, versionId ?? question.currentVersionId),
+      ),
+    )
+    .where(and(current(hospitalId), eq(question.moduleId, moduleId), eq(question.id, questionId)));
+  return row ?? null;
+}
+
+/** Módulos donde la membresía confirmó una versión con ese fichero, en preguntas y módulos vigentes. */
+export async function confirmedImageModules(
+  db: Db,
+  hospitalId: string,
+  membershipId: string,
+  fileId: string,
+): Promise<{ moduleId: string }[]> {
+  return db
+    .select({ moduleId: question.moduleId })
+    .from(questionConfirmation)
+    .innerJoin(
+      question,
+      and(
+        eq(question.hospitalId, questionConfirmation.hospitalId),
+        eq(question.id, questionConfirmation.questionId),
+      ),
+    )
+    .innerJoin(studyModule, ofModule)
+    .innerJoin(
+      questionVersion,
+      and(
+        eq(questionVersion.hospitalId, questionConfirmation.hospitalId),
+        eq(questionVersion.id, questionConfirmation.versionId),
+      ),
+    )
+    .where(
+      and(
+        current(hospitalId),
+        eq(questionConfirmation.membershipId, membershipId),
+        eq(questionVersion.imageFileId, fileId),
+      ),
+    );
 }
 
 /** Las retiradas también cuentan: su número no se reutiliza. */

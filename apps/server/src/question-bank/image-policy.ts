@@ -1,6 +1,7 @@
-// Un residente lee la imagen de la versión actual de una pregunta vigente de un
-// módulo que ve como residente (RF-BNK-11).
+// Un residente lee la imagen de la versión actual de una pregunta vigente, o la
+// de la versión que él confirmó, de un módulo que ve como residente (RF-BNK-11).
 import {
+  confirmedImageModules,
   findModule,
   listModuleRecipients,
   questionsUsingImage,
@@ -12,7 +13,10 @@ import type { ImageReadPolicy } from "../files/read-policies.js";
 export const questionImagePolicy: ImageReadPolicy = async ({ db, actor, hospitalId, fileId }) => {
   const { membership } = actor;
   if (!membership) return false;
-  const uses = await questionsUsingImage(db, hospitalId, fileId);
+  const uses = [
+    ...(await questionsUsingImage(db, hospitalId, fileId)),
+    ...(await confirmedImageModules(db, hospitalId, membership.id, fileId)),
+  ];
   if (uses.length === 0) return false;
 
   const started = await startedModules(db, hospitalId, membership.id);

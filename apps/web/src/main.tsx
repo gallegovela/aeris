@@ -20,6 +20,7 @@ import { inicioRoute } from "./routes/inicio";
 import { myProfileRoute } from "./routes/mi-perfil";
 import { modulesRoute } from "./routes/modulos/index";
 import { moduleRoute } from "./routes/modulos/module";
+import { studyRoute } from "./routes/modulos/study";
 import { rootRoute } from "./routes/root";
 import "./styles/index.css";
 
@@ -37,6 +38,7 @@ const router = createRouter({
       courseRoute,
       modulesRoute,
       moduleRoute,
+      studyRoute,
       bankRoute,
       moduleBankRoute,
       casesBankRoute,

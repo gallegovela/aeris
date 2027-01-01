@@ -129,6 +129,10 @@ type ModuleOptions = {
   published?: boolean;
   /** Preguntas ficticias, con su versión. */
   questions?: number;
+  /** Enunciados «Pregunta ficticia N». */
+  numbered?: boolean;
+  /** Imagen por enlace de la primera pregunta. */
+  imageUrl?: string;
   dueDate?: string;
   bibliography?: { title: string; source?: string; url: string }[];
 };
@@ -136,7 +140,7 @@ type ModuleOptions = {
 /** Módulo de Valme; devuelve su id. */
 export async function addModule(options: ModuleOptions): Promise<string> {
   const { name, courses, published = false, questions = 0, dueDate = null } = options;
-  const { bibliography = [] } = options;
+  const { bibliography = [], numbered = false, imageUrl = null } = options;
   return withDb(async (client) => {
     const id = randomUUID();
     const result = await client.query(
@@ -175,10 +179,16 @@ export async function addModule(options: ModuleOptions): Promise<string> {
       );
       await client.query(
         `insert into question_version
-           (id, hospital_id, question_id, version, stem, options, correct, explanation)
-         select $1, hospital_id, id, 1, 'Pregunta ficticia', $3::jsonb, 'A', 'Comentario ficticio.'
+           (id, hospital_id, question_id, version, stem, options, correct, explanation, image_url)
+         select $1, hospital_id, id, 1, $4, $3::jsonb, 'A', 'Comentario ficticio.', $5
          from question where id = $2`,
-        [versionId, questionId, JSON.stringify(["Opción 1", "Opción 2"])],
+        [
+          versionId,
+          questionId,
+          JSON.stringify(["Opción 1", "Opción 2"]),
+          numbered ? `Pregunta ficticia ${position}` : "Pregunta ficticia",
+          position === 1 ? imageUrl : null,
+        ],
       );
       await client.query("update question set current_version_id = $1 where id = $2", [
         versionId,

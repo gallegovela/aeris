@@ -26,7 +26,7 @@ El equipo docente crea, edita, retira, previsualiza, importa y exporta las pregu
 - RF-BNK-08 — La consulta de plataforma lee, previsualiza y exporta el banco; no crea, edita, retira ni importa (#38).
 - RF-BNK-09 — **Vista previa** (Q38): muestra la pregunta como la verá el alumno y, al confirmar una opción, la solución y el comentario. No guarda nada. El componente de presentación lo reutiliza `practice` (#38).
 - RF-BNK-10 — Un módulo publicado no puede quedarse sin preguntas: retirar la última vigente se rechaza y pide despublicar antes (como RF-MOD-04 con los destinatarios) (#38).
-- RF-BNK-11 — Un residente lee la imagen subida de una pregunta solo si está en la versión actual de una pregunta vigente de un módulo que ve como residente. La lectura de versiones antiguas ya confirmadas la ampliará `practice` (#38).
+- RF-BNK-11 — Un residente lee la imagen subida de una pregunta solo si está en la versión actual de una pregunta vigente de un módulo que ve como residente. Además, lee la de una versión antigua que él confirmó, con la misma condición sobre la pregunta y el módulo ([practice](../practice/README.md) CA-PRA-18) (#38, #42).
 - RF-BNK-12 — Formato del CSV (#38):
   - UTF-8, con o sin BOM; separador `,` o `;` detectado automáticamente. Se exporta con BOM y `;`.
   - `Imagen` admite un enlace HTTPS o la referencia interna `aeris-imagen:<id>` de una imagen subida de pregunta del mismo hospital; cualquier otra cosa es error de esa fila.
@@ -55,7 +55,7 @@ El equipo docente crea, edita, retira, previsualiza, importa y exporta las pregu
 - CA-BNK-10 — Dado un tutor de otro itinerario o un docente de otro hospital, cuando pide o modifica una pregunta o el banco, entonces 404 y nada cambia (#38).
 - CA-BNK-11 — Dado un administrador de plataforma en consulta, cuando abre el banco, entonces lo ve y puede exportarlo; crear, editar, retirar e importar se rechazan y nada cambia (#38).
 - CA-BNK-12 — Dada una vista previa, cuando el docente confirma una opción, entonces ve la solución y no se guarda ninguna confirmación ni respuesta (#38).
-- CA-BNK-13 — Dado un residente, cuando pide la imagen de una pregunta de un módulo publicado y asignado, entonces 200; si el módulo está en borrador, no asignado o la pregunta retirada o la imagen solo en una versión anterior, 404 (#38).
+- CA-BNK-13 — Dado un residente, cuando pide la imagen de una pregunta de un módulo publicado y asignado, entonces 200; si el módulo está en borrador, no asignado o la pregunta retirada o la imagen solo en una versión anterior que no ha confirmado, 404 (#38, #42).
 - CA-BNK-14 — Dado un CSV con BOM y separador `;`, cuando se importa, entonces se crean las preguntas (#38).
 - CA-BNK-15 — Dado un enunciado que empieza por `=`, cuando se exporta y se reimporta, entonces el fichero lo lleva neutralizado y la pregunta queda idéntica (#38).
 - CA-BNK-16 — Dado un tutor, cuando entra por el menú y elige un módulo, entonces ve «N preguntas · M temas», puede buscar y filtrar por tema y un tema fuera del temario sale con aviso sin impedir guardar (#38).
@@ -75,4 +75,5 @@ Estudio, simulacros, casos, reordenar preguntas, restaurar retiradas, ficheros Z
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2027-01-01 — RF-BNK-11 y CA-BNK-13: quien confirmó una versión anterior lee su imagen (#42)
 - 2027-01-01 — Acceso de lectura y consulta de plataforma, selector de módulo, vista previa, última pregunta de un publicado, imágenes para el residente y formato CSV: RF-BNK-01, 02, 04..07 ampliados, RF-BNK-08..12, CA-BNK-04 ampliado, CA-BNK-08..17 (#38)
