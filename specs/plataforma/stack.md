@@ -35,7 +35,7 @@ Alternativa descartada: Next.js + Prisma (propuesto en las skills genéricas). M
 | `openid-client` | 6.x (incluye sus tipos) | la fija `package.json` de `apps/server` (#19, aprobado en #18) | OpenID Connect (Google, LinkedIn) | auth |
 | `sharp` | 0.35.x (sin avisos de `npm audit`, #30) | 0.35.6 | Redimensionar, quitar metadatos, detectar formato real | files |
 | `file-type` | 21.x | 21.3.4 | Tipo real por firma (rechazar DICOM) | files |
-| `csv-parse` / `csv-stringify` | 6.x | 6.2.1 / 6.9.0 | Importar/exportar CSV UTF-8 | question-bank |
+| `csv-parse` / `csv-stringify` | 7.x / 6.x (sin avisos de `npm audit`, #38) | 7.0.3 / 6.9.0 | Importar/exportar CSV UTF-8 | question-bank |
 | `@date-fns/tz` + `date-fns` | 4.x | 1.5.0 / 4.4.0 | Fechas en Europe/Madrid | rules-engine |
 | `pino` | 9.x | 9.14.0 | Logs JSON sin datos personales | todos (API) |
 | React + React DOM | 19.x | 19.3.1 | UI | web |
@@ -98,11 +98,12 @@ Notas de SP-01:
 
 - `@hookform/resolvers` queda en 5.2.2: desde versiones posteriores de la línea 5.x declara `ajv@^8` como dependencia opcional y `npm ls --all` marca `invalid` el `ajv` 6 de ESLint.
 - `@vitejs/plugin-react` 5.x: la 6.x exige Vite 8. `vite` se declara también en la raíz para que Vitest no instale Vite 8.
-- **[PENDIENTE]** `npm audit` avisa en `csv-parse` 6.x (y en `esbuild`, transitiva de `drizzle-kit`). La corrección publicada sale de la línea prevista (`csv-parse` 7). Propuesta: subir de línea antes de usarla (`question-bank`). `sharp` se subió a 0.35.6 en `files` (#30) y `file-type` 21.3.4 no tiene avisos.
+- `csv-parse` subió a 7.0.3 en `question-bank` (#38), sin avisos de `npm audit`. **[PENDIENTE]** `npm audit` sigue avisando en `esbuild`, transitiva de `drizzle-kit`. `sharp` se subió a 0.35.6 en `files` (#30) y `file-type` 21.3.4 no tiene avisos.
 - `nodemailer` subió a 10.1.4 en `auth` (#11): es la primera versión sin avisos de `npm audit`.
 
 ## Historial de cambios
 
+- 2027-01-01 — `csv-parse` pasa a 7.0.3 (#38)
 - 2026-12-31 — `sharp` pasa a 0.35.6 (#30)
 - 2026-12-30 — `vite-plugin-pwa` pasa a pendiente sin priorizar (#21)
 - 2026-12-29 — Resultado R-SP-04 y recuento de integración de R-SP-03 (#4)

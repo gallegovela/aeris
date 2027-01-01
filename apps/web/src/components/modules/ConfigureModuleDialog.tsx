@@ -9,7 +9,8 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
-import { MODULES_KEY, useModule, useModuleOptions } from "../../hooks/use-modules";
+import { useModule, useModuleOptions } from "../../hooks/use-modules";
+import { invalidateQuestions } from "../../hooks/use-questions";
 import { Field } from "../field";
 import { Button } from "../ui/button";
 import { fieldClass } from "../ui/input";
@@ -127,7 +128,8 @@ function ModuleForm({
       publish,
       input: current.id === null ? { ...values, itineraryId: chosen } : values,
     });
-    await queryClient.invalidateQueries({ queryKey: MODULES_KEY });
+    // La cabecera del banco (nombre, estado, aviso y temario) sale de sus consultas.
+    await invalidateQuestions(queryClient);
     if (result.ok) return onClose();
     setCurrent({ id: result.id, wasPublished: result.wasPublished });
     setFailure(result);

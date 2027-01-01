@@ -99,6 +99,7 @@ function toCard(
       .map(({ id, name }) => ({ id, name })),
     questionCount,
     canEdit: access.canEdit,
+    canReadBank: access.staff,
     progress,
     overdue:
       progress !== null &&

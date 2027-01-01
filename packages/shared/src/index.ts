@@ -16,6 +16,7 @@ export * from "./modules.schema.js";
 export * from "./pace.js";
 export * from "./permissions.js";
 export * from "./person.schema.js";
+export * from "./questions.schema.js";
 export * from "./ranking.js";
 
 export const APP_NAME = "AERIS" as const;

@@ -85,6 +85,8 @@ export const moduleCardSchema = z.object({
   /** Preguntas vigentes. */
   questionCount: z.number().int(),
   canEdit: z.boolean(),
+  /** Docente del módulo o consulta de plataforma (`question.read`). */
+  canReadBank: z.boolean(),
   /** El de quien llama, si accede como residente. */
   progress: z.object({ done: z.number().int(), total: z.number().int() }).nullable(),
   /** «Fuera de plazo» de quien llama; `false` sin `progress`. */

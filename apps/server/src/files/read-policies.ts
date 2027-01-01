@@ -1,6 +1,7 @@
 // Punto de extensión de la lectura de imágenes (specs/files/design.md).
 import type { Actor, ImagePurpose } from "@aeris/shared";
 import type { AppDeps } from "../app.js";
+import { questionImagePolicy } from "../question-bank/image-policy.js";
 
 /**
  * Se llama solo para una membresía activa que no es administrador ni tutor, con
@@ -18,5 +19,5 @@ export type ImageReadPolicy = (input: {
 
 export type ImageReadPolicies = Partial<Record<ImagePurpose, ImageReadPolicy>>;
 
-/** Vacío en `files`: cada pieza de contenido añade la suya. */
-export const IMAGE_READ_POLICIES: ImageReadPolicies = {};
+/** Cada pieza de contenido añade la suya. */
+export const IMAGE_READ_POLICIES: ImageReadPolicies = { question_image: questionImagePolicy };

@@ -1,6 +1,6 @@
 // Ficha del módulo (RF-MOD-05).
 import { type ModuleDetail, progressPercent, topicsOf } from "@aeris/shared";
-import { createRoute } from "@tanstack/react-router";
+import { createRoute, Link } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { ConfigureModuleDialog } from "../../components/modules/ConfigureModuleDialog";
 import { coverSrc } from "../../components/modules/covers";
@@ -48,7 +48,6 @@ function Sheet({ module }: { module: ModuleDetail }) {
     "Continuar con el estudio",
     ...(module.simulationsAllowed ? ["Generar simulacro"] : []),
     "Casos clínicos",
-    ...(module.canEdit ? ["Banco de preguntas"] : []),
   ];
 
   return (
@@ -98,6 +97,13 @@ function Sheet({ module }: { module: ModuleDetail }) {
             {action} <span className="text-xs font-normal">Próximamente</span>
           </Button>
         ))}
+        {module.canReadBank && (
+          <Button asChild variant="outline">
+            <Link to="/banco/$moduleId" params={{ moduleId: module.id }}>
+              Banco de preguntas
+            </Link>
+          </Button>
+        )}
       </div>
       {module.bibliography.length > 0 && (
         <Section title="Bibliografía">

@@ -1,7 +1,7 @@
 // Comprobador de privacidad: llama a todas las operaciones declaradas como quien
 // no es el titular de los datos privados.
 import { isDeepStrictEqual } from "node:util";
-import { enrollment, invitation } from "@aeris/db";
+import { enrollment, invitation, question } from "@aeris/db";
 import { type Action, type PermissionRule, PERMISSIONS } from "@aeris/shared";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { and, eq } from "drizzle-orm";
@@ -37,6 +37,33 @@ const moduleBody = (f: Fixture) => ({
   activities: [],
   bibliography: [],
 });
+
+const questionBody = {
+  topic: "Tema ficticio",
+  stem: "Pregunta ficticia de la sonda",
+  options: ["Opción 1", "Opción 2"],
+  correct: "A",
+  explanation: "Comentario ficticio.",
+  reference: "",
+  sourceUrl: null,
+  imageFileId: null,
+  imageUrl: null,
+};
+
+const csvFile =
+  "Tema,Pregunta,A,B,C,D,E,F,Correcta,Comentario,Referencia,Enlace,Imagen\n" +
+  "Tema ficticio,Pregunta ficticia importada,Opción 1,Opción 2,,,,,A,Comentario ficticio.,,,\n";
+
+/** La primera pregunta de la fixture, vigente aunque una sonda la haya retirado. */
+const questionProbe = (f: Fixture): Probe => {
+  const id = f.questions[0]?.id ?? "";
+  return {
+    params: { id },
+    prepare: async () => {
+      await f.db.update(question).set({ retiredAt: null }).where(eq(question.id, id));
+    },
+  };
+};
 
 /** Sondas por operación (`"GET /api/x/{id}"`): cada módulo añade las suyas. */
 export const PROBES: Record<string, (f: Fixture) => Probe> = {
@@ -91,7 +118,21 @@ export const PROBES: Record<string, (f: Fixture) => Probe> = {
   "PUT /api/modules/{id}": (f) => ({ params: { id: f.moduleId }, body: moduleBody(f) }),
   "POST /api/modules/{id}/publish": (f) => ({ params: { id: f.moduleId } }),
   "POST /api/modules/{id}/unpublish": (f) => ({ params: { id: f.moduleId } }),
-  "GET /api/auth/oidc/{provider}/start": () => ({ params: { provider: "google" } }),
+  "GET /api/modules/{id}/questions": (f) => ({ params: { id: f.moduleId } }),
+  "POST /api/modules/{id}/questions": (f) => ({
+    params: { id: f.moduleId },
+    body: questionBody,
+  }),
+  "GET /api/questions/csv-template": () => ({}),
+  "GET /api/questions/{id}": questionProbe,
+  "PUT /api/questions/{id}": (f) => ({ ...questionProbe(f), body: questionBody }),
+  "DELETE /api/questions/{id}": questionProbe,
+  "POST /api/modules/{id}/questions/import": (f) => ({
+    params: { id: f.moduleId },
+    form: () => uploadForm(Buffer.from(csvFile), {}, "preguntas.csv"),
+  }),
+  "GET /api/modules/{id}/questions/export": (f) => ({ params: { id: f.moduleId } }),
+  "GET /api/auth/oidc/{provider}/start":() => ({ params: { provider: "google" } }),
   "GET /api/auth/oidc/{provider}/callback": () => ({ params: { provider: "google" } }),
   "POST /api/files/images": (f) => ({
     form: () => uploadForm(f.image, { purpose: "question_image" }),
@@ -101,7 +142,10 @@ export const PROBES: Record<string, (f: Fixture) => Probe> = {
 };
 
 /** Excepciones a las claves prohibidas, cada una con su motivo en un comentario. */
-export const ALLOWED_KEYS: Record<string, string[]> = {};
+export const ALLOWED_KEYS: Record<string, string[]> = {
+  // Es la solución docente de la pregunta, no la respuesta de nadie.
+  "GET /api/questions/{id}": ["correct"],
+};
 
 /**
  * Únicas operaciones de hospital en las que la consulta de plataforma puede tener
@@ -116,6 +160,10 @@ export const PLATFORM_READ_OPERATIONS: readonly string[] = [
   "GET /api/modules/{id}",
   "GET /api/library",
   "GET /api/dashboard/admin",
+  "GET /api/modules/{id}/questions",
+  "GET /api/questions/csv-template",
+  "GET /api/questions/{id}",
+  "GET /api/modules/{id}/questions/export",
 ];
 
 /** La fecha de último acceso no sale para nadie (RF-DSH-09). */
