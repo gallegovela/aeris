@@ -23,6 +23,7 @@ Sin dependencias npm nuevas. **Una sola PR.** Una migración. Sin acciones de pe
 | crear | `apps/web/src/components/achievements/{AchievementDialog,AchievementCard,ReturnDialog}.tsx`, `view.ts` (+ `.test.ts`) | componentes y lógica pura |
 | modificar | `apps/web/src/main.tsx`, `components/layout/nav-items.ts` (+ `.test.ts`) | rutas y menú |
 | modificar | `apps/web/src/components/dashboard/{AdminPanel,TutorPanel,ResidentPanel,Dashboard}.tsx` | paneles |
+| modificar | `apps/web/src/components/files/{FileUploadField,ProofUpload}.tsx` | `onBusyChange` durante la subida |
 | modificar/crear | `apps/server/test/…`, `e2e/…` | §Tests |
 
 ## Modelo de datos
@@ -47,7 +48,7 @@ export const CATEGORY_LABELS: Record<AchievementCategory, string>;
 // Publicación · Trabajo de investigación · Comunicación a congreso · Curso certificado · Sesión clínica · Otro mérito
 export const STATUS_LABELS: Record<AchievementStatus, string>; // Pendiente · Validado · Devuelto
 export const PROOF_VISIBILITY_NOTICE =
-  "Los administradores del hospital y los tutores de tu curso verán el documento completo, con todo lo que figure en él.";
+  "Los administradores del hospital y de la plataforma y los tutores de tu curso podrán ver el documento completo, con todo lo que figure en él.";
 export const RETURN_COMMENT_REQUIRED = "Indica el motivo de la devolución."; // = ERRORS.CommentRequired.message
 
 export const achievementInputSchema = z.strictObject({
@@ -138,8 +139,9 @@ export type FileLinkError = "file_used" | "file_missing"; // 23505 de la unicida
 export function findAchievement(db, hospitalId: string, id: string): Promise<AchievementRecord | null>;
 /** Todos los años; orden done_on desc, created_at desc, id desc. */
 export function listAchievementsOf(db, hospitalId: string, membershipId: string): Promise<AchievementRecord[]>;
-/** Todo el hospital con alias y estado de la membresía del titular; mismo orden. */
-export function listHospitalAchievements(db, hospitalId: string):
+/** Todo el hospital con alias y estado de la membresía del titular; mismo orden.
+ *  Con `status`, solo los de ese estado (la cifra de Inicio pide `pending`). */
+export function listHospitalAchievements(db, hospitalId: string, status?: AchievementStatus):
   Promise<(AchievementRecord & { alias: string; memberStatus: MembershipStatus })[]>;
 /** Inscripciones como residente de todo el hospital, por membresía. */
 export function listResidentEnrollments(db, hospitalId: string): Promise<Map<string, StoredEnrollment[]>>;
@@ -218,7 +220,7 @@ export function countPendingReview(deps: Pick<AchievementDeps, "db"|"now">, hosp
 - `adminDashboard`: `{ ...hospitalDashboard(), achievementsToReview: countPendingReview(deps, hospitalId, { membershipId: scope.membershipId, asAdmin: true, courseIds: [] }) }`.
 - `tutorDashboardFor`: igual, con `{ membershipId: id, asAdmin: false, courseIds }`.
 
-`countPendingReview` cuenta los `pending` de todos los años que pasan `inReviewScope`.
+`countPendingReview` cuenta los `pending` de todos los años que pasan `inReviewScope`. Como se ejecuta en cada carga de Inicio, lee solo los pendientes: `listHospitalAchievements(db, hospitalId, "pending")`.
 
 ### Flujo de revisión
 
@@ -240,11 +242,12 @@ sequenceDiagram
 
 Solo tokens de diseño; tarjetas, sin tablas; textos largos con `break-words` y `min-w-0`.
 
+- `FileUploadField` y `ProofUpload`: prop opcional `onBusyChange?: (busy: boolean) => void`, llamada con `true` al empezar la subida y con `false` al terminar, también si falla. `ImageUpload` no cambia.
 - `hooks/use-achievements.ts`: `useMyAchievements(year)`, `useAchievementSummary()`, `useReviewList(year)`, `invalidateAchievements(client)` (`["achievements"]` y `["dashboard"]`). Clave con la membresía u hospital (como `use-cases.ts`), `retry: false`, `staleTime: 0`.
 - `components/achievements/view.ts`: `type StatusTab = "all" | AchievementStatus`; `filterReview(rows, tab, q)` (busca en alias, título, descripción y etiqueta de categoría, sin mayúsculas ni tildes); `formatDay(day)` → `dd/mm/aaaa`.
 - Menú: `achievements.to = "/logros"`, `achievement-review.to = "/logros/validacion"`; `sectionTitle` → «Logros» para `/logros*`.
 - **`/logros`**: `<h1>Logros</h1>`; botón «Registrar logro»; selector «Año»; aviso «Tienes {n} logros devueltos en {año}.» con botón «Ver {año}» por cada `returnedOtherYears`; vacío «Todavía no hay logros en {año}»; `<ul aria-label="Logros">` de `AchievementCard` (categoría, título, fecha, descripción, estado, «Motivo de la devolución: …», «Ver justificante» → `fileUrl`, «Editar» si no está validado, «Borrar» si está pendiente, con confirmación en un `<dialog>` «¿Borrar este logro y su justificante?»). Si la consulta falla (403 de un no residente), `role="alert"` con el mensaje.
-- **`AchievementDialog`** (`<dialog>` nativo, título «Registrar logro» / «Corregir logro»): «Categoría», «Título», «Fecha de realización» (`type="date"`, `max` = hoy en Madrid), «Descripción o referencia (opcional)», `PROOF_VISIBILITY_NOTICE`, `ProofUpload` (ya muestra el aviso de pacientes). Botón «Guardar», en un `returned` «Reenviar». Errores de campo con `lib/field-errors.ts` y del servidor en `role="alert"`.
+- **`AchievementDialog`** (`<dialog>` nativo, título «Registrar logro» / «Corregir logro»): «Categoría», «Título», «Fecha de realización» (`type="date"`, `max` = hoy en Madrid), «Descripción o referencia (opcional)», `PROOF_VISIBILITY_NOTICE`, `ProofUpload` (ya muestra el aviso de pacientes). Botón «Guardar», en un `returned` «Reenviar»; **desactivado mientras se sube un fichero** (`ProofUpload onBusyChange`), porque hasta que termina el formulario conserva el justificante anterior. Errores de campo con `lib/field-errors.ts` y del servidor en `role="alert"`.
 - **`/logros/validacion`**: `<h1>Validación de logros</h1>`; selector «Año»; aviso «Hay {n} logros pendientes en {año}.» con «Ver {año}» (selecciona el año y la pestaña Pendientes) por cada `pendingOtherYears`; pestañas «Todos», «Pendientes», «Validados», «Devueltos» con contador (pestaña inicial Todos); buscador «Buscar»; vacío del año «Todavía no hay logros en {año}»; filtro sin resultados «No hay logros con ese filtro»; `<ul aria-label="Logros">` con alias, cursos y los datos del logro. Si `canReview` y no está validado: «Validar» y «Devolver» (`ReturnDialog`, «Motivo de la devolución», obligatorio). Ante `AchievementChanged` o `AlreadyReviewed`: se muestra el mensaje y se recarga la lista.
 
 ### Paneles
@@ -285,6 +288,10 @@ Solo tokens de diseño; tarjetas, sin tablas; textos largos con `break-words` y 
 | RF-LOG-02, 03 | `apps/web/src/components/achievements/view.test.ts` | Vitest |
 | CA-REG-05, 06, 11 | `privacy.int.test.ts`, `routes.test.ts`, `architecture.test.ts` (ya existen) | BD |
 
+**Datos compartidos en los e2e**: los casos comparten el hospital del seed, así que la cifra del administrador o del tutor incluye logros de otras pruebas. Ningún e2e afirma un total exacto sobre datos compartidos («Logros por validar», contadores de las pestañas, «Hay {n} logros pendientes en {año}»): se comprueba que el bloque o el aviso está y que los logros propios del caso se encuentran por su título. Las cifras exactas se comprueban en integración.
+
+El e2e «avisos» comprueba los dos avisos y, reteniendo `POST /api/files/proofs` con `page.route`, que «Guardar» está desactivado durante la subida y se activa al terminar.
+
 Tests existentes que cambian: `nav-items.test.ts` (destinos), `dashboard.test.ts` y `dashboard.int.test.ts` (claves de los paneles), `e2e/dashboard.spec.ts` (bloques «Próximamente» y cifra), `e2e/layout.spec.ts` si exige «Próximamente» en «Logros».
 
 El almacén y la clave de cifrado de los tests de integración con sesión: `withAuth` admite `files?: AppDeps["files"]` y lo pasa a `createApp` (almacén en memoria y `TEST_KEY`).
@@ -296,6 +303,7 @@ El almacén y la clave de cifrado de los tests de integración con sesión: `wit
 
 ## Historial de cambios
 
+- 2027-01-01 — Revisión del arquitecto: aviso de quién ve el justificante, guardado desactivado durante la subida, e2e sin totales exactos y cifra de Inicio leyendo solo pendientes (#46)
 - 2027-01-01 — Diseño completo: revisión optimista (`revision`), un fichero por logro, cola única, endpoints, pantallas, paneles, contrato con `ranking` y pruebas; el filtro por estado y el buscador pasan al navegador (#46)
 - 2026-12-30 — Contrato de `files` para el justificante (#30)
 - 2026-12-29 — Alcance del tutor por curso (#13)
