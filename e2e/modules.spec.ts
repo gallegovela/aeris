@@ -180,10 +180,12 @@ test("ficha: datos, actividades sin construir y enlaces externos", async ({ page
     "href",
     /^\/banco\/[0-9a-f-]{36}$/,
   );
-  for (const action of ["Continuar con el estudio", "Casos clínicos"]) {
-    const button = main.getByRole("button", { name: new RegExp(`^${action}`) });
-    await expect(button).toBeDisabled();
-    await expect(button).toContainText("Próximamente");
+  const study = main.getByRole("button", { name: /^Continuar con el estudio/ });
+  await expect(study).toBeDisabled();
+  await expect(study).toContainText("Próximamente");
+  // El docente entra a los casos por el banco, no por la ficha.
+  for (const role of ["button", "link"] as const) {
+    await expect(main.getByRole(role, { name: /^Casos clínicos/ })).toHaveCount(0);
   }
   await expect(main.getByRole("button", { name: /^Generar simulacro/ })).toHaveCount(0);
   const link = main.getByRole("link", { name: "Guía ficticia" });

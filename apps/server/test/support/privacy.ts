@@ -50,6 +50,16 @@ const questionBody = {
   imageUrl: null,
 };
 
+const caseBody = {
+  title: "Caso ficticio de la sonda",
+  body: "Historia inventada.",
+  options: ["Decisión 1", "Decisión 2"],
+  referenceOption: "A",
+  explanation: "Comentario ficticio.",
+  imageFileId: null,
+  published: true,
+};
+
 const csvFile =
   "Tema,Pregunta,A,B,C,D,E,F,Correcta,Comentario,Referencia,Enlace,Imagen\n" +
   "Tema ficticio,Pregunta ficticia importada,Opción 1,Opción 2,,,,,A,Comentario ficticio.,,,\n";
@@ -132,6 +142,16 @@ export const PROBES: Record<string, (f: Fixture) => Probe> = {
     form: () => uploadForm(Buffer.from(csvFile), {}, "preguntas.csv"),
   }),
   "GET /api/modules/{id}/questions/export": (f) => ({ params: { id: f.moduleId } }),
+  "GET /api/modules/{id}/cases/manage": (f) => ({ params: { id: f.moduleId } }),
+  "POST /api/modules/{id}/cases": (f) => ({ params: { id: f.moduleId }, body: caseBody }),
+  "GET /api/cases/{id}/manage": (f) => ({ params: { id: f.caseId } }),
+  "PUT /api/cases/{id}": (f) => ({ params: { id: f.caseId }, body: caseBody }),
+  "GET /api/modules/{id}/cases": (f) => ({ params: { id: f.moduleId } }),
+  "GET /api/cases/{id}": (f) => ({ params: { id: f.caseId } }),
+  "POST /api/cases/{id}/decision": (f) => ({
+    params: { id: f.caseId },
+    body: { version: 2, selected: "A" },
+  }),
   "GET /api/auth/oidc/{provider}/start":() => ({ params: { provider: "google" } }),
   "GET /api/auth/oidc/{provider}/callback": () => ({ params: { provider: "google" } }),
   "POST /api/files/images": (f) => ({
@@ -164,6 +184,8 @@ export const PLATFORM_READ_OPERATIONS: readonly string[] = [
   "GET /api/questions/csv-template",
   "GET /api/questions/{id}",
   "GET /api/modules/{id}/questions/export",
+  "GET /api/modules/{id}/cases/manage",
+  "GET /api/cases/{id}/manage",
 ];
 
 /** La fecha de último acceso no sale para nadie (RF-DSH-09). */

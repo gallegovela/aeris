@@ -149,7 +149,7 @@ describe("seed de pruebas", () => {
           await rows(
             pool,
             `select count(*)::int as total from clinical_case c
-             join clinical_case_version v on v.id = c.current_version_id where v.published`,
+             join clinical_case_version v on v.id = c.current_version_id where c.published`,
           ),
         ).toEqual([{ total: 2 }]);
       } finally {

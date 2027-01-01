@@ -21,7 +21,7 @@ Estados: `borrador` → `requisitos listos` → `diseñado` → `en desarrollo` 
 | [question-bank](question-bank/README.md) | BNK | M10 Banco de preguntas (CSV, versiones) | 3 Contenido | diseñado |
 | [library](library/README.md) | BIB | M11 Biblioteca (solo enlaces) | 3 Contenido | en desarrollo |
 | [practice](practice/README.md) | PRA | M07 Estudio guiado + M08 Simulacros (motor común) | 4 Residente | borrador |
-| [clinical-cases](clinical-cases/README.md) | CAS | M09 Casos clínicos | 4 Residente | borrador |
+| [clinical-cases](clinical-cases/README.md) | CAS | M09 Casos clínicos | 4 Residente | diseñado |
 | [tracking](tracking/README.md) | SEG | M12 Mi progreso + M13 Seguimiento docente | 5 Seguimiento | borrador |
 | [achievements](achievements/README.md) | LOG | M14 Logros + M15 Validación | 5 Seguimiento | borrador |
 | [ranking](ranking/README.md) | RNK | M16 Ranking anual y baremo | 5 Seguimiento | borrador |
@@ -42,6 +42,7 @@ La carpeta de un módulo se resuelve por la etiqueta del issue: `module:platafor
 
 ## Historial de cambios
 
+- 2027-01-01 — `clinical-cases` diseñado: edición, publicación, vista previa y decisión; acción `case.read` en `rules-engine`; `published` pasa a `clinical_case` (#43)
 - 2027-01-01 — `library` diseñado: lecturas por módulo con la regla de acceso de `modules`; «Biblioteca» deja de estar en «Próximamente» en `layout` (#39)
 - 2027-01-01 — `question-bank` diseñado: banco, vista previa, imágenes y CSV; acción `question.read` en `rules-engine`; ajustes en `modules` y `layout` (#38)
 - 2026-12-30 — `files` diseñado: imágenes cerradas por defecto, justificantes por curso y arranque sin clave de cifrado; acción `image.upload` en `rules-engine`; notas para `question-bank`, `clinical-cases` y `achievements` (#30)

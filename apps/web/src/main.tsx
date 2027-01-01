@@ -5,10 +5,13 @@ import { createRoot } from "react-dom/client";
 import { emailRoute } from "./routes/acceso/email";
 import { enterRoute } from "./routes/acceso/enter";
 import { profileRoute } from "./routes/acceso/profile";
+import { casesBankRoute } from "./routes/banco/cases";
 import { bankRoute } from "./routes/banco/index";
 import { moduleBankRoute } from "./routes/banco/module";
 import { libraryRoute } from "./routes/biblioteca";
 import { campusRoute } from "./routes/campus";
+import { caseRoute } from "./routes/casos/case";
+import { caseListRoute } from "./routes/casos/list";
 import { completeDataRoute } from "./routes/completar-datos";
 import { courseRoute } from "./routes/cursos/course";
 import { coursesRoute } from "./routes/cursos/index";
@@ -36,6 +39,9 @@ const router = createRouter({
       moduleRoute,
       bankRoute,
       moduleBankRoute,
+      casesBankRoute,
+      caseListRoute,
+      caseRoute,
       libraryRoute,
     ]),
   ]),

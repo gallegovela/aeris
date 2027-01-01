@@ -59,6 +59,8 @@ export const ERRORS = {
     message: "No se puede leer el CSV. Conserva la cabecera de la plantilla y revisa las comillas.",
   },
   CsvTooLarge: { status: 413, message: "El CSV supera 2 MB." },
+  AlreadyDecided: { status: 409, message: "Ya has resuelto esta versión del caso." },
+  CaseChanged: { status: 409, message: "El caso ha cambiado. Revísalo antes de decidir." },
   RecipientOutsideItinerary: {
     status: 422,
     message: "Los destinatarios deben ser del itinerario del módulo.",

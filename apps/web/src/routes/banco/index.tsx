@@ -5,7 +5,13 @@ import { Label } from "../../components/ui/label";
 import { useModules } from "../../hooks/use-modules";
 import { campusRoute } from "../campus";
 
-export function ModuleSelector({ moduleId }: { moduleId: string }) {
+export function ModuleSelector({
+  moduleId,
+  tab = "questions",
+}: {
+  moduleId: string;
+  tab?: "questions" | "cases";
+}) {
   const modules = useModules();
   const navigate = useNavigate();
 
@@ -29,7 +35,10 @@ export function ModuleSelector({ moduleId }: { moduleId: string }) {
         value={moduleId}
         onChange={(event) => {
           if (event.target.value === "") return;
-          void navigate({ to: "/banco/$moduleId", params: { moduleId: event.target.value } });
+          void navigate({
+            to: tab === "cases" ? "/banco/$moduleId/casos" : "/banco/$moduleId",
+            params: { moduleId: event.target.value },
+          });
         }}
       >
         <option value="">Elige un módulo</option>
