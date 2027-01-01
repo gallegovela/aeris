@@ -21,7 +21,8 @@ Sin migraciones ni cambios de esquema: `question` y `question_version` ya existe
 | crear | `apps/web/src/components/questions/QuestionView.tsx` | presentación de una pregunta (la reutiliza `practice`) |
 | crear | `apps/web/src/hooks/use-questions.ts` | consultas |
 | modificar | `apps/web/src/{main.tsx,routes/modulos/module.tsx,components/modules/ModuleCardView.tsx,components/layout/nav-items.ts,components/files/ImageViewer.tsx}` | rutas, enlaces, menú, `referrerPolicy` |
-| modificar | `apps/server/test/support/{privacy,fixtures}.ts`, `e2e/support/db.ts`, `e2e/modules.spec.ts`, `packages/shared/src/permissions.test.ts` | soporte de pruebas |
+| modificar | `apps/web/src/components/modules/ConfigureModuleDialog.tsx` | al guardar invalida también `["questions"]` |
+| modificar | `apps/server/test/support/{privacy,fixtures}.ts`, `e2e/support/db.ts`, `e2e/modules.spec.ts`, `packages/shared/src/permissions.test.ts`, `apps/web/src/components/layout/nav-items.test.ts` | soporte y pruebas existentes |
 | modificar | `requisites.md` M10 | ver §Cambios en `requisites.md` |
 
 ## Permisos
@@ -127,7 +128,8 @@ export function templateCsv(): string;
 ```
 
 - Cada operación comprueba en el servicio, además del middleware, el módulo (`findModule`) y `can(actor, accion, { hospitalId, itineraryId })`; si no → `NotFound`.
-- **Toda escritura** va en una transacción que bloquea primero el módulo (`lockModule`, el mismo cerrojo que `setPublished`), y solo después lee la pregunta (`findQuestion`). Así no se repiten números ni versiones, y publicar y retirar no se cruzan.
+- **Toda escritura** va en una transacción con el módulo bloqueado (`lockModule`, el mismo cerrojo que `setPublished`). Así no se repiten números ni versiones, y publicar y retirar no se cruzan.
+- **Orden al editar y retirar**: dentro de la transacción, (1) `findQuestion` solo para obtener `moduleId`, que nunca cambia (`null` → `NotFound`); (2) `lockModule` de ese módulo; (3) `findQuestion` otra vez (`null` → `NotFound`). La versión actual, la vigencia y el recuento salen de esta segunda lectura, nunca de la primera ni de la del cargador de recurso.
 - **Crear**: `assertUsableFile(deps.db, { hospitalId, fileId, purpose: "question_image" })` si hay `imageFileId` (antes de la transacción; si no sirve → `NotFound`); `nextPosition`; `insertQuestions` con un elemento.
 - **Editar**: igual comprobación de imagen; `appendVersion` con `version` actual + 1, aunque nada haya cambiado.
 - **Retirar**: si el módulo está publicado y `countQuestions` da 1 → `LastPublishedQuestion`; `retireQuestionRow`. Una ya retirada → `NotFound`.
@@ -214,11 +216,12 @@ Textos exactos (los usa el e2e). Solo design tokens; sin desbordamiento a 390 px
 - `nav-items.ts`: «Banco de preguntas» → `/banco`; `to` admite `"/banco"`; `sectionTitle` devuelve «Banco de preguntas» para `/banco` y `/banco/x`.
 - `ModuleCardView` y la ficha: con `canReadBank`, enlace «Banco de preguntas» a `/banco/$moduleId` (en la tarjeta, `aria-label="Banco de preguntas de {nombre}"`); desaparece el botón desactivado. «Configurar módulo» sigue con `canEdit`.
 - `hooks/use-questions.ts`: `useBank(moduleId)`, `useQuestion(id | null)`; `retry: false`; clave `["questions", membershipId ?? hospitalId, …]`. Tras crear, editar, retirar o importar se invalidan `["questions"]` y `["modules"]`.
+- `ConfigureModuleDialog`: al guardar (se publique o no) invalida `["modules"]` **y** `["questions"]`, porque la cabecera del banco (nombre, estado, aviso piloto y temario) sale de `["questions"]`.
 - `/banco`: `<h1>` «Banco de preguntas», `<select>` «Módulo» con «Elige un módulo» y los de `useModules()` con `canReadBank`; al elegir navega a `/banco/$moduleId`. Sin ninguno: «No hay módulos».
 - `/banco/$moduleId`: el mismo `<h1>` y selector (con el módulo elegido), nombre del módulo, «Publicado»/«Borrador», «Banco piloto pendiente de revisión docente», «N preguntas · M temas» («1 pregunta», «1 tema»), campo «Buscar pregunta», `<select>` «Tema» («Todos los temas» y los temas de las preguntas), y una lista `<ol aria-label="Preguntas">` con «{position} · {tema}», enunciado, y `TOPIC_WARNING` si `outsideSyllabus`. Botones por fila con nombre accesible «Vista previa {position}», «Editar pregunta {position}», «Eliminar pregunta {position}». Cabecera: «Nueva pregunta», «Importar CSV», enlace «Exportar CSV», «Configurar módulo» (si el módulo tiene `canEdit`, con `ConfigureModuleDialog`). Con `canEdit: false` (consulta) quedan «Vista previa» y «Exportar CSV». Sin preguntas: «Todavía no hay preguntas»; filtro sin resultados: «Ninguna pregunta coincide». 403/404 → `role="alert"`.
 - `filter.ts` (puro): `filterQuestions(rows, { query, topic })` (número, tema o enunciado, sin mayúsculas ni acentos) y `bankSummary(rows): string`.
 - «Eliminar»: `<dialog aria-label="Eliminar pregunta">` con «Dejará de contar para el avance. No se puede deshacer.», «Eliminar» y «Cancelar»; el 422 se muestra dentro con `role="alert"`.
-- `QuestionDialog` (`<dialog aria-label="Pregunta">`, «Nueva pregunta» / «Editar pregunta»): «Tema» (con `datalist` del temario y `TOPIC_WARNING` en vivo), «Enunciado», `ImageUpload purpose="question_image"` y «Enlace de la imagen (HTTPS)» (cada uno desactiva el otro; el enlace válido se previsualiza con `ImageViewer`), «Número de opciones» (2–6), por cada letra un radio «Correcta {letra}» y el campo «Opción {letra}», «Comentario explicativo», «Referencia bibliográfica», «Enlace a la fuente (HTTPS)», «Guardar», «Cerrar». Al reducir opciones se descartan las últimas; si la correcta desaparece, no queda ninguna marcada.
+- `QuestionDialog` (`<dialog aria-label="Pregunta">`, «Nueva pregunta» / «Editar pregunta»): «Tema» (con `datalist` del temario y `TOPIC_WARNING` en vivo), «Enunciado», `ImageUpload purpose="question_image"` y «Enlace de la imagen (HTTPS)» (cada uno desactiva el otro; el enlace válido se previsualiza con `ImageViewer`), «Número de opciones» (2–6), por cada letra un radio «Correcta {letra}» y el campo «Opción {letra}», «Comentario explicativo», «Referencia bibliográfica», «Enlace a la fuente (HTTPS)», «Guardar», «Cerrar». Al reducir opciones se descartan las últimas; si la correcta desaparece, no queda ninguna marcada. Al editar, el formulario toma sus valores una sola vez y nunca de una caché antigua: como `ConfigureModuleDialog`, muestra «Cargando…» hasta que `useQuestion(id)` tiene datos **y** `isFetchedAfterMount`; si falla, `role="alert"`.
 - `ImportDialog` (`<dialog aria-label="Importar CSV">`): enlace «Descargar plantilla», «Fichero CSV» (`accept=".csv,text/csv"`), «Importar»; informe «Importadas: N», «Repetidas: N» con «Fila R: {enunciado}», «Errores: N» y «Avisos: N» con «Fila R: {mensaje}»; «Cerrar».
 - `QuestionView` (sin hooks ni peticiones):
 
@@ -258,7 +261,10 @@ Soporte:
 - `support/privacy.ts`: sondas de las 8 operaciones (`DELETE` restaura `retired_at = null` en `prepare`; importar usa `form`); las 4 lecturas en `PLATFORM_READ_OPERATIONS`; `ALLOWED_KEYS["GET /api/questions/{id}"] = ["correct"]`.
 - `permissions.test.ts`: fila `question.read` y `PLATFORM_READS`.
 - `e2e/support/db.ts`: sin cambios si bastan `addModule` y `addPlatformAdmin`.
-- `e2e/modules.spec.ts` «ficha» y «catálogo»: «Banco de preguntas» pasa a ser un enlace.
+- `e2e/modules.spec.ts` «ficha»: «Banco de preguntas» sale de la lista de botones «Próximamente» y se comprueba como enlace del contenido principal a `/banco/{id}`.
+- `e2e/modules.spec.ts` «catálogo» (CA-MOD-13): la ausencia para el residente se comprueba con `resident.getByRole("main").getByRole("link", { name: /Banco de preguntas/ })` → 0. Buscar un botón se cumpliría siempre.
+- `nav-items.test.ts`: el caso de destinos espera `home`, `modules`, `["question-bank", "/banco"]` y `courses`, en ese orden (actualizar su nombre); `sectionTitle("/banco")` y `sectionTitle("/banco/x")` → «Banco de preguntas».
+- `e2e/question-bank.spec.ts` «crear y publicar»: publica con «Configurar módulo» desde `/banco/$moduleId` y comprueba que la cabecera pasa de «Borrador» a «Publicado» sin recargar.
 
 | CA | Test (el nombre debe contener) | Tipo |
 | --- | --- | --- |
@@ -285,3 +291,4 @@ Las pruebas nuevas no dan por hecho que la base de datos esté vacía.
 - 2026-12-29 — `QuestionInput` rechaza `imageFileId` e `imageUrl` a la vez (422) (#6)
 - 2026-12-30 — Contrato de `files` para las imágenes (#30)
 - 2027-01-01 — Diseño completo contra el código: `question.read`, entrada general, vista previa, política de imagen y CSV; `InvalidQuestion` pasa a `ValidationError`, se retiran el 415 y los filtros en la consulta (#38)
+- 2027-01-01 — Revisión del arquitecto: orden del bloqueo al editar y retirar, invalidación desde «Configurar módulo», carga del formulario de edición y pruebas existentes afectadas (#38)

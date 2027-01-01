@@ -55,7 +55,7 @@ La CI no está activa: estas comprobaciones son la regresión completa.
 ### PP-BNK-04 — Acceso al banco
 - **Cubre**: CA-BNK-05, CA-BNK-10 · **Tipo**: Vitest + BD
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/question-bank.authz.int.test.ts`
-- **Resultado esperado**: salida 0; residente 403; tutor de otro itinerario y docente de otro hospital 404 en las 8 operaciones con recurso, sin cambios en la base de datos.
+- **Resultado esperado**: salida 0; residente 403; tutor de otro itinerario y docente de otro hospital 404 en las 7 operaciones con recurso (todas menos la plantilla), sin cambios en la base de datos; el residente, además, 403 en la plantilla.
 
 ### PP-BNK-05 — Retirar
 - **Cubre**: CA-BNK-06, CA-BNK-09 · **Tipo**: Vitest + BD
@@ -80,7 +80,7 @@ La CI no está activa: estas comprobaciones son la regresión completa.
 ### PP-BNK-09 — e2e: crear, publicar, editar y eliminar
 - **Cubre**: CA-BNK-08, CA-BNK-12, CA-BNK-16 · **Tipo**: Playwright
 - **Pasos**: `npm run test:stack:run -- npx playwright test e2e/question-bank.spec.ts`
-- **Resultado esperado**: salida 0; incluye los casos «crear y publicar» (el residente ve «1 pregunta»), «vista previa» (solución visible y ninguna petición distinta de `GET` bajo `/api/`), «menú y filtros», «editar y eliminar», «importar y exportar», «consulta» y «390».
+- **Resultado esperado**: salida 0; incluye los casos «crear y publicar» (la cabecera del banco pasa a «Publicado» al publicar desde él y el residente ve «1 pregunta»), «vista previa» (solución visible y ninguna petición distinta de `GET` bajo `/api/`), «menú y filtros», «editar y eliminar», «importar y exportar», «consulta» y «390».
 
 ### PP-BNK-10 — Filtros, enlaces de imagen y sin `Referer`
 - **Cubre**: CA-BNK-16, CA-BNK-17 · **Tipo**: Vitest
@@ -89,13 +89,13 @@ La CI no está activa: estas comprobaciones son la regresión completa.
 
 ### PP-BNK-11 — Librería CSV sin avisos
 - **Cubre**: RF-BNK-05 (dependencia) · **Tipo**: automático
-- **Pasos**: `npm run test:stack:run -- sh -c 'npm audit --json > /tmp/audit.json; node -e "const r=require(\"/tmp/audit.json\"); if(!r.vulnerabilities || r.vulnerabilities[\"csv-parse\"] || r.vulnerabilities[\"csv-stringify\"]) process.exit(1)"'`
-- **Resultado esperado**: salida 0. Si `npm audit` no puede consultar el registro, la salida es distinta de 0 y el caso queda como no ejecutado, con el motivo.
+- **Pasos**: `npm run test:stack:run -- npm audit --json`
+- **Resultado esperado**: la salida trae el objeto `vulnerabilities` sin las claves `csv-parse` ni `csv-stringify`. El código de salida puede ser distinto de 0 por otros paquetes y no cuenta. Si la salida no trae `vulnerabilities` (no se pudo consultar el registro), el caso queda como no ejecutado, con el motivo.
 
 ### PP-BNK-12 — `requisites.md` actualizado
 - **Cubre**: RF-BNK-01, RF-BNK-03 (documentación) · **Tipo**: documental
-- **Pasos**: `npm run test:stack:run -- sh -c 'grep -c "PENDIENTE.*editar una pregunta" requisites.md; grep -c "Probar estudio" requisites.md'`
-- **Resultado esperado**: imprime `0` y `0`.
+- **Pasos**: `npm run test:stack:run -- sh -c '! grep -nE "PENDIENTE.*editar una pregunta|Probar estudio" requisites.md'`
+- **Resultado esperado**: salida 0 y sin líneas.
 
 ## Comprobaciones manuales
 
@@ -112,3 +112,4 @@ La hace el workflow.
 - 2026-12-25 — Creado (#2)
 - 2026-12-29 — La preparación usa el seed de pruebas `db:seed:test` (#6)
 - 2027-01-01 — Casos para CA-BNK-08..17, regresión completa, consulta de plataforma, imágenes, CSV y dependencia; PP-BNK-06 deja de filtrar por nombre (#38)
+- 2027-01-01 — Revisión del arquitecto: PP-BNK-04 (7 operaciones con recurso), PP-BNK-09 (cabecera al publicar), PP-BNK-11 y PP-BNK-12 (comandos) (#38)
