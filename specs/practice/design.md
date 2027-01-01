@@ -240,6 +240,7 @@ Sin migraciones (las tablas `attempt` y `attempt_item` bastan), sin dependencias
 | modificar | `apps/web/src/main.tsx`, `routes/modulos/module.tsx`, `components/layout/{nav-items.ts,nav-items.test.ts}` | rutas, ficha y menú |
 | crear | `packages/shared/src/attempts.test.ts`, `apps/server/test/attempts.{int,authz.int,isolation.int,frozen.int,image.int}.test.ts`, `apps/server/test/support/attempts.ts`, `e2e/simulations.spec.ts` | pruebas |
 | modificar | `apps/server/test/support/{privacy,fixtures}.ts`, `apps/server/test/privacy.int.test.ts`, `e2e/support/db.ts` | sondas y datos de prueba |
+| modificar | `e2e/modules.spec.ts` | «ficha»: «Generar simulacro» es un enlace |
 | modificar | `requisites.md` M08 | ver §Cambios en `requisites.md` (M08) |
 
 ### Contratos (`shared/attempts.schema.ts`)
@@ -369,6 +370,7 @@ export function submitAttempt(deps, actor, attemptId): Promise<Attempt>;
 - **Intento propio** (lo que comparten `get`, `save` y `submit`): `asOwner` → `findAttempt`, `null` → `NotFound` → `findResidentModule(record.moduleId)`, `null` → `NotFound`. No mira `simulationsAllowed` (RF-PRA-19).
 - **Ver**: si está vencido, cerrar; devolver la vista. Un intento cerrado **no recalcula**: nota guardada.
 - **Lista**: `listAttemptRows`; se descartan los de módulos donde `findResidentModule` da `null` (una vez por módulo distinto); de los visibles se cierran los vencidos y se releen. Sin paginación.
+- **Hora en guardar y entregar**: `deps.now()` se llama **después** de que `lockAttempt` devuelva, nunca antes: quien esperó el bloqueo se compara con el límite con la hora real. Ese mismo valor sirve para decidir el vencimiento y como `closedAt` de la entrega.
 - **Guardar** (transacción): `lockAttempt`; cerrado → resultado `closed`; vencido → cerrar y resultado `closed`; ítem que no es del intento → `NotFound`; letra cuyo índice no está en `optionOrder` → `ValidationError`; `saveAttemptSelection`. **Después del commit**, con `closed`, lanzar `AttemptClosed` (lanzarlo dentro desharía el cierre). No lee contenidos ni el resto de ítems (bancos grandes).
 - **Entregar** (transacción): `lockAttempt`; abierto → cerrar como vencido o entregado según la hora; cerrado → nada. Devuelve siempre 200 con la revisión (doble pulsación idempotente).
 - **Vista**: campo a campo. Abierto: `solution: null`, `result: null`, y no se copian `correct`, `explanation`, `reference` ni `sourceUrl`. `reference` nula → `""`.
@@ -414,13 +416,36 @@ Textos exactos (los usa el e2e). Solo design tokens; sin desbordamiento a 390 px
 - **`/modulos/$moduleId/simulacro`** (`new.tsx`): «Volver a la ficha», `<h1>` «Generar simulacro», nombre del módulo, «N preguntas en el banco». Formulario (`react-hook-form` + `zodResolver(attemptConfigSchema)`): «Número de preguntas» (número, inicial = total), `<fieldset>` «Temas» con una casilla por tema y el texto «Sin marcar ninguno entran todos», `<select>` «Preguntas» («Todas», «Contestadas», «Falladas», «Favoritas», «Dudosas»), casilla «Mezclar opciones», «Tiempo en minutos (0 = sin límite)» (inicial 0), botón «Empezar simulacro» (desactivado mientras se envía). Al crear, navega a `/simulacros/$attemptId`; error → `role="alert"` y se conserva el formulario.
 - **`/simulacros`** (`index.tsx`): `<h1>` «Simulacros», `<ul aria-label="Historial de simulacros">`; cada elemento: módulo, fecha y hora (Europe/Madrid), «Abierto» | «Entregado» | «Vencido», «A de T contestadas», y en cerrados «Nota: 6,0» (un decimal, coma). Enlace «Continuar» o «Revisar» (`aria-label` «Continuar simulacro de {módulo}» / «Revisar simulacro de {módulo}»). Vacío: «Todavía no has hecho ningún simulacro. Genera uno desde la ficha de un módulo.» con enlace a `/modulos`.
 - **`/simulacros/$attemptId`** (`attempt.tsx`): «Volver a Simulacros», `<h1>` «Simulacro», módulo; `open` → `AttemptRunner`, si no → `AttemptReview`.
-- **`AttemptRunner`**: posición actual en estado de React (inicial: la primera sin contestar; si no hay, la primera). «Pregunta P de T», tema, enunciado, `ImageViewer`, radios «{letra de presentación A..F}. {texto}» (`name` por ítem; el `value` es la letra del banco), botón «Dejar en blanco», «Anterior», «Siguiente», `<nav aria-label="Mapa del simulacro">` con botones «Pregunta P: {contestada|en blanco}» (`aria-current="step"`, distinguible sin color). Con límite, «Tiempo restante: mm:ss» (`h:mm:ss` desde una hora), calculado desde `remainingSeconds` y `dataUpdatedAt`; al llegar a 0 invalida el intento (el servidor lo cierra). «Entregar simulacro» abre en la propia página «Has dejado N en blanco. ¿Entregar?» con «Sí, entregar» y «Seguir»; «Sí, entregar» se desactiva mientras haya guardados o la entrega en curso.
+- **`AttemptRunner`**: posición actual en estado de React (inicial: la primera sin contestar; si no hay, la primera). «Pregunta P de T», tema, enunciado, `ImageViewer`, radios «{letra de presentación A..F}. {texto}» (`name` por ítem; el `value` es la letra del banco), botón «Dejar en blanco», «Anterior», «Siguiente», `<nav aria-label="Mapa del simulacro">` con botones «Pregunta P: {contestada|en blanco}» (`aria-current="step"`, distinguible sin color). Con límite, «Tiempo restante: mm:ss» (`h:mm:ss` desde una hora), ver §Cuenta atrás. La marca del radio sale de §Guardado de respuestas; el mapa y el recuento de blancos, **solo de la caché** (lo aceptado por el servidor). «Entregar simulacro» abre en la propia página «Has dejado N en blanco. ¿Entregar?» con «Sí, entregar» y «Seguir»; «Sí, entregar» se desactiva mientras haya guardados o la entrega en curso.
 - **`AttemptReview`**: «Nota: 6,0», «A aciertos de T», «Entregado» o «Vencido: corregido con lo guardado»; lista de todas las preguntas con las opciones en el orden del banco («{letra}. {texto}»), la elegida marcada «Tu respuesta», la correcta «Correcta», y «En blanco» si no hay; «Respuesta correcta»/«Respuesta incorrecta», comentario, referencia y enlace «Fuente» (`target="_blank" rel="noopener noreferrer"`). No reutiliza `QuestionView`, que es controlado, de una sola pregunta y con botón de confirmar.
-- **`use-attempts.ts`**: `useAttemptSetup(moduleId)`, `useCreateAttempt(moduleId)`, `useAttempts()`, `useAttempt(id)`, `useSaveSelection(id)`, `useSubmitAttempt(id)`; `retry: false`, `refetchOnMount: "always"`; claves `["attempts", membershipId, …]`. Guardar y entregar comparten `scope: { id: `attempt:${membershipId}:${id}` }` (salen en orden). Guardar es optimista sobre la caché (`onMutate` cancela consultas y pone `selected`; `onSuccess` lo repite); cualquier error invalida el intento y muestra el mensaje en `role="alert"` (con 409 la recarga enseña la revisión). Entregar sustituye la caché con la respuesta. Crear y entregar invalidan la lista.
+- **`use-attempts.ts`**: `useAttemptSetup(moduleId)`, `useCreateAttempt(moduleId)`, `useAttempts()`, `useAttempt(id)`, `useSaveSelection(id)`, `useSubmitAttempt(id)`; `retry: false`, `refetchOnMount: "always"`; claves `["attempts", membershipId, …]`. Guardar y entregar comparten `scope: { id: `attempt:${membershipId}:${id}` }` (salen en orden) y usan `networkMode: "always"` (sin red fallan enseguida en lugar de quedar en pausa). Entregar sustituye la caché con la respuesta. Crear y entregar invalidan la lista.
+
+#### Cuenta atrás
+
+La hora límite del cliente se fija **solo al recibir datos del servidor** y no se recalcula con las escrituras de la caché. No se usa `dataUpdatedAt`.
+
+```ts
+export type ClientAttempt = Attempt & { deadlineMs: number | null };
+/** `remainingSeconds === null` → `null`; si no, `now + remainingSeconds * 1000`. */
+export function toClientAttempt(attempt: Attempt, now: number): ClientAttempt;
+```
+
+`useAttempt` guarda en la caché `toClientAttempt(respuesta, Date.now())` (dentro de `queryFn`); la entrega, igual antes de `setQueryData`. Guardar una respuesta copia el objeto y cambia solo `selected`, así que `deadlineMs` se conserva. Restante = `max(0, ceil((deadlineMs - Date.now()) / 1000))`, repintado cada segundo. Al llegar a 0 invalida el intento **una vez por valor de `deadlineMs`** (el servidor lo cierra; si aún no ha vencido, llega un `deadlineMs` nuevo).
+
+#### Guardado de respuestas
+
+Una respuesta que el servidor no aceptó **no se muestra como guardada**. No hay actualización optimista de la caché ni deshacer: la caché solo contiene lo aceptado.
+
+- `useSaveSelection(id)`: `mutationKey` = `["attempts", membershipId, id, "save"]`, variables `{ itemId: string; position: number; selected: Letter | null }`.
+- `onMutate`: si `client.isFetching` de la consulta del intento es > 0, marca `needsReload` (un `useRef`); después la cancela (una lectura antigua no pisa lo guardado). Borra el error de ese ítem.
+- `onSuccess`: `setQueryData` con el `selected` aceptado. `onError`: anota el error del ítem y marca `needsReload`.
+- `onSettled`: si `needsReload` y es el último guardado (`client.isMutating({ mutationKey }) === 1`), invalida el intento (así no se recarga entero en cada respuesta). No devuelve la promesa.
+- El radio muestra el último `selected` **en curso o en cola** de ese ítem (`useMutationState` con esa `mutationKey` y `status: "pending"`) y, sin ninguno, el de la caché. Mientras lo haya, «Guardando…». Al fallar, la pregunta vuelve sola a lo último aceptado, también con varios guardados en cola. «Dejar en blanco» sigue la misma regla.
+- Errores: los devuelve el hook (`errors: { itemId, position, message }[]`) y los pinta `attempt.tsx` (sigue visible si un 409 cambia a la revisión) en un `role="alert"`: «No se ha guardado la respuesta de la pregunta P.», seguido del `message` de `ApiError` si el servidor respondió (p. ej., «El intento ya está cerrado.»).
 
 ### Cambios en `requisites.md` (M08)
 
-En la misma PR: sustituir la línea «[PENDIENTE]: fórmula de la nota…» por «Nota = aciertos / total del intento × 10, sin penalización (Q4).» y añadir «Simula quien puede estudiar el módulo. Si deja de admitir simulacros, los ya creados se continúan y revisan.», «Los filtros de estado usan los datos del estudio guiado.» y «Con opciones mezcladas, la revisión las muestra en el orden del banco.».
+En la misma PR: sustituir la línea «[PENDIENTE]: fórmula de la nota…» por «Nota = aciertos / total del intento × 10, sin penalización (Q4).» y añadir «Simula quien puede estudiar el módulo. Si deja de admitir simulacros, los ya creados se continúan y revisan.», «Las preguntas se eligen y ordenan siempre al azar; «Mezclar opciones» afecta solo a las opciones.», «Los filtros de estado usan los datos del estudio guiado.» y «Con opciones mezcladas, la revisión las muestra en el orden del banco.».
 
 ### Enlace desde «Mi progreso» (RF-SEG-01)
 
@@ -439,6 +464,9 @@ Soporte:
 - `privacy.int.test.ts`: además, el segundo residente queda con al menos una fila en `attempt` (la sonda de creación escribió de verdad).
 - `e2e/support/db.ts`: `addModule` admite `simulationsAllowed?: boolean` y `correct` sigue siendo «A».
 - `nav-items.test.ts`: el caso de destinos añade `["simulations", "/simulacros"]` tras `modules` y actualiza su nombre.
+- `e2e/modules.spec.ts` «ficha» (la ve un tutor): su `addModule` pasa `simulationsAllowed: true` (por defecto es `false` y la comprobación no probaría nada); «Generar simulacro» entra en el bucle que comprueba que no hay **botón ni enlace**, y desaparece la comprobación suelta del botón. El test pasa a llamarse «ficha: datos, actividades y enlaces externos».
+- `e2e/simulations.spec.ts` «cuenta atrás»: con 5 minutos, lee «Tiempo restante», espera 3 s, responde, espera a que desaparezca «Guardando…» y comprueba que el valor, en segundos, es menor que el primero.
+- `e2e/simulations.spec.ts` «no guardada»: con `page.route` responde 500 a `PUT **/api/attempts/*/items/*` (y otra variante con `route.abort()`); al elegir una opción aparece el `role="alert"` «No se ha guardado la respuesta de la pregunta 1.», ningún radio queda marcado, el mapa dice «en blanco» y «Has dejado N en blanco» cuenta esa pregunta. Con una respuesta ya guardada, un fallo al cambiarla deja marcada la anterior.
 
 | CA | Test (el nombre debe contener) | Tipo |
 | --- | --- | --- |
@@ -450,10 +478,14 @@ Soporte:
 | CA-PRA-25 (puro) | `shared/src/attempts.test.ts` | unit |
 | CA-PRA-05, 27, 28, 29 | `e2e/simulations.spec.ts` («generar y entregar», «historial», «390», «ficha») | Playwright |
 | CA-PRA-06 | `e2e/simulations.spec.ts` («vencido»: adelanta `deadline_at` en la BD y recarga) | Playwright |
+| CA-PRA-05 (cuenta atrás, RF-PRA-11) | `e2e/simulations.spec.ts` («cuenta atrás») | Playwright |
+| CA-PRA-29 (RF-PRA-10) | `e2e/simulations.spec.ts` («no guardada») | Playwright |
+| CA-MOD-14 | `e2e/modules.spec.ts` («ficha») | Playwright |
 | CA-PRA-09 (CA-REG-05, 06, 11) | `routes.test.ts`, `privacy.int.test.ts`, `architecture.test.ts` | unit + BD |
 
 ## Historial de cambios
 
+- 2027-01-01 — Revisión del arquitecto: hora límite del cliente fijada con datos del servidor, respuestas no aceptadas nunca mostradas como guardadas, `now()` tras el bloqueo y ficha como enlace en `e2e/modules.spec.ts` (#47)
 - 2027-01-01 — Simulacros diseñados contra el código: contratos, repositorio privado, acceso común, vencimiento perezoso, imagen del intento y web; `max(240)` pasa a un límite técnico de un año (#47)
 - 2027-01-01 — Revisión del arquitecto: marcas sin pérdidas, `StudyAnswer` con la `key` y aviso fuera, un solo `scope` de escritura y sondas que llegan a escribir (#42)
 - 2027-01-01 — Estudio guiado diseñado contra el código (contratos, repositorios, acceso, confirmación, imagen confirmada y web); rutas bajo `/api/study/{moduleId}`; fuera la «vista de residente»; `AttemptConfig` sin tope (Q40) (#42)

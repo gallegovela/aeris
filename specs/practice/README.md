@@ -25,12 +25,12 @@ Se construye en dos piezas seguidas (Q37): primero el estudio guiado (M07, #42) 
 ### Simulacros (M08)
 
 - RF-PRA-09 — Configurar nº de preguntas (sin tope; hasta todo el banco, Q40), temas, estado (todas, contestadas, falladas, favoritas, dudosas), mezclar opciones, tiempo en minutos (0 = sin límite). «Todas» incluye las no estudiadas; los demás estados salen de los datos del **estudio guiado**, no de simulacros anteriores. Las preguntas se eligen y se ordenan al azar. Solo si `simulations_allowed` (#47).
-- RF-PRA-10 — Intento con instantánea de versiones y de orden de opciones, navegación, cambio de respuestas o en blanco, guardado de cada respuesta al elegirla (#47).
+- RF-PRA-10 — Intento con instantánea de versiones y de orden de opciones, navegación, cambio de respuestas o en blanco, guardado de cada respuesta al elegirla. Una respuesta que el servidor no aceptó no se muestra como guardada y se avisa (#47).
 - RF-PRA-11 — **Temporizador en servidor** (`deadline_at`); desde el límite no se guardan respuestas; al vencer con la web cerrada, al volver se corrige lo guardado (#47).
 - RF-PRA-12 — Nota = aciertos / total de preguntas del intento × 10 (0–10, sin penalización; en blanco no acierta) (Q4).
 - RF-PRA-13 — Historial: continuar abiertos, revisar entregados con respuestas comentadas.
 - RF-PRA-14 — Los simulacros no escriben en `question_confirmation` ni afectan avance ni ranking.
-- RF-PRA-15 — Preguntas retiradas (Q14): una pregunta retirada deja de ofrecerse en estudio y en simulacros nuevos y sale del total; un simulacro **ya realizado conserva su nota**, congelada con las versiones de `attempt_item.version_id`, y sigue pudiéndose revisar. Todo el estado de práctica es por membresía del hospital activo.
+- RF-PRA-15 — Preguntas retiradas (Q14): una pregunta retirada deja de ofrecerse en estudio y en simulacros nuevos y sale del total; un simulacro **ya realizado conserva su nota**, congelada con las versiones de `attempt_item.version_id`, y sigue pudiéndose revisar. En un simulacro **abierto** al retirarla, la pregunta sigue en él, se puede responder y cuenta en su nota (#47). Todo el estado de práctica es por membresía del hospital activo.
 - RF-PRA-19 — Simulan solo quienes pueden estudiar el módulo (RF-PRA-16). Si el módulo deja de permitir simulacros, no se crean más, pero los ya creados se pueden continuar y revisar. Si el módulo deja de ser accesible (p. ej., despublicado), sus intentos se conservan y no se muestran (#47).
 - RF-PRA-20 — Si se piden más preguntas de las que cumplen los filtros, se usan todas las que cumplen; si no cumple ninguna, se avisa y no se crea nada (#47).
 - RF-PRA-21 — Pantalla «Simulacros» (menú) con el historial propio; la ficha ofrece «Generar simulacro» a quien puede estudiar un módulo que los permite (#47).

@@ -11,7 +11,7 @@ Desde la raíz del repositorio, en la rama de la PR.
 
 Las pruebas usan solo datos ficticios y no dan por hecho que la base de datos esté vacía. En los casos de Vitest, `-t` no se usa: se ejecuta el fichero entero, y los nombres citados deben aparecer entre sus pruebas.
 
-La PR del estudio guiado (#42) ejecutó las comprobaciones generales y PP-PRA-01, 02, 03 y 09 a 18. La PR de simulacros (#47) ejecuta las comprobaciones generales, PP-PRA-04 a 08, 16 y 19 a 28, y como regresión del estudio PP-PRA-01, 02, 09, 10, 12 y 17.
+La PR del estudio guiado (#42) ejecutó las comprobaciones generales y PP-PRA-01, 02, 03 y 09 a 18. La PR de simulacros (#47) ejecuta las comprobaciones generales, PP-PRA-04 a 08, 15, 16 y 19 a 28, y como regresión del estudio PP-PRA-01, 02, 09, 10, 12 y 17.
 
 ## Comprobaciones generales
 
@@ -84,10 +84,10 @@ La CI no está activa: estas comprobaciones son la regresión completa.
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/study.int.test.ts`
 - **Resultado esperado**: salida 0. «marcas»: se guardan, se sustituyen y vuelven en el estado.
 
-### PP-PRA-15 — Ficha sin «Próximamente» en el estudio
-- **Cubre**: CA-PRA-21, CA-MOD-14 · **Tipo**: Playwright
+### PP-PRA-15 — Actividades de la ficha
+- **Cubre**: CA-PRA-21, CA-PRA-29, CA-MOD-14 · **Tipo**: Playwright
 - **Pasos**: `npm run test:stack:run -- npx playwright test e2e/modules.spec.ts`
-- **Resultado esperado**: salida 0; el tutor no ve «Continuar con el estudio» y «Casos clínicos» sigue desactivado.
+- **Resultado esperado**: salida 0; en «ficha», con un módulo que permite simulacros, el tutor no ve botón ni enlace «Continuar con el estudio», «Generar simulacro» ni «Casos clínicos».
 
 ### PP-PRA-16 — Sin dependencias nuevas ni migraciones
 - **Cubre**: RF-PRA-08 (alcance de la pieza) · **Tipo**: automático
@@ -154,7 +154,7 @@ La CI no está activa: estas comprobaciones son la regresión completa.
 ### PP-PRA-23 — Recorrido completo en el navegador
 - **Cubre**: CA-PRA-05, CA-PRA-06, CA-PRA-27, CA-PRA-28, CA-PRA-29 · **Tipo**: Playwright
 - **Pasos**: `npm run test:stack:run -- npx playwright test e2e/simulations.spec.ts`
-- **Resultado esperado**: salida 0. Incluye «generar y entregar» (sin solución hasta entregar), «historial» (continúa un abierto con lo guardado tras recargar y revisa el entregado; sigue visible al quitar los simulacros y «Generar simulacro» desaparece de la ficha), «vencido», «390» (configuración, intento, revisión e historial sin desbordamiento) y «ficha» (el tutor no ve «Generar simulacro»).
+- **Resultado esperado**: salida 0. Incluye «generar y entregar» (sin solución hasta entregar), «historial» (continúa un abierto con lo guardado tras recargar y revisa el entregado; sigue visible al quitar los simulacros y «Generar simulacro» desaparece de la ficha), «vencido», «390» (configuración, intento, revisión e historial sin desbordamiento), «ficha» (el tutor no ve «Generar simulacro»), «cuenta atrás» (con límite, tras esperar unos segundos y responder, el tiempo restante no aumenta) y «no guardada» (con el `PUT` fallando, por 500 y por corte de red, aparece el aviso `role="alert"`, la pregunta queda como estaba y el recuento de blancos es correcto).
 
 ### PP-PRA-24 — Módulo que deja de ser accesible
 - **Cubre**: CA-PRA-30 · **Tipo**: Vitest + BD
@@ -195,6 +195,7 @@ La hace el workflow.
 
 ## Historial de cambios
 
+- 2027-01-01 — Revisión del arquitecto: PP-PRA-15 con las tres actividades como enlaces y PP-PRA-23 con la cuenta atrás y la respuesta no guardada (#47)
 - 2027-01-01 — Simulacros: PP-PRA-04 a 08 precisados y PP-PRA-19 a 28 nuevos (#47)
 - 2027-01-01 — Revisión del arquitecto: PP-PRA-03 y 09 más precisos, PP-PRA-14 con el comando completo y PP-PRA-16 sin excepciones (#42)
 - 2027-01-01 — Casos del estudio guiado (PP-PRA-01..03 rehechos, 09 ampliado, 10..18), regresión completa G1..G5; simulacros separados (#42)
