@@ -62,6 +62,8 @@ export {
   findStudyQuestion,
   insertQuestions,
   listQuestions,
+  listSimulationPool,
+  listVersionContents,
   nextPosition,
   type QuestionContent,
   type QuestionRecord,

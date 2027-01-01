@@ -134,6 +134,69 @@ export async function findStudyQuestion(
   return row ?? null;
 }
 
+/** Vigentes, por `position`, con la versión actual: de dónde salen los simulacros. */
+export async function listSimulationPool(
+  db: Db,
+  hospitalId: string,
+  moduleId: string,
+): Promise<
+  { questionId: string; versionId: string; position: number; topic: string; optionCount: number }[]
+> {
+  return db
+    .select({
+      questionId: question.id,
+      versionId: questionVersion.id,
+      position: question.position,
+      topic: question.topic,
+      optionCount: sql<number>`jsonb_array_length(${questionVersion.options})`.mapWith(Number),
+    })
+    .from(question)
+    .innerJoin(studyModule, ofModule)
+    .innerJoin(questionVersion, currentVersion)
+    .where(and(current(hospitalId), eq(question.moduleId, moduleId)))
+    .orderBy(asc(question.position));
+}
+
+/** Por id de versión. Incluye preguntas retiradas; el tema es el actual de la pregunta. */
+export async function listVersionContents(
+  db: Db,
+  hospitalId: string,
+  versionIds: readonly string[],
+): Promise<Map<string, QuestionContent & { topic: string }>> {
+  const contents = new Map<string, QuestionContent & { topic: string }>();
+  for (let start = 0; start < versionIds.length; start += BATCH) {
+    const rows = await db
+      .select({
+        versionId: questionVersion.id,
+        topic: question.topic,
+        stem: questionVersion.stem,
+        options: questionVersion.options,
+        correct: questionVersion.correct,
+        explanation: questionVersion.explanation,
+        reference: questionVersion.reference,
+        sourceUrl: questionVersion.sourceUrl,
+        imageFileId: questionVersion.imageFileId,
+        imageUrl: questionVersion.imageUrl,
+      })
+      .from(questionVersion)
+      .innerJoin(
+        question,
+        and(
+          eq(question.hospitalId, questionVersion.hospitalId),
+          eq(question.id, questionVersion.questionId),
+        ),
+      )
+      .where(
+        and(
+          eq(questionVersion.hospitalId, hospitalId),
+          inArray(questionVersion.id, versionIds.slice(start, start + BATCH)),
+        ),
+      );
+    for (const { versionId, ...content } of rows) contents.set(versionId, content);
+  }
+  return contents;
+}
+
 /** Módulos donde la membresía confirmó una versión con ese fichero, en preguntas y módulos vigentes. */
 export async function confirmedImageModules(
   db: Db,

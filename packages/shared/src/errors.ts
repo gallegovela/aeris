@@ -65,6 +65,9 @@ export const ERRORS = {
   },
   AlreadyDecided: { status: 409, message: "Ya has resuelto esta versión del caso." },
   CaseChanged: { status: 409, message: "El caso ha cambiado. Revísalo antes de decidir." },
+  SimulationsDisabled: { status: 403, message: "Este módulo no admite simulacros." },
+  AttemptClosed: { status: 409, message: "El intento ya está cerrado." },
+  NoQuestionsMatch: { status: 422, message: "No hay preguntas con esos filtros." },
   RecipientOutsideItinerary: {
     status: 422,
     message: "Los destinatarios deben ser del itinerario del módulo.",
