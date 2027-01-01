@@ -55,6 +55,15 @@ describe("componentes de ficheros", () => {
     expect(html).toContain("Cerrar");
   });
 
+  // Cubre: CA-BNK-17
+  it("las dos imágenes del visor se piden sin referrer", () => {
+    const html = renderToStaticMarkup(
+      createElement(ImageViewer, { src: "https://example.org/a.png", alt: "Imagen ficticia" }),
+    );
+
+    expect(html.match(/<img [^>]*referrerPolicy="no-referrer"/gi)).toHaveLength(2);
+  });
+
   it("«Ampliar imagen» abre el dialog y «Cerrar» lo cierra", () => {
     const dialog = { showModal: vi.fn(), close: vi.fn() };
     const view = ImageViewerView({

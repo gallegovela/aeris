@@ -20,7 +20,13 @@ export function ImageViewerView({ src, alt, dialogRef, zoomed, onToggleZoom }: V
         className="rounded-md border border-line focus-visible:outline-2 focus-visible:outline-primary"
         onClick={() => dialogRef.current?.showModal()}
       >
-        <img src={src} alt={alt} className="max-h-40 max-w-full rounded-md object-contain" />
+        <img
+          src={src}
+          alt={alt}
+          // Las imágenes por enlace no reciben la dirección del campus.
+          referrerPolicy="no-referrer"
+          className="max-h-40 max-w-full rounded-md object-contain"
+        />
       </button>
       <dialog
         ref={dialogRef}
@@ -39,6 +45,7 @@ export function ImageViewerView({ src, alt, dialogRef, zoomed, onToggleZoom }: V
           <img
             src={src}
             alt={alt}
+            referrerPolicy="no-referrer"
             // Ampliada: tamaño real con desplazamiento.
             className={zoomed ? "max-w-none" : "size-full object-contain"}
           />

@@ -49,6 +49,17 @@ export {
   startedModules,
   updateModuleRecord,
 } from "./modules.js";
+export {
+  appendVersion,
+  findQuestion,
+  insertQuestions,
+  listQuestions,
+  nextPosition,
+  type QuestionContent,
+  type QuestionRecord,
+  questionsUsingImage,
+  retireQuestionRow,
+} from "./questions.js";
 export { createDb, createPool } from "./client.js";
 export { AdminsRequired, ensureAccount, insertHospitalWithAdmins, type Tx } from "./hospitals.js";
 export { uuidv7 } from "./id.js";

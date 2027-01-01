@@ -9,6 +9,7 @@ import { oidcRoutes } from "./auth/oidc.routes.js";
 import { fileRoutes } from "./files/files.routes.js";
 import { meRoutes } from "./me/me.routes.js";
 import { moduleRoutes } from "./modules/modules.routes.js";
+import { questionBankRoutes } from "./question-bank/question-bank.routes.js";
 
 // Vale tanto desde `src/` como desde `dist/`.
 const webDist = fileURLToPath(new URL("../../web/dist", import.meta.url));
@@ -21,6 +22,7 @@ export function registerRoutes(app: OpenAPIHono, deps: AppDeps): void {
   app.route("/api", courseRoutes(deps));
   app.route("/api", fileRoutes(deps));
   app.route("/api", moduleRoutes(deps));
+  app.route("/api", questionBankRoutes(deps));
   app.route("/api", dashboardRoutes(deps));
 
   const assets = serveStatic({ root: webDist });

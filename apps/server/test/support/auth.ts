@@ -137,6 +137,23 @@ function createHarness(db: Database, smtpUrl: string, failInvitationMail: boolea
     };
   }
 
+  /** Envío `multipart`; la cabecera con el separador la pone la petición. */
+  async function upload(path: string, cookie: string, body: FormData) {
+    const response = await app.request(path, { method: "POST", headers: { cookie }, body });
+    const text = await response.text();
+    return {
+      status: response.status,
+      body: (text.startsWith("{") ? JSON.parse(text) : null) as { error?: string } | null,
+    };
+  }
+
+  /** Respuesta sin interpretar: ficheros. */
+  async function download(path: string, cookie: string) {
+    const response = await app.request(path, { headers: { cookie } });
+    const data = Buffer.from(await response.arrayBuffer());
+    return { status: response.status, headers: response.headers, data };
+  }
+
   const requestLink = async (email: string, headers?: Record<string, string>) =>
     (await call("/api/auth/magic-link", { method: "POST", body: { email }, headers })).status;
 
@@ -281,6 +298,8 @@ function createHarness(db: Database, smtpUrl: string, failInvitationMail: boolea
     db,
     clock,
     call,
+    upload,
+    download,
     requestLink,
     waitForToken,
     redeem,

@@ -56,19 +56,29 @@ export function ModuleCardView({
           </p>
         )}
         {module.overdue && <p className="font-medium text-danger">Fuera de plazo</p>}
-        {module.canEdit && (
+        {(module.canReadBank || module.canEdit) && (
           <div className="mt-2 flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" disabled>
-              Banco de preguntas <span className="text-xs font-normal">Próximamente</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label={`Configurar módulo ${module.name}`}
-              onClick={() => onConfigure(module.id)}
-            >
-              Configurar módulo
-            </Button>
+            {module.canReadBank && (
+              <Button asChild variant="outline" size="sm">
+                <Link
+                  to="/banco/$moduleId"
+                  params={{ moduleId: module.id }}
+                  aria-label={`Banco de preguntas de ${module.name}`}
+                >
+                  Banco de preguntas
+                </Link>
+              </Button>
+            )}
+            {module.canEdit && (
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label={`Configurar módulo ${module.name}`}
+                onClick={() => onConfigure(module.id)}
+              >
+                Configurar módulo
+              </Button>
+            )}
           </div>
         )}
       </div>

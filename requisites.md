@@ -229,7 +229,7 @@ Actividad voluntaria basada en situaciones clínicas ficticias.
 Herramienta para crear y mantener las preguntas de cada módulo.
 
 - Selector de módulo, insignia de estado, acceso a **Configurar módulo**, aviso piloto.
-- Resumen «N preguntas · M temas»; acciones **Probar estudio** (abre la vista de residente) y **Exportar CSV**.
+- Resumen «N preguntas · M temas»; **Vista previa** de cada pregunta, sin guardar nada (Q38), y **Exportar CSV**.
 - Listado numerado (nº · tema, enunciado) con **buscador**, filtro **por tema**, acciones **Editar** y **Eliminar**.
 - **Nueva / editar pregunta** (diálogo):
 
@@ -246,7 +246,7 @@ Herramienta para crear y mantener las preguntas de cada módulo.
 
 - **Importar CSV**: plantilla descargable; UTF-8; columnas `Tema, Pregunta, A, B, C, D, E, F, Correcta, Comentario, Referencia, Enlace, Imagen`; cada fila una pregunta; «Correcta» = letra. La importación **añade** filas y **detecta enunciados repetidos**. Debe informar de errores por fila.
 - **Exportar CSV** con el mismo formato.
-- Editar una pregunta genera **nueva versión** (preserva intentos previos). **[PENDIENTE]**: si editar una pregunta ya confirmada invalida o no la realización del residente.
+- Editar una pregunta genera **nueva versión** (preserva intentos previos). La edición no invalida la realización del residente (Q5).
 
 ### M11 · Biblioteca
 
@@ -335,7 +335,7 @@ Registro de méritos académicos por año natural.
 - Botón **Vista de residente** en la cabecera para tutores/administradores; **Volver a tutoría** para salir.
 - Muestra la experiencia del residente (módulos, estudio, simulacros, casos) usando la **actividad de la propia cuenta**.
 - No suplanta a otros usuarios y su actividad **no entra** en el ranking ni en el seguimiento.
-- Accesible también desde «Probar estudio» en el Banco de preguntas.
+- El equipo docente comprueba las preguntas con la vista previa del banco (Q38).
 
 ### M20 · Motor de reglas y cálculos (backend)
 

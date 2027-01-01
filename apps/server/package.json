@@ -14,7 +14,7 @@
     "@aws-sdk/client-s3": "3.1197.0",
     "@hono/node-server": "2.2.0",
     "@hono/zod-openapi": "1.7.1",
-    "csv-parse": "6.2.1",
+    "csv-parse": "7.0.3",
     "csv-stringify": "6.9.0",
     "file-type": "21.3.4",
     "hono": "4.13.28",
