@@ -1,19 +1,15 @@
 import type { TutorDashboard } from "@aeris/shared";
 import { useTutorDashboard } from "../../hooks/use-dashboard";
 import { ComingSoon } from "./ComingSoon";
+import { ReviewBlock } from "./ReviewBlock";
 import { Block, card, Pending, Stat, Stats } from "./Stat";
 
-const BLOCKS = [
-  "Preguntas confirmadas",
-  "Avance",
-  "Atención",
-  "Fechas límite",
-  "Logros por validar",
-];
+const BLOCKS = ["Preguntas confirmadas", "Avance", "Atención", "Fechas límite"];
 
 function Figures({ data }: { data: TutorDashboard }) {
   return (
     <>
+      <ReviewBlock value={data.achievementsToReview} />
       <Block title="Alumnos por curso">
         {data.courses.length === 0 ? (
           <p>No tienes cursos que gestionar</p>

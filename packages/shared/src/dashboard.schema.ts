@@ -17,6 +17,8 @@ const course = { courseId: z.uuid(), courseName: z.string(), itineraryName: z.st
 
 export const adminDashboardSchema = hospitalFiguresSchema.extend({
   courses: z.array(z.strictObject({ ...course, residents: count, tutors: count })),
+  /** Logros pendientes de todos los años (RF-LOG-15). */
+  achievementsToReview: count,
 });
 export type AdminDashboard = z.infer<typeof adminDashboardSchema>;
 
@@ -24,6 +26,7 @@ export const tutorDashboardSchema = z.strictObject({
   courses: z.array(z.strictObject({ ...course, residents: count })),
   activeResidents7Days: count,
   pendingInvitations: count,
+  achievementsToReview: count,
 });
 export type TutorDashboard = z.infer<typeof tutorDashboardSchema>;
 

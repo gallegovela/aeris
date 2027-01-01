@@ -167,6 +167,7 @@ describe("paneles", () => {
 
       expect(tutorDashboardSchema.parse(dashboard)).toEqual(dashboard);
       expect(Object.keys(dashboard).sort()).toEqual([
+        "achievementsToReview",
         "activeResidents7Days",
         "courses",
         "pendingInvitations",
