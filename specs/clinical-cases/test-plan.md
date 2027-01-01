@@ -58,9 +58,9 @@ La CI no está activa: estas comprobaciones son la regresión completa.
 - **Resultado esperado**: salida 0; 2 casos publicados.
 
 ### PP-CAS-05 — e2e
-- **Cubre**: CA-CAS-01, CA-CAS-12, CA-CAS-14 · **Tipo**: Playwright
+- **Cubre**: CA-CAS-01, CA-CAS-12, CA-CAS-14, CA-CAS-15 · **Tipo**: Playwright
 - **Pasos**: `npm run test:stack:run -- npx playwright test e2e/cases.spec.ts`
-- **Resultado esperado**: salida 0; incluye los casos «crear, previsualizar y publicar» (aviso de datos de pacientes; la vista previa muestra la explicación sin peticiones distintas de `GET` bajo `/api/`), «decidir» (desde la ficha; tras recargar sigue «Resuelto»), «consulta» y «390».
+- **Resultado esperado**: salida 0; incluye los casos «crear, previsualizar y publicar» (aviso de datos de pacientes; la vista previa muestra la explicación sin peticiones distintas de `GET` bajo `/api/`), «decidir» (desde la ficha; tras recargar sigue «Resuelto»), «caso cambiado» (el residente elige, el tutor edita y el residente confirma sin recargar: aviso «El caso ha cambiado», ninguna opción marcada y el caso sigue «Pendiente»), «consulta» y «390».
 
 ### PP-CAS-06 — Publicar no crea versión
 - **Cubre**: CA-CAS-08 · **Tipo**: Vitest + BD
@@ -91,3 +91,4 @@ La hace el workflow.
 - 2026-12-25 — Creado (#2)
 - 2026-12-29 — La preparación usa el seed de pruebas `db:seed:test` (#6)
 - 2027-01-01 — Regresión completa; PP-CAS-01 a 05 ampliados y PP-CAS-06 a 08 nuevos para CA-CAS-08..15 (#43)
+- 2027-01-01 — PP-CAS-05 añade «caso cambiado» y cubre CA-CAS-15 (revisión del arquitecto, #43)

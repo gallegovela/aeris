@@ -25,7 +25,7 @@ Con varios roles se suma lo que da cada uno. «Empezó» = tiene al menos una pr
 - RF-MOD-02 — Crear módulo: nace borrador.
 - RF-MOD-03 — Configurar módulo con los campos y límites de M05: nombre ≤ 90, portada (1–6), descripción ≤ 1.500, temario ≤ 15.000 (un tema por línea), cursos del itinerario, residentes concretos del mismo itinerario (#13), inicio y límite (límite ≥ inicio; pueden quedar abiertas), estudio obligatorio, permitir simulacros, otras actividades (título y enlace HTTPS), bibliografía (título y enlace HTTPS obligatorios, fuente opcional), publicar para residentes asignados y aviso de contenido piloto. El itinerario se elige al crear y no cambia. El tutor elige residentes por alias, sin nombres ni correos (#31).
 - RF-MOD-04 — Publicar exige ≥ 1 pregunta vigente y ≥ 1 destinatario (curso o residente). Un módulo publicado no puede quedarse sin destinatarios (#31).
-- RF-MOD-05 — Ficha del módulo: portada, nombre, descripción, temario, cursos, calendario, aviso piloto, actividades (Continuar con el estudio, Generar simulacro si está permitido, Casos clínicos), bibliografía, otras actividades y avance propio. Las actividades sin construir salen desactivadas con «Próximamente» (#31).
+- RF-MOD-05 — Ficha del módulo: portada, nombre, descripción, temario, cursos, calendario, aviso piloto, actividades (Continuar con el estudio, Generar simulacro si está permitido, Casos clínicos), bibliografía, otras actividades y avance propio. Las actividades sin construir salen desactivadas con «Próximamente» (#31). «Casos clínicos» es un enlace a los casos del módulo que solo ve quien accede como residente; el equipo docente no lo ve y entra por el Banco de preguntas ([clinical-cases](../clinical-cases/README.md), #43).
 - RF-MOD-06 — Un residente que empezó el módulo y sigue publicado puede repasar tras el plazo o tras cambiar de curso. Las fechas no limitan el acceso.
 - RF-MOD-07 — Fechas interpretadas en Europe/Madrid; el límite incluye el día completo.
 - RF-MOD-08 — Enlaces HTTPS libres son enlaces externos normales (`rel="noopener noreferrer" target="_blank"`), sin incrustar.
@@ -62,6 +62,7 @@ Preguntas y banco, estudio, simulacros, casos, Biblioteca, paneles de Inicio (#2
 
 ## Historial de cambios
 
+- 2027-01-01 — RF-MOD-05: «Casos clínicos» pasa a enlace solo para quien accede como residente (#43)
 - 2026-12-30 — Catálogo, configuración, publicación y ficha: RF-MOD-01, 03..06 ampliados, RF-MOD-09 cerrado (Q43), RF-MOD-10, CA-MOD-03 y 05 ampliados, CA-MOD-09..14; corregidas las dependencias (#31)
 - 2026-12-29 — El módulo pertenece a un itinerario: RF-MOD-03, CA-MOD-08 (#13)
 - 2026-12-25 — Creado (#2)

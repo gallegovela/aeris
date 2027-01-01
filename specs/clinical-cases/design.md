@@ -38,7 +38,7 @@ El estado de publicación es del **caso**, no de la versión: así la versión s
 - `clinical_case_version`: quita `published`.
 - `case_decision` no cambia: PK `(membership_id, case_version_id)`, **privada**.
 
-Migraciones, generadas por separado para que `drizzle-kit` no pregunte por un renombrado:
+Tres migraciones separadas, porque el `UPDATE` de datos tiene que ir entre añadir la columna nueva y borrar la antigua:
 
 1. En el esquema, añadir `published: boolean("published").notNull().default(false)` a `clinicalCase` → `npm run db:generate -- --name=case_published`.
 2. `npm run db:generate -- --custom --name=case_published_data` con:
@@ -49,6 +49,8 @@ Migraciones, generadas por separado para que `drizzle-kit` no pregunte por un re
 3. Quitar `published` de `clinicalCaseVersion` → `npm run db:generate -- --name=case_version_unpublished`.
 
 No se editan migraciones aplicadas. Si `main` trae otras antes de fusionar, se regeneran según [lines](../plataforma/lines.md) §Migraciones.
+
+Prueba (`case-published-migration.int.test.ts`, patrón de `courses-migration.int.test.ts`): la copia de las migraciones **no** corta por un número fijo, porque los números cambian al regenerar. Se queda con las entradas del journal anteriores a la primera cuyo `tag` termina en `case_published` (`cut = entries.findIndex((e) => e.tag.endsWith("case_published"))`, se comprueba `cut > 0` y `entries.slice(0, cut)`). Con ese esquema inserta por SQL un caso publicado y otro en borrador, aplica todas las migraciones y comprueba `clinical_case.published`.
 
 `retired_at` no se usa (no hay borrado), pero las consultas lo filtran.
 
@@ -184,8 +186,8 @@ export function decideCase(deps, actor, id, input: CaseDecisionInput): Promise<C
 | `POST /api/modules/{id}/cases` `caseInputSchema` | `case.write` + módulo · `staff` | 201 `{ id }`; 401; 403; 404; 422 |
 | `GET /api/cases/{id}/manage` | `case.read` + caso · `staff` | 200 `caseDetailSchema`; 401; 403; 404 |
 | `PUT /api/cases/{id}` `caseInputSchema` | `case.write` + caso · `staff` | 204; 401; 403; 404; 422 |
-| `GET /api/modules/{id}/cases` | `case.decide` · `self` | 200 `caseListSchema`; 401; 403; 404 |
-| `GET /api/cases/{id}` | `case.decide` · `self` | 200 `caseViewSchema`; 401; 403; 404 |
+| `GET /api/modules/{id}/cases` | `case.decide` · `self` | 200 `caseListSchema`; 401; 403; 404; 422 |
+| `GET /api/cases/{id}` | `case.decide` · `self` | 200 `caseViewSchema`; 401; 403; 404; 422 |
 | `POST /api/cases/{id}/decision` `caseDecisionInputSchema` | `case.decide` · `self` | 200 `caseViewSchema`; 401; 403; 404; 409; 422 |
 
 Los cargadores de recurso de las rutas `staff` son como los de `question-bank.routes.ts` (`moduleResource`, y `caseResource` con `findCase`). En las rutas `self`, un id que no es uuid → 422 de la validación.
@@ -226,10 +228,23 @@ export type CaseViewProps = {
 };
 ```
 
-  Texto, `ImageViewer`, radios «{letra}. {texto}», botón «Confirmar decisión» (desactivado sin selección o con `busy`). Con `solution`: radios desactivados, y en `role="status"` «Tu decisión: {letra}» y «Opción de referencia: {letra}»; título «Explicación docente» y su texto. No se dice «correcta» ni «incorrecta».
+  Texto, `ImageViewer`, radios «{letra}. {texto}», botón «Confirmar decisión» (desactivado sin selección o con `busy`). Con `solution`: el botón «Confirmar decisión» **no se muestra** (como en `QuestionView`), radios desactivados, y en `role="status"` «Tu decisión: {letra}» y «Opción de referencia: {letra}»; título «Explicación docente» y su texto. No se dice «correcta» ni «incorrecta».
 - `CasePreview` (`<dialog aria-label="Vista previa">`): `useStaffCase(id)`, selección y confirmación solo en estado de React; «Vista previa: no se guarda nada»; título y `CaseView`; «Cerrar».
 - **Lista del residente**: `<h1>` «Casos clínicos», nombre del módulo, enlace «Volver al módulo», `<ul aria-label="Casos">` con el título como enlace y «Resuelto» o «Pendiente». Sin casos: «No hay casos disponibles».
-- **Caso del residente**: `<h1>` título, `CaseView`, enlace «Volver a los casos». `selected` inicial = `decision.selected`. Envía `version` del caso mostrado. Ante `CaseChanged` o `AlreadyDecided`: muestra el mensaje en `role="alert"`, vuelve a pedir el caso y, si cambió la versión, borra la selección.
+- **Caso del residente**: `<h1>` título, `CaseView`, enlace «Volver a los casos». La ruta pinta `<ResidentCase key={caseId} caseId={caseId} />`: ni la selección ni el error de la mutación pasan de un caso a otro.
+  - El caso se vuelve a pedir solo (al recuperar el foco, con el `QueryClient` por defecto), así que la selección se guarda **con su versión** y lo mostrado se deriva, sin efectos ni estado inicial:
+
+    ```ts
+    const [choice, setChoice] = useState<{ version: number; letter: Letter } | null>(null);
+    const selected = data.decision?.selected
+      ?? (choice?.version === data.version ? choice.letter : null);
+    const stale = data.decision === null && choice !== null && choice.version !== data.version;
+    ```
+
+  - `onSelect(letter)`: `setChoice({ version: data.version, letter })` y `reset()` de la mutación.
+  - `onConfirm`: envía `{ version: choice.version, selected: choice.letter }`, solo si `selected !== null`.
+  - Un único `role="alert"`: con `stale`, «El caso ha cambiado. Revísalo antes de decidir.» (las opciones quedan sin marcar y el botón desactivado); si no, el mensaje del error de la mutación.
+  - Si la decisión falla con `CaseChanged` o `AlreadyDecided`, se invalida `["cases"]` para volver a pedir el caso.
 - **Ficha del módulo**: «Casos clínicos» sale de la lista «Próximamente». Con `progress !== null` (lo ve como residente) es un enlace `Button asChild` a `/modulos/$moduleId/casos`; si no, no aparece (el docente entra por «Banco de preguntas»).
 
 ## Cambios en `requisites.md`
@@ -261,9 +276,11 @@ Soporte:
 | CA-CAS-13 | `apps/server/test/cases.image.int.test.ts` | Vitest + BD |
 | CA-CAS-08 (migración) | `packages/db/src/case-published-migration.int.test.ts` (publicado y borrador conservan su estado) | Vitest + BD |
 | RF-CAS-01, 06 | `packages/shared/src/cases.schema.test.ts` (límites, opciones, referencia, `sameCaseContent`) | unit |
-| CA-CAS-12, 14, 01, 05 (RF) | `e2e/cases.spec.ts` («crear, previsualizar y publicar», «decidir», «consulta», «390») | Playwright |
+| CA-CAS-01, 12, 14, 15; RF-CAS-05 | `e2e/cases.spec.ts` («crear, previsualizar y publicar», «decidir», «caso cambiado», «consulta», «390») | Playwright |
 
 El e2e «crear, previsualizar y publicar» muestra `PRIVACY_NOTICE` y el texto de datos de pacientes (RF-CAS-05), y comprueba que la vista previa no hace ninguna petición distinta de `GET` bajo `/api/`.
+
+El e2e «caso cambiado» (CA-CAS-15 desde la pantalla): el residente abre el caso y marca una opción; el tutor, en otro contexto del navegador, cambia el contenido; el residente, **sin recargar**, pulsa «Confirmar decisión». Aparece «El caso ha cambiado. Revísalo antes de decidir.», ninguna opción queda marcada, el botón queda desactivado y, al volver a la lista, el caso sigue «Pendiente».
 
 Las pruebas nuevas no dan por hecho que la base de datos esté vacía.
 
@@ -273,3 +290,4 @@ Las pruebas nuevas no dan por hecho que la base de datos esté vacía.
 - 2026-12-29 — Alcance del tutor por itinerario en los endpoints docentes (#13)
 - 2026-12-30 — Visor y contrato de imágenes de `files` (#30)
 - 2027-01-01 — Diseño completo contra el código: `case.read`, `published` pasa al caso, decisión ligada a la versión vista, vista previa, política de imagen y pantallas; se retiran `retireCase` y `CaseNotFound` (#43)
+- 2027-01-01 — Revisión del arquitecto: selección ligada a su versión en la pantalla, e2e «caso cambiado», corte de la prueba de migración por `tag`, 422 en las lecturas del residente (#43)
