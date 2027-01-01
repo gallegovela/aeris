@@ -54,7 +54,7 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 - **Pasos**:
   1. `npm run test:stack:run -- npx vitest run apps/web/src/components/layout/nav-items.test.ts -t "plataforma"`
   2. `npm run test:stack:run -- npx playwright test e2e/layout.spec.ts -g "solo de plataforma"`
-- **Resultado esperado**: salida 0; solo Inicio, Hospitales y Administradores de plataforma.
+- **Resultado esperado**: salida 0; sin hospital elegido, solo Inicio, Hospitales y Administradores de plataforma (con hospital elegido, ver PP-DSH-08, #33).
 
 ### ~~PP-NAV-07~~ (retirado #26: sustituido por PP-NAV-12)
 
@@ -117,3 +117,4 @@ La hace el workflow.
 - 2026-12-29 — `db:seed:test` y URL `aeris-web` (#6)
 - 2026-12-30 — PP-NAV-08..14, G2..G4; PP-NAV-05 pasa a Vitest; retirados PP-NAV-01, 02, 04 y 07 (#26)
 - 2026-12-30 — Revisión del arquitecto: PP-NAV-10 y 14 precisan el resultado esperado (#26)
+- 2026-12-31 — PP-NAV-06: solo sin hospital elegido (#33)

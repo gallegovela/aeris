@@ -37,6 +37,9 @@ export const coursesResponseSchema = z.object({
       itineraryName: z.string(),
       name: z.string(),
       position: z.number().int(),
+      // Lo que puede escribir quien llama; el navegador no lo deduce (RF-DSH-12).
+      inviteRoles: z.array(role),
+      canEnroll: z.boolean(),
     }),
   ),
 });

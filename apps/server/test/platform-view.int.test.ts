@@ -101,12 +101,13 @@ describe("consulta de plataforma", () => {
       const s = await scenario(h);
       const cookie = await choose(h, s.platform.cookie, s.a.hospital.id);
 
-      for (const path of [
-        "/api/courses",
-        `/api/courses/${s.a.courses.R1}/students`,
-      ]) {
-        expect(await read(h, cookie, path)).toEqual(await read(h, s.a.admin, path));
-      }
+      const students = `/api/courses/${s.a.courses.R1}/students`;
+      expect(await read(h, cookie, students)).toEqual(await read(h, s.a.admin, students));
+      // Los mismos cursos, sin ninguna acción de escritura.
+      const courses = await read<CoursesResponse>(h, s.a.admin, "/api/courses");
+      expect(await read(h, cookie, "/api/courses")).toEqual({
+        courses: courses.courses.map((c) => ({ ...c, inviteRoles: [], canEnroll: false })),
+      });
       const forAdmin = await invitationsOf(h, s.a.admin, s.a.courses.R1);
       const forPlatform = await invitationsOf(h, cookie, s.a.courses.R1);
       expect(forAdmin.map((x) => x.withdrawable)).toEqual([true]);

@@ -12,6 +12,7 @@ import {
 } from "@aeris/db";
 import {
   type Actor,
+  can,
   canInvite,
   courseIdAtJoin,
   type CoursesResponse,
@@ -57,7 +58,22 @@ export async function loadCourse(
 export async function listCourses(deps: CourseDeps, actor: Actor): Promise<CoursesResponse> {
   const courses = await findCourses(deps.db, readerOf(actor).hospitalId);
   const managed = new Set(managedCourseIds(actor, courses));
-  return { courses: courses.filter((course) => managed.has(course.id)) };
+  return {
+    courses: courses
+      .filter((course) => managed.has(course.id))
+      .map((course) => ({
+        ...course,
+        inviteRoles: (["resident", "tutor"] as const).filter(
+          (role) =>
+            can(actor, "course.manage", { courseIds: [course.id] }) &&
+            canInvite(actor, {
+              admin: false,
+              courses: [{ itineraryId: course.itineraryId, courseId: course.id, role }],
+            }),
+        ),
+        canEnroll: can(actor, "enrollment.create"),
+      })),
+  };
 }
 
 /** Residentes cuyo curso actual es ese. */

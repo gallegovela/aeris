@@ -33,6 +33,21 @@ async function ensureAccount(client: pg.Client, email: string): Promise<string> 
   return id;
 }
 
+/** Cuenta con nombres y rol de plataforma. */
+export async function addPlatformAdmin(email: string): Promise<void> {
+  await withDb(async (client) => {
+    const accountId = await ensureAccount(client, email);
+    await client.query(
+      "update account set first_name = 'Nombre', last_name = 'Ficticio' where id = $1",
+      [accountId],
+    );
+    await client.query(
+      "insert into platform_role_assignment (account_id, role) values ($1, 'platform_admin')",
+      [accountId],
+    );
+  });
+}
+
 /** Invitación activa de residente en Valme (requiere `db:seed:test`). */
 export async function inviteToValme(email: string, course = "R2", alias?: string): Promise<void> {
   await withDb(async (client) => {

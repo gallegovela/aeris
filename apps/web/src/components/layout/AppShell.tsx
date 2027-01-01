@@ -2,6 +2,7 @@
 import type { MeResponse } from "@aeris/shared";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { consultOnly } from "../../lib/roles";
 import { Logo } from "../logo";
 import { Header } from "./Header";
 import { navFor } from "./nav-items";
@@ -18,7 +19,14 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         <Header me={me} />
-        <main className="min-w-0 flex-1">{children}</main>
+        <main className="min-w-0 flex-1">
+          {consultOnly(me) && (
+            <p className="border-b border-line bg-surface px-6 py-2 text-sm font-medium text-ink">
+              Solo consulta
+            </p>
+          )}
+          {children}
+        </main>
         <footer className="border-t border-line p-4 text-center text-xs text-muted">
           Cirugía General y del Aparato Digestivo
           {me.hospital && ` · ${me.hospital.name}`}

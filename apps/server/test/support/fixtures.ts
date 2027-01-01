@@ -31,6 +31,7 @@ import {
 } from "../../../../packages/db/src/schema/private.js";
 import { withTempSchema } from "../../../../packages/db/src/testing/temp-schema.js";
 import { memberActor, platformActor, platformViewActor } from "./actors.js";
+import { ACCESS_DATE } from "./privacy.js";
 
 export type Database = ReturnType<typeof createDb>;
 
@@ -267,6 +268,11 @@ async function seed(db: Database, size: number): Promise<Fixture> {
   const tutor = await addMember(db, hospitalId, "tutor", "tutor");
   const owner = await addMember(db, hospitalId, "resident", "titular");
   const other = await addMember(db, hospitalId, "resident", "segundo");
+  // Una fecha reconocible: la prueba de privacidad comprueba que no sale.
+  await db
+    .update(membership)
+    .set({ lastAccessOn: ACCESS_DATE })
+    .where(eq(membership.hospitalId, hospitalId));
   const { moduleId, questions } = await createModule(db, hospitalId, size);
   const caseVersionIds = await createCaseVersions(db, hospitalId, moduleId);
 

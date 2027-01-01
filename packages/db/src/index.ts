@@ -24,6 +24,12 @@ export {
   findEnrollments,
   insertDefaultItinerary,
 } from "./courses.js";
+export {
+  hospitalDashboard,
+  listHospitalFigures,
+  touchLastAccess,
+  tutorDashboard,
+} from "./dashboard.js";
 export { getVersionKeys, moduleProgress, recordConfirmation } from "./progress.js";
 export {
   countQuestions,

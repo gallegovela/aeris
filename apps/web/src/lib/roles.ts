@@ -28,6 +28,18 @@ export function campusRole(
   return (["admin", "tutor", "resident"] as const).find((role) => roles.includes(role)) ?? null;
 }
 
+/** Rol de plataforma con un hospital elegido: ve además como su administrador. */
+export function platformConsults(me: Pick<MeResponse, "platformRoles" | "hospital">): boolean {
+  return me.platformRoles.includes("platform_admin") && me.hospital !== null;
+}
+
+/** Consulta sin membresía activa en él: se indica «Solo consulta». */
+export function consultOnly(
+  me: Pick<MeResponse, "platformRoles" | "hospital" | "membership">,
+): boolean {
+  return platformConsults(me) && me.membership?.status !== "active";
+}
+
 /** Alias de la membresía; si no hay, nombre y apellidos; si no, el correo. */
 export function displayName(me: Pick<MeResponse, "account" | "membership">): string {
   const { account, membership } = me;

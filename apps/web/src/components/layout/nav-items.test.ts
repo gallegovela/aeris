@@ -3,7 +3,9 @@ import type { MeResponse } from "@aeris/shared";
 import { describe, expect, it } from "vitest";
 import { navFor, sectionTitle } from "./nav-items";
 
-type Me = Pick<MeResponse, "membership" | "platformRoles">;
+type Me = Pick<MeResponse, "membership" | "platformRoles" | "hospital">;
+
+const chosen = { id: "h", name: "Hospital ficticio", slug: "h" };
 
 function me(options: {
   admin?: boolean;
@@ -11,6 +13,7 @@ function me(options: {
   platform?: boolean;
 }): Me {
   return {
+    hospital: chosen,
     platformRoles: options.platform ? ["platform_admin"] : [],
     membership: {
       id: "m",
@@ -72,14 +75,40 @@ describe("navFor", () => {
   });
 
   it("solo de plataforma", () => {
-    expect(labels({ membership: null, platformRoles: ["platform_admin"] })).toEqual([
+    expect(
+      labels({ membership: null, platformRoles: ["platform_admin"], hospital: null }),
+    ).toEqual([
       [null, ["Inicio"]],
       ["Plataforma", ["Hospitales", "Administradores de plataforma"]],
     ]);
   });
 
+  // Cubre: CA-DSH-08
+  it("consulta de plataforma: el menú del administrador, además del propio", () => {
+    const platform = ["Plataforma", ["Hospitales", "Administradores de plataforma"]];
+    expect(
+      labels({ membership: null, platformRoles: ["platform_admin"], hospital: chosen }),
+    ).toEqual([
+      [null, ["Inicio"]],
+      ["Campus", ["Módulos", "Banco de preguntas", "Biblioteca"]],
+      ["Tutoría", TUTORING],
+      ["Administración", ["Perfiles"]],
+      platform,
+    ]);
+    expect(labels(me({ roles: ["resident"], platform: true }))).toEqual([
+      [null, ["Inicio"]],
+      ["Campus", ["Módulos", "Simulacros", "Banco de preguntas", "Biblioteca"]],
+      ["Formación", ["Mi progreso", "Logros", "Ranking anual"]],
+      ["Tutoría", TUTORING],
+      ["Administración", ["Perfiles"]],
+      platform,
+    ]);
+  });
+
   it("sin roles", () => {
-    expect(labels({ membership: null, platformRoles: [] })).toEqual([[null, ["Inicio"]]]);
+    expect(labels({ membership: null, platformRoles: [], hospital: null })).toEqual([
+      [null, ["Inicio"]],
+    ]);
     expect(labels(me({}))).toEqual([[null, ["Inicio"]]]);
   });
 

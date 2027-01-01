@@ -2,10 +2,11 @@
 import { createRoute, Link } from "@tanstack/react-router";
 import { useMe } from "../../hooks/use-me";
 import { useCourses } from "../../hooks/use-courses";
+import { cacheScope } from "../../lib/cache-scope";
 import { campusRoute } from "../campus";
 
-function CourseList({ membershipId }: { membershipId: string }) {
-  const courses = useCourses(membershipId);
+function CourseList({ scope }: { scope: string }) {
+  const courses = useCourses(scope);
 
   if (courses.isPending) return <p className="text-muted">Cargando…</p>;
   if (courses.isError) {
@@ -39,8 +40,8 @@ function CoursesPage() {
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-6">
       <h1 className="font-serif text-3xl text-ink">Cursos</h1>
-      {me.data?.membership && <CourseList membershipId={me.data.membership.id} />}
-      {me.data && !me.data.membership && <p>No tienes cursos que gestionar</p>}
+      {me.data?.hospital && <CourseList scope={cacheScope(me.data)} />}
+      {me.data && !me.data.hospital && <p>No tienes cursos que gestionar</p>}
     </div>
   );
 }

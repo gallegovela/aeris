@@ -1,6 +1,6 @@
 // Menú del campus como función pura (RF-NAV-02). Ocultar no es seguridad.
 import type { MeResponse } from "@aeris/shared";
-import { membershipRoles } from "../../lib/roles";
+import { membershipRoles, platformConsults } from "../../lib/roles";
 
 export type NavItemId =
   | "home"
@@ -84,8 +84,11 @@ const MENU: (Omit<NavSection, "items"> & { items: (NavItem & { roles: Roles })[]
   },
 ];
 
-export function navFor(me: Pick<MeResponse, "membership" | "platformRoles">): NavSection[] {
-  const mine = membershipRoles(me);
+export function navFor(
+  me: Pick<MeResponse, "membership" | "platformRoles" | "hospital">,
+): NavSection[] {
+  // La consulta de plataforma suma las opciones del administrador.
+  const mine = [...membershipRoles(me), ...(platformConsults(me) ? ["admin" as const] : [])];
   const platform = me.platformRoles.includes("platform_admin");
   const visible = (roles: Roles) => {
     if (roles === "all") return true;
