@@ -29,10 +29,11 @@ async function expectAdminPanel(page: Page): Promise<void> {
     "Altas y suspensiones",
     "Invitaciones",
     "Personas por curso",
+    "Logros por validar",
   ]) {
     await expect(region(page, name)).toBeVisible();
   }
-  await expectComingSoon(page, ["Contenido", "Preguntas confirmadas", "Logros por validar"]);
+  await expectComingSoon(page, ["Contenido", "Preguntas confirmadas"]);
 }
 
 async function openCourse(page: Page, name: string): Promise<void> {
@@ -96,13 +97,8 @@ test("tutor: solo sus cursos y sus invitaciones", async ({ page, request }) => {
   await expect(courses).toContainText(`R2 · ${ITINERARY}`);
   await expect(region(page, "Actividad")).toContainText("Alumnos que han entrado en 7 días");
   await expect(region(page, "Invitaciones")).toContainText("Mis invitaciones pendientes");
-  await expectComingSoon(page, [
-    "Preguntas confirmadas",
-    "Avance",
-    "Atención",
-    "Fechas límite",
-    "Logros por validar",
-  ]);
+  await expect(region(page, "Logros por validar")).toContainText("Ir a validación");
+  await expectComingSoon(page, ["Preguntas confirmadas", "Avance", "Atención", "Fechas límite"]);
 });
 
 // Cubre: CA-DSH-05
@@ -120,8 +116,8 @@ test("residente: bienvenida, curso y bloques Próximamente", async ({ page, requ
     "Fecha límite",
     "Puntos",
     "Ranking",
-    "Logros",
   ]);
+  await expect(region(page, "Logros")).toContainText("Ver mis logros");
   for (const path of ["admin", "tutor", "platform"]) {
     expect((await page.request.get(`/api/dashboard/${path}`)).status()).toBe(403);
   }
