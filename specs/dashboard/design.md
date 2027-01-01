@@ -72,6 +72,8 @@ export const tutorDashboardSchema = z.strictObject({
     residents: count })),
   activeResidents7Days: count,
   pendingInvitations: count,
+  progress: z.strictObject({ done: count, total: count }),   // #48, tracking
+  residentsAtRisk: count,                                    // #48, tracking
 });
 export const platformDashboardSchema = z.strictObject({
   hospitals: z.array(z.strictObject({ hospitalId: z.uuid(), hospitalName: z.string(),
@@ -229,8 +231,8 @@ El contenedor pasa de `max-w-2xl` a `max-w-3xl`.
 | Componente | Secciones (textos exactos) |
 | --- | --- |
 | `AdminPanel` | «Usuarios activos»: «Últimos 7 días» y «Últimos 30 días», cada uno «Total», «Administradores», «Tutores», «Residentes» · «Altas y suspensiones»: «Altas (30 días)», «Suspendidos» · «Invitaciones»: «Pendientes», «Sin usar más de 7 días», «Aceptadas (30 días)» · «Personas por curso»: tarjeta «{curso} · {itinerario}» con «Residentes», «Tutores» y, si `tutors === 0`, «Curso sin tutor» · `ComingSoon` |
-| `TutorPanel` | «Alumnos por curso»: tarjeta «{curso} · {itinerario}» con «Alumnos» (sin cursos: «No tienes cursos que gestionar») · «Actividad»: «Alumnos que han entrado en 7 días» · «Invitaciones»: «Mis invitaciones pendientes» · `ComingSoon` |
-| `ResidentPanel` | `ComingSoon` |
+| `TutorPanel` | «Alumnos por curso»: tarjeta «{curso} · {itinerario}» con «Alumnos» (sin cursos: «No tienes cursos que gestionar») · «Actividad»: «Alumnos que han entrado en 7 días» · «Invitaciones»: «Mis invitaciones pendientes» · «Avance» y «Atención» ([tracking](../tracking/design.md#inicio), #48) · `ComingSoon` |
+| `ResidentPanel` | «Continuar estudiando», «Mis módulos» y «Fecha límite» ([tracking](../tracking/design.md#inicio), #48) · `ComingSoon` |
 | `PlatformPanel` | «Todos los hospitales»: un `<li>` por hospital (nombre; «Activos (7 días)», «Activos (30 días)», «Altas (30 días)», «Residentes», «Tutores», «Cursos sin tutor», «Invitaciones pendientes», «Sin usar más de 7 días», «Aceptadas (30 días)», «Suspendidos») y, fuera de la lista, la tarjeta «Totales» con las mismas · «Los totales suman membresías: quien está en dos hospitales cuenta dos veces.» · sin hospital elegido: «Elige un hospital para ver su panel.» |
 
 En `PlatformPanel`, «Activos» es `activeUsers.*.total`.
@@ -306,5 +308,6 @@ Ver [README](README.md) §Fuera de alcance.
 
 ## Historial de cambios
 
+- 2027-01-01 — Panel del tutor con `progress` y `residentsAtRisk`; `summarizeTutor` y `tutorDashboard` devuelven `TutorActivity`; panel del residente con progreso ([tracking](../tracking/design.md), #48)
 - 2026-12-31 — Revisión del arquitecto: cuentas y datos de los e2e, cuentas de las invitaciones del seed, límites en los tests y redacción de la consulta entre hospitales (#33)
 - 2026-12-31 — Creado (#33)

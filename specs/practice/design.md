@@ -6,6 +6,8 @@ Dos piezas (Q37): el **estudio guiado** (#42, detallado aquí) y los **simulacro
 
 ## Estudio guiado (#42)
 
+Desde #48, la pantalla admite `?desde=pendiente` para abrirse en la primera pendiente («Retomar», [tracking](../tracking/design.md#estudio-studytsx)); sin él, sigue abriendo la última vista.
+
 Sin migraciones, sin cambios de esquema, sin dependencias npm nuevas y sin cambios en `PERMISSIONS` (`study.use` ya existe). Una sola PR.
 
 ### Ficheros
@@ -257,6 +259,7 @@ Errores: `SimulationsDisabled` 403 «Este módulo no admite simulacros.»; `Atte
 
 ## Historial de cambios
 
+- 2027-01-01 — La pantalla de estudio admite `?desde=pendiente` (#48)
 - 2027-01-01 — Revisión del arquitecto: marcas sin pérdidas, `StudyAnswer` con la `key` y aviso fuera, un solo `scope` de escritura y sondas que llegan a escribir (#42)
 - 2027-01-01 — Estudio guiado diseñado contra el código (contratos, repositorios, acceso, confirmación, imagen confirmada y web); rutas bajo `/api/study/{moduleId}`; fuera la «vista de residente»; `AttemptConfig` sin tope (Q40) (#42)
 - 2026-12-30 — `ImageZoom` se sustituye por `ImageViewer` de `files` (#30)

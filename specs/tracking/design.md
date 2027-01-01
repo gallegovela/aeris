@@ -1,59 +1,249 @@
 # Diseño técnico · Progreso y seguimiento
 
-Requisitos: [README](README.md)
+Requisitos: [README](README.md) · Reglas: [rules-engine](../rules-engine/design.md) · Módulos: [modules](../modules/design.md) · Estudio: [practice](../practice/design.md) · Inicio: [dashboard](../dashboard/design.md)
 
-## Esquemas (`packages/shared/src/tracking.schema.ts`)
+Sin migraciones, sin cambios de esquema, sin dependencias npm nuevas y sin cambios en `PERMISSIONS` (`progress.read` y `tracking.read` ya existen; `tracking.read` ya está en `PLATFORM_READS`). Una sola PR.
+
+## Ficheros
+
+| Acción | Ruta | Contenido |
+| --- | --- | --- |
+| crear | `packages/shared/src/tracking.schema.ts` | contratos Zod |
+| crear | `packages/shared/src/tracking.ts` | cálculo puro |
+| modificar | `packages/shared/src/modules.ts` | extraer `isAssigned` |
+| modificar | `packages/shared/src/{dashboard.schema,dashboard,index}.ts` | `progress`, `residentsAtRisk`, `TutorActivity`; reexportar |
+| crear | `packages/db/src/tracking.ts` (exportar en `index.ts`) | dos consultas agregadas |
+| modificar | `packages/db/src/dashboard.ts` | `tutorDashboard` devuelve `TutorActivity` |
+| crear | `apps/server/src/tracking/{tracking.routes,tracking.service}.ts` | API y reglas |
+| modificar | `apps/server/src/dashboard/dashboard.service.ts` | `tutorDashboardFor` suma avance y atención |
+| modificar | `apps/server/src/routes.ts` | `app.route("/api", trackingRoutes(deps))` |
+| crear | `apps/web/src/hooks/use-tracking.ts` | consultas |
+| crear | `apps/web/src/routes/{mi-progreso,seguimiento}.tsx` | pantallas |
+| crear | `apps/web/src/components/tracking/{StateLabel,ProgressCard,TrackingCard}.tsx` | piezas |
+| modificar | `apps/web/src/routes/modulos/study.tsx` | `?desde=pendiente` |
+| modificar | `apps/web/src/components/dashboard/{Stat,TutorPanel,ResidentPanel,Dashboard}.tsx` | cifras de Inicio |
+| modificar | `apps/web/src/main.tsx`, `components/layout/nav-items.ts` | rutas, menú y migas |
+| crear | `packages/shared/src/tracking.test.ts`, `apps/server/test/{tracking,tracking.scope}.int.test.ts`, `e2e/tracking.spec.ts` | pruebas |
+| modificar | `apps/server/test/support/privacy.ts`, `apps/server/test/dashboard.int.test.ts`, `packages/shared/src/dashboard.test.ts`, `apps/web/src/components/layout/nav-items.test.ts`, `e2e/{dashboard,layout}.spec.ts`, `e2e/support/db.ts` | sondas y pruebas existentes |
+
+## Modelo de datos
+
+Sin cambios. Solo se leen `membership`, `enrollment`, `course`, `module`, `module_course`, `module_resident`, `question` y `question_confirmation`. Nunca `schema/private.ts` ni `db/src/private`.
+
+## Contratos (`shared/tracking.schema.ts`)
 
 ```ts
-export type TrackingState = "completed" | "on_track" | "behind" | "overdue" | "no_pace";
-export type ProgressRow = { moduleId; moduleName; startDate:string|null; dueDate:string|null; done:number; total:number; percent:number;
-  state:TrackingState; missingForPace:number; missingToComplete:number; resumeQuestionId:string|null };
-export type TrackingRow = { membershipId; alias; courseName:string /* curso actual, #13 */; moduleId; moduleName; startDate; dueDate; done; total; percent; state:TrackingState; missingForPace:number; missingToComplete:number };
-export const TrackingQuery = z.object({ moduleId: z.string().uuid().optional(), membershipId: z.string().uuid().optional(), onlyBehind: z.boolean().default(false) });
+export const trackingStateSchema = z.enum(["completed", "on_track", "behind", "overdue", "no_pace"]); // = PaceState
+const count = z.number().int().nonnegative();
+const figures = {
+  moduleId: z.uuid(), moduleName: z.string(), courseName: z.string(),
+  startDate: z.string().nullable(), dueDate: z.string().nullable(),
+  done: count, total: count, percent: count, state: trackingStateSchema,
+  missingForPace: count, missingToComplete: count,
+};
+export const progressRowSchema = z.strictObject({ ...figures, itineraryName: z.string() });
+export const progressResponseSchema = z.strictObject({ rows: z.array(progressRowSchema) });
+export const trackingRowSchema = z.strictObject({ membershipId: z.uuid(), alias: z.string(), ...figures });
+export const trackingResponseSchema = z.strictObject({
+  rows: z.array(trackingRowSchema),                                   // tras filtrar
+  modules: z.array(z.strictObject({ moduleId: z.uuid(), moduleName: z.string() })),   // antes de filtrar
+  residents: z.array(z.strictObject({ membershipId: z.uuid(), alias: z.string() })),  // antes de filtrar
+});
+export const trackingQuerySchema = z.object({
+  moduleId: z.uuid().optional(), membershipId: z.uuid().optional(),
+  onlyBehind: z.enum(["true", "false"]).optional(),
+});
 ```
 
-`TrackingRow` **no** incluye correo, aciertos ni nada privado.
+Tipos con `z.infer`: `ProgressRow`, `ProgressResponse`, `TrackingRow`, `TrackingResponse`, `TrackingQuery`.
 
-## Servicio y repositorio
+## Cálculo puro (`shared`)
 
-`apps/server/src/tracking/tracking.service.ts`: `myProgress(session, today): ProgressRow[]` (módulos accesibles; `resumeQuestionId` = primera pendiente, derivada de confirmaciones propias); `trackingRows(scope, query, today): TrackingRow[]` (filtra residentes activos y módulos obligatorios publicados; llama a `paceState`). `today = madridToday(new Date())` inyectable para pruebas.
-`packages/db/src/tracking.ts`: `countConfirmationsByMembershipModule(hospitalId, {moduleId?, membershipId?})` — única consulta SQL: `SELECT c.membership_id, q.module_id, count(*) FROM question_confirmation c JOIN question q ON q.id=c.question_id AND q.retired_at IS NULL JOIN module mo ON mo.id=q.module_id … JOIN membership m ON m.id=c.membership_id AND m.status='active' JOIN enrollment e ON e.membership_id=m.id AND e.role='resident' AND e.itinerary_id=mo.itinerary_id /* #13 */ WHERE c.hospital_id=$1 GROUP BY …`. La inscripción se une **también por el itinerario del módulo**: un residente en dos itinerarios tiene dos filas en `enrollment` y sin esa condición `count(*)` duplica sus confirmaciones (el índice único de residente garantiza como mucho una fila por itinerario). El `JOIN … retired_at IS NULL` implementa Q14: la retirada sale del numerador, y el total usa el mismo filtro. Lee **solo** `question_confirmation` (agregable), nunca `question_answer`.
-Total del módulo = preguntas vigentes. Destinatarios: residentes activos cuyo curso actual (`resolveEnrollments`) esté en `module_course` o que estén en `module_resident`, más quienes ya han confirmado ≥1 pregunta (RF-MOD-06). Alcance (CA-SEG-12, #13): cada fila residente–módulo se evalúa con el curso actual del residente **en el itinerario de ese módulo** (es también su `courseName`). Un tutor no administrador solo recibe las filas en las que ese curso está en `tutorScope(actor).courseIds`; el resto de itinerarios del residente no cuentan. Si se comprueba con `can(actor, "tracking.read", resource)`, `resource.courseIds` lleva solo ese curso.
-`completed_at`: columna `module_completion(membership_id, module_id, completed_at)` rellenada al confirmar cuando done == total (idempotente).
+### `modules.ts`
 
-## Endpoints
+La condición de asignación de `moduleAccess` pasa a una función exportada que `moduleAccess` usa (sin cambiar su resultado):
 
-| Método y ruta | Rol | Audiencia | Respuestas |
+```ts
+/** Publicado, con alguna inscripción de residente y: su curso, asignación individual o empezado. */
+export function isAssigned(
+  module: Pick<ModuleTarget, "published" | "courseIds" | "residentIds">,
+  resident: { membershipId: string; courseIds: readonly string[] /* actuales, como residente */ },
+  started: boolean,
+): boolean;
+```
+
+### `tracking.ts`
+
+```ts
+export type Figures = Pick<TrackingRow, "done" | "total" | "percent" | "state" | "missingForPace" | "missingToComplete">;
+export function figuresOf(input: { done: number; total: number; startDate: string | null;
+  dueDate: string | null; today: string }): Figures;          // paceState + progressPercent; sin `expected`
+
+export type TrackedModule = { id: string; name: string; itineraryId: string; startDate: string | null;
+  dueDate: string | null; published: boolean; mandatory: boolean;
+  courseIds: readonly string[]; residentIds: readonly string[]; total: number };
+export type TrackedResident = { membershipId: string; alias: string;
+  courses: readonly { itineraryId: string; courseId: string; courseName: string }[] }; // residente, curso actual
+export type ConfirmationCount = { membershipId: string; moduleId: string; done: number };
+
+export function buildTrackingRows(input: {
+  modules: readonly TrackedModule[];       // en orden de catálogo
+  residents: readonly TrackedResident[];   // solo membresías activas
+  counts: readonly ConfirmationCount[];    // presencia = empezado, aunque `done` sea 0
+  courseIds: readonly string[] | null;     // `null`: todo el hospital
+  today: string;
+}): TrackingRow[];
+export const isBehind: (state: PaceState) => boolean;          // behind | overdue
+export function filterTracking(rows: readonly TrackingRow[], query: TrackingQuery): TrackingRow[];
+export function trackingOptions(rows: readonly TrackingRow[]): Pick<TrackingResponse, "modules" | "residents">;
+export function trackingSummary(rows: readonly TrackingRow[]):
+  { progress: { done: number; total: number }; residentsAtRisk: number };
+export function nextToStudy(rows: readonly ProgressRow[]): ProgressRow | null;
+export function nextDue(rows: readonly ProgressRow[]): ProgressRow | null;
+export const STATE_LABELS: Record<PaceState, string>;
+// completed «Completado», on_track «Al día», behind «Con retraso», overdue «Fuera de plazo», no_pace «Sin ritmo»
+```
+
+`buildTrackingRows`, por cada módulo `published && mandatory` y cada residente:
+
+1. Curso de la fila = el del residente cuyo `itineraryId` es el del módulo. Sin él, no hay fila (un residente en dos itinerarios no se mezcla).
+2. `isAssigned(module, { membershipId, courseIds: todos sus cursos }, hay entrada en counts)`.
+3. Si `courseIds !== null`, el curso de la fila debe estar en él (CA-SEG-12).
+4. `courseName` = el del curso de la fila; `done` = el de `counts` o 0.
+
+Orden: alias (`localeCompare(..., "es")`) y, dentro, orden de catálogo.
+
+`trackingOptions`: residentes distintos (orden por alias) y módulos distintos (orden de primera aparición en el catálogo según las filas) de las filas **sin filtrar**.
+
+`nextToStudy`: filas con `total > 0` y `state !== "completed"`; la de `dueDate` más antigua, `null` al final; a igualdad, la primera en el orden recibido.
+`nextDue`: filas con `total > 0`, `dueDate !== null` y `state` distinto de `completed` y `overdue`; la de `dueDate` menor. No necesita «hoy».
+
+## Repositorio (`packages/db/src/tracking.ts`)
+
+```ts
+type Db = NodePgDatabase | Tx;
+/** Membresías `active` con inscripción `resident`, una fila por inscripción. Sin nombre ni correo. */
+export function listTrackedResidents(db: Db, hospitalId: string):
+  Promise<{ membershipId: string; alias: string; courseId: string /* guardado */; joinDate: string | null }[]>;
+/** Una fila por residente y módulo empezado; `done` cuenta solo preguntas vigentes. */
+export function countConfirmationsByMembershipModule(db: Db, hospitalId: string):
+  Promise<{ membershipId: string; moduleId: string; done: number }[]>;
+```
+
+La segunda es **una** consulta: `question_confirmation` ⨝ `question` (por `hospital_id` e id), `count(*) filter (where question.retired_at is null)`, `group by membership_id, module_id`. No une `enrollment`, así que no puede duplicar.
+
+## Servidor (`apps/server/src/tracking/`)
+
+```ts
+export type TrackingDeps = Pick<AppDeps, "db"> & { now: () => Date };
+export function myProgress(deps: TrackingDeps, actor: Actor): Promise<ProgressResponse>;
+export function hospitalRows(deps: TrackingDeps, hospitalId: string, courseIds: readonly string[] | null): Promise<TrackingRow[]>;
+export function getTracking(deps: TrackingDeps, actor: Actor, query: TrackingQuery): Promise<TrackingResponse>;
+export function trackingRoutes(deps: AppDeps): OpenAPIHono;
+```
+
+- `today = madridToday(deps.now())` (`app.now` inyectable).
+- `myProgress`: `membershipOf(actor)`; `startedModules` → `listAccessibleModules` y quedarse con `access.asResident`; totales con `countQuestions`; `done` = valor de `startedModules` o 0; `itineraryName` del módulo; `courseName` = curso actual de residente en ese itinerario (`""` si no tiene). Orden de catálogo. Incluye obligatorios y no obligatorios.
+- `hospitalRows`: `listModuleRecords`, `listModuleRecipients`, `countQuestions`, `findCourses`, `listTrackedResidents` (curso actual con `currentCourseId`) y `countConfirmationsByMembershipModule`; llama a `buildTrackingRows`. Número fijo de consultas.
+- `getTracking`: `readerOf(actor)`; `courseIds = asAdmin ? null : tutorScope(actor).courseIds`; `rows = hospitalRows(...)`; responde `{ rows: filterTracking(rows, query), ...trackingOptions(rows) }`. Un `moduleId` o `membershipId` fuera del alcance da `rows: []` (200), no 404.
+
+| Método y ruta | `auth` · audiencia | 200 | Errores |
 | --- | --- | --- | --- |
-| `GET /api/progress` | residente activo (y docentes en vista de residente) | `self` | 200 `ProgressRow[]` |
-| `GET /api/tracking?moduleId=&profileId=&onlyBehind=` | tutor, admin | `staff` | 200 `TrackingRow[]` |
+| `GET /api/progress` | `progress.read` · `self` | `progressResponseSchema` | 401; 403 `Forbidden`/`ProfileNotActive`; 409 `NoActiveHospital` |
+| `GET /api/tracking` | `tracking.read` · `staff` | `trackingResponseSchema` | los mismos; 422 `ValidationError` |
 
-## Pantallas
+Rutas con `defineRoute`. Quien no es residente recibe `{ rows: [] }` en `/api/progress`.
 
-`/mi-progreso` (tarjetas por módulo, botón «Retomar», enlace al historial de simulacros), `/seguimiento` (tabla con filtros, insignias de estado, estado vacío).
+### Inicio del tutor
+
+`dashboard.schema.ts` añade a `tutorDashboardSchema`: `progress: z.strictObject({ done: count, total: count })` y `residentsAtRisk: count`. `export type TutorActivity = Omit<TutorDashboard, "progress" | "residentsAtRisk">`: es lo que devuelven `summarizeTutor` y el repositorio `tutorDashboard`.
+
+`tutorDashboardFor` = `{ ...tutorDashboard(...), ...trackingSummary(await hospitalRows(deps, hospitalId, courseIds)) }`, con `courseIds = tutorScope(actor).courseIds` aunque también sea administrador.
+
+## Web
+
+- `hooks/use-tracking.ts`: `useProgress(scope)` → `["progress", scope]`; `useTracking(scope, filters)` → `["tracking", scope, filters]`, con `placeholderData: keepPreviousData`. Ambas `retry: false`. `scope = cacheScope(me)`.
+- `StateLabel({ state })`: texto de `STATE_LABELS`; `text-danger` si `isBehind`, `text-primary` en `completed` y `on_track`, `text-muted` en `no_pace`.
+- Las listas son tarjetas (`<ul>` / `<li>`, clase `card` de `dashboard/Stat.tsx`), no tablas; solo design tokens. Fechas `dd/mm/aaaa`; sin fecha, «Sin fecha».
+
+### `/mi-progreso` (`progressRoute`, hija de `campusRoute`)
+
+`<h1>Mi progreso</h1>`. Una `ProgressCard` por fila: `<h2>` nombre del módulo · «{itinerario} · {curso}» · «{percent} %» · «{done} hechas · {missingToComplete} pendientes» · `StateLabel` · si `state === "behind"`, «Faltan {missingForPace} para el ritmo» · «Inicio: {fecha}» · «Fecha límite: {fecha}» · si `total > 0`, enlace «Retomar» a `/modulos/$moduleId/estudio?desde=pendiente`. Sin filas: «No tienes módulos asignados». Cargando y error como `Pending`.
+
+Si al incorporar `main` existe la ruta `/simulacros`, bajo el título va el enlace «Historial de simulacros»; si no existe, no se añade nada.
+
+### `/seguimiento` (`trackingRoute`)
+
+`<h1>Seguimiento</h1>` y «El cumplimiento se mide por preguntas realizadas, independientemente de los aciertos.» Filtros: `<select aria-label="Módulo">` («Todos los módulos»), `<select aria-label="Residente">` («Todos los residentes») y casilla «Solo retrasos». Una `TrackingCard` por fila: `<h2>` alias · «{curso} · {módulo}» · «Fecha límite: {fecha}» · «{done} hechas · {missingToComplete} pendientes» · «{percent} %» · `StateLabel` · «Faltan {n} para el ritmo» si `behind`.
+
+- `residents.length === 0`: «Sin residentes activos» y «El seguimiento aparece cuando un residente aprobado tiene un módulo asignado.» (sin filtros).
+- Con residentes y `rows` vacío: «Ninguna fila con estos filtros».
+- Al pie (texto del cliente): «Con ambas fechas configuradas, se compara el número de preguntas hechas con el ritmo previsto para el trimestre. Los resultados de los simulacros son privados.»
+
+### Estudio (`study.tsx`)
+
+```ts
+validateSearch: (search: Record<string, unknown>): { desde?: "pendiente" } =>
+  search.desde === "pendiente" ? { desde: "pendiente" } : {},
+```
+
+La posición inicial pasa a ser `desde === "pendiente" ? (firstPending(state.data.items) ?? state.data.resumeQuestionId) : state.data.resumeQuestionId`. Abrir no guarda el cursor. Sin cambios en la API de estudio ni en el enlace de la ficha.
+
+### Inicio
+
+- `Stat.value`: `number | string`.
+- `TutorPanel`: antes de `ComingSoon`, `Block` «Avance» con `Stat` «Preguntas hechas» = `"{done} / {total}"` y `Block` «Atención» con `Stat` «Residentes con retraso o fuera de plazo». Bloques «Próximamente»: «Preguntas confirmadas», «Fechas límite», «Logros por validar».
+- `ResidentPanel({ scope })` (`Dashboard` le pasa `scope`), con `useProgress`:
+  - `Block` «Continuar estudiando»: nombre de `nextToStudy` y enlace «Retomar»; si es `null`, «No tienes módulos pendientes».
+  - `Block` «Mis módulos»: lista «{módulo}», «{percent} %», `StateLabel`, y enlace «Ver mi progreso»; sin filas, «No tienes módulos asignados».
+  - `Block` «Fecha límite»: «{módulo} · {fecha}» de `nextDue`; si es `null`, «Sin fechas límite próximas».
+  - `ComingSoon`: «Mi actividad», «Puntos», «Ranking», «Logros».
+
+### Menú y migas
+
+`nav-items.ts`: `to` de `progress` = `/mi-progreso` y de `tracking` = `/seguimiento` (ampliar la unión de `NavItem.to`); `sectionTitle` devuelve «Mi progreso» y «Seguimiento».
 
 ## Errores
 
-Sin errores de dominio propios; 403 si rol insuficiente.
+Sin errores de dominio propios.
 
-## Seguridad
+## Seguridad y privacidad
 
-La consulta del seguimiento sólo importa el repositorio público; el test de arquitectura (REG) impide importar `db/src/private`.
+- Permiso en el servidor en cada ruta; hospital y membresía salen del actor.
+- `/api/progress` no admite parámetros: solo el propio.
+- Respuestas construidas campo a campo y `strictObject`; sin nombres, correos ni datos privados.
+- `apps/server/src/tracking/` no puede importar `@aeris/db/private` (ESLint y `architecture.test.ts` ya lo impiden).
+- `test/support/privacy.ts`: sondas `"GET /api/progress"` (vacía) y `"GET /api/tracking"` (con `prepare` que pone el módulo de la fixture `published` y `mandatory`, para que la respuesta tenga filas); `PLATFORM_READ_OPERATIONS` añade `"GET /api/tracking"`.
 
-## Tests
+## Tests por criterio de aceptación
+
+Entre comillas, el texto que debe contener el nombre. Datos ficticios sembrados por test y `now` inyectado.
 
 | CA | Test | Tipo |
 | --- | --- | --- |
-| CA-SEG-01/02/03 | `tracking.int.test.ts` (300 preguntas sembradas por test, `today` inyectado) | Vitest + BD |
-| CA-SEG-04 | `privacy.test.ts` (REG) | Vitest + BD |
-| CA-SEG-05/06/07/08 | `tracking.authz.int.test.ts` | Vitest + BD |
-| CA-SEG-09/10 | `tracking.retired.int.test.ts` | Vitest + BD |
-| CA-SEG-11 | `tracking.multi.int.test.ts` (`multi@aeris.example`) | Vitest + BD |
-| CA-SEG-12 | `tracking.scope.int.test.ts` | Vitest + BD |
-| UI | `e2e/tracking.spec.ts` | Playwright |
+| 01, 02, 03 | `shared/tracking.test.ts` («escenario del cliente»); `tracking.int.test.ts` («escenario del cliente», 300 preguntas; «medianoche de Madrid»: a las 23:30 UTC ya es el día siguiente) | unit + BD |
+| 04 | `tracking.scope.int.test.ts` («sin campos privados»); `privacy.int.test.ts` | BD |
+| 05 | `tracking.scope.int.test.ts` («permisos») | BD |
+| 06 | `tracking.scope.int.test.ts` («docentes sin fila») | BD |
+| 07 | `tracking.test.ts` y `tracking.scope.int.test.ts` («solo retrasos») | unit + BD |
+| 08 | `tracking.scope.int.test.ts` («sin residentes»); `e2e` («vacío:», administrador del Hospital de Prueba) | BD + Playwright |
+| 09, 10 | `tracking.int.test.ts` («retiradas») | BD |
+| 11 | `tracking.scope.int.test.ts` («dos hospitales») | BD |
+| 12 | `tracking.scope.int.test.ts` («alcance del tutor») | BD |
+| 13 | `e2e/tracking.spec.ts` («retomar:») | Playwright |
+| 14 | `tracking.test.ts` («avance y atención»); `dashboard.int.test.ts` («avance y atención»: coinciden con `/api/tracking`) ; `e2e` («tutor:») | unit + BD + Playwright |
+| 15 | `tracking.scope.int.test.ts` («consulta de plataforma»: misma respuesta que el administrador); `e2e` («plataforma:») | BD + Playwright |
+| 16 | `tracking.scope.int.test.ts` («no obligatorio»); `e2e` («no obligatorio:») | BD + Playwright |
+| 17 | `e2e/tracking.spec.ts` («390:»: Mi progreso, Seguimiento, Inicio de residente y de tutor) | Playwright |
+| 18 | `tracking.test.ts` («continuar y fecha límite»); `e2e` («residente:») | unit + Playwright |
+
+### e2e (`e2e/tracking.spec.ts`)
+
+Cuentas `uniqueEmail` con `addValmeMember`/`addMember`, `ownIp()`, módulos propios con nombre único y sin esperar cifras globales. `addModule` admite además `mandatory?: boolean`.
 
 ## Historial de cambios
 
+- 2027-01-01 — Diseño completo: contratos, cálculo compartido, «Retomar» y cifras de Inicio; se retira `resumeQuestionId` de la fila y el filtro `profileId` pasa a `membershipId` (#48)
 - 2026-12-29 — Inscripciones y alcance del tutor (#13)
-- 2026-12-25 — Creado (#2)
 - 2026-12-26 — `membership_id` (Q9), retiradas fuera de numerador y total (Q14) (#2)
+- 2026-12-25 — Creado (#2)
