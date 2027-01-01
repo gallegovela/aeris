@@ -583,6 +583,7 @@ export function findActiveHospital(db: Db, hospitalId: string): Promise<Hospital
 - Con hospital y **sin** membresía: si la cuenta tiene rol de plataforma y `findActiveHospital` lo devuelve → actor con `membership: null`; si no → `null` (401).
 - Sin hospital: como hasta ahora.
 - `platformView = { hospitalId }` si hay rol de plataforma y la sesión tiene hospital (también el recién guardado por tener una sola membresía activa); si no, `null`. Con la membresía suspendida que no se guarda en sesión es `null`.
+- Con membresía `active` en el hospital de la sesión, registra su último acceso (`touchLastAccess`, una escritura al día; [dashboard/design](../dashboard/design.md) §Último acceso) (#33).
 
 ### Cambiar de hospital (`switchHospital`)
 
@@ -686,6 +687,7 @@ Tokens y sesiones solo como hash; el token va en el fragmento y en el cuerpo del
 ## Historial de cambios
 
 - 2026-12-30 — La vuelta del proveedor lleva a `/inicio`; la pantalla provisional desaparece ([layout](../layout/design.md)) (#26)
+- 2026-12-31 — La sesión registra el último acceso de la membresía (#33)
 - 2026-12-30 — Consulta de plataforma: migración `0007` de `session`, repositorio, sesión, cambio de hospital, `platformHospitals` y tests (#27)
 - 2026-12-30 — Nota sobre los cambios de aceptación, `/api/me` y `Mailer` (#20)
 - 2026-12-30 — Revisión del arquitecto: `discoveryUrl` separada del emisor (LinkedIn), repetición y proveedor caído precisados, condiciones ampliadas y tests añadidos (#19)

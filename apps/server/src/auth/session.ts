@@ -7,6 +7,7 @@ import {
   findPlatformRoles,
   findSession,
   type MembershipRecord,
+  touchLastAccess,
   updateSession,
 } from "@aeris/db";
 import { type Actor, madridToday, resolveEnrollments } from "@aeris/shared";
@@ -116,6 +117,11 @@ export function sessionResolver(deps: { db: AppDeps["db"]; now?: () => Date }): 
       changes.expiresAt = sessionExpiry(current.createdAt, now);
     }
     if (Object.keys(changes).length > 0) await updateSession(deps.db, idHash, changes);
+
+    // Último acceso: solo el día y una escritura diaria como máximo (RF-DSH-09).
+    if (membership?.status === "active") {
+      await touchLastAccess(deps.db, membership.hospitalId, membership.id, madridToday(now));
+    }
 
     // El hospital de la sesión, incluido el que se acaba de guardar.
     const activeHospitalId = current.activeHospitalId ?? changes.activeHospitalId ?? null;

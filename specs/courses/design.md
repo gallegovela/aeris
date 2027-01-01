@@ -577,8 +577,11 @@ export function readerOf(actor: Actor): ReadScope; // readScope(actor) o DomainE
 - `withdrawable` describe lo que puede hacer quien llama **con su membresía**: `pending && actor.membership !== null && (actor.membership.isAdmin || invitation.createdBy === actor.membership.id) && canInvite(actor, …)`. Así, la plataforma sin membresía ve todo `false`, y un tutor con rol de plataforma no ve como retirables las invitaciones de otros.
 - Las escrituras (`invite`, `withdraw`, `enrollMember`) siguen con `membershipOf`.
 
+**#33:** cada curso de `GET /api/courses` lleva `inviteRoles` y `canEnroll`, y las pantallas funcionan sin membresía ([dashboard/design](../dashboard/design.md) §Acciones de escritura por curso y §Cursos).
+
 ## Historial de cambios
 
+- 2026-12-31 — `inviteRoles` y `canEnroll` en la lista de cursos; pantallas sin membresía (#33)
 - 2026-12-30 — `AppNav` lo sustituye el menú de `layout`; `/` no redirige; los roles y cursos se ven en `/inicio` y aceptar la invitación lleva allí (#26)
 - 2026-12-30 — Consulta de plataforma: `course.read`, `readerOf` y `withdrawable` (#27)
 - 2026-12-30 — Panel del curso, invitaciones, alumnos, perfil y primer acceso (#20)

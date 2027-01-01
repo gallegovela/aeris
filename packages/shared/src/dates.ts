@@ -30,6 +30,11 @@ export function daysBetween(a: string, b: string): number {
   return (utcDay(b) - utcDay(a)) / DAY_MS;
 }
 
+/** Día de calendario `date` + `days` (puede ser negativo). Lanza `RangeError` si `date` no es real. */
+export function addDays(date: string, days: number): string {
+  return new Date(utcDay(date) + days * DAY_MS).toISOString().slice(0, 10);
+}
+
 /** Último instante (23:59:59.999) del día en Madrid. */
 export function endOfDayMadrid(date: string): Date {
   const day = new Date(utcDay(date));

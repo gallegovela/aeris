@@ -155,7 +155,7 @@ Con `withAuth` y sesiones reales. Dos hospitales, cada uno con sus dos administr
 
 | `it` | Comprueba |
 | --- | --- |
-| «lo mismo que un administrador» | `GET /api/courses`, `…/students` y `…/invitations` de la plataforma son iguales a los de un administrador de A, salvo `withdrawable` (siempre `false`); hay nombre y correo; `/api/me` con `hospital` A, `membership: null` y `platformHospitals` |
+| «lo mismo que un administrador» | `GET /api/courses`, `…/students` y `…/invitations` de la plataforma son iguales a los de un administrador de A, salvo `withdrawable` (siempre `false`), `inviteRoles` (`[]`) y `canEnroll` (`false`) (#33); hay nombre y correo; `/api/me` con `hospital` A, `membership: null` y `platformHospitals` |
 | «hospitales consultables» | CA-AUT-39 ([auth](../auth/design.md) §Consulta de plataforma): con un tercer hospital archivado, la plataforma recibe los activos; tras elegir uno ajeno, `membership: null` y `memberships: []`; un tutor recibe `platformHospitals: []` |
 | «no modifica nada» | `POST …/invitations`, `DELETE …/invitations/{id}`, `POST …/enrollments` y `PATCH /api/me/profile` con `alias` → 403; las filas de `membership`, `enrollment`, `invitation`, `invitation_course`, `account` y `audit_event` son las mismas antes y después |
 | «otro hospital» | con A elegido, el curso de B → 404 en alumnos e invitaciones |
@@ -171,6 +171,7 @@ El ranking aún no existe: parte de `enrollment` y `membership`, que la consulta
 
 ## Historial de cambios
 
+- 2026-12-31 — La lista de cursos de la plataforma difiere de la del administrador también en `inviteRoles` y `canEnroll`; la interfaz de la consulta es de [dashboard](../dashboard/design.md) (#33)
 - 2026-12-30 — Consulta de plataforma de solo lectura, textos de `requisites.md`, `CLAUDE.md` y condiciones, y tests (#27)
 - 2026-12-30 — Revisión del arquitecto: tutores en las condiciones y retirada de la vista de residente en `CLAUDE.md` (#27)
 - 2026-12-29 — `is_admin` e itinerario en el alta (#13)

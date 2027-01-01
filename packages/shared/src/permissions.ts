@@ -77,6 +77,9 @@ export const PERMISSIONS = {
   "course.read": hospital(staff, { within: "course" }),
   "course.manage": hospital(staff, { within: "course" }),
   "enrollment.create": hospital(admin),
+  "dashboard.admin": hospital(admin),
+  "dashboard.tutor": hospital(["tutor"]),
+  "dashboard.platform": platform,
   // El servicio de `modules` limita al residente a los publicados asignados.
   "module.read": hospital(everyone, { within: "itinerary" }),
   "module.write": hospital(staff, { within: "itinerary" }),
@@ -109,6 +112,7 @@ export const PLATFORM_READS = [
   "achievement.read",
   "ranking.read",
   "file.read",
+  "dashboard.admin",
 ] as const satisfies readonly Action[];
 
 export type ReadScope = { hospitalId: string; membershipId: string | null; asAdmin: boolean };
@@ -145,14 +149,14 @@ export function rolesOf(membership: Membership): Role[] {
   return roles;
 }
 
-const coursesAs = (membership: Membership, role: Enrollment["role"]) =>
+const coursesAs = (membership: Pick<Membership, "enrollments">, role: Enrollment["role"]) =>
   membership.enrollments.filter((e) => e.role === role).map((e) => e.courseId);
 
 const itinerariesAs = (membership: Membership, role: Enrollment["role"]) =>
   membership.enrollments.filter((e) => e.role === role).map((e) => e.itineraryId);
 
 /** Los de tutor menos aquellos en los que hoy es residente (tras un aniversario). */
-function effectiveTutorCourses(membership: Membership): string[] {
+export function effectiveTutorCourses(membership: Pick<Membership, "enrollments">): string[] {
   const asResident = new Set(coursesAs(membership, "resident"));
   return coursesAs(membership, "tutor").filter((id) => !asResident.has(id));
 }
