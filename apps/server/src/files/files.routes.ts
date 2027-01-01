@@ -47,15 +47,20 @@ function actorOf(c: Context) {
 
 const bytesOf = async (upload: File) => Buffer.from(await upload.arrayBuffer());
 
-export function fileRoutes(app: AppDeps): OpenAPIHono {
-  const router = createRouter();
-  const deps: FilesDeps = {
+/** También para las piezas que enlazan o borran ficheros. */
+export function filesDeps(app: AppDeps): FilesDeps {
+  return {
     db: app.db,
     storage: app.files?.storage ?? UNAVAILABLE_STORAGE,
     encryptionKey: app.files?.encryptionKey ?? null,
     imageReadPolicies: app.files?.imageReadPolicies ?? IMAGE_READ_POLICIES,
     now: app.now ?? (() => new Date()),
   };
+}
+
+export function fileRoutes(app: AppDeps): OpenAPIHono {
+  const router = createRouter();
+  const deps = filesDeps(app);
 
   router.openapi(
     defineRoute({

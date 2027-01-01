@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { serveStatic } from "@hono/node-server/serve-static";
 import type { OpenAPIHono } from "@hono/zod-openapi";
+import { achievementRoutes } from "./achievements/achievements.routes.js";
 import type { AppDeps } from "./app.js";
 import { authRoutes } from "./auth/auth.routes.js";
 import { courseRoutes } from "./courses/courses.routes.js";
@@ -30,6 +31,7 @@ export function registerRoutes(app: OpenAPIHono, deps: AppDeps): void {
   app.route("/api", dashboardRoutes(deps));
   app.route("/api", libraryRoutes(deps));
   app.route("/api", casesRoutes(deps));
+  app.route("/api", achievementRoutes(deps));
 
   const assets = serveStatic({ root: webDist });
   const index = serveStatic({ root: webDist, path: "index.html" });

@@ -5,6 +5,7 @@ export {
   deletePendingAchievement,
   type FileLinkError,
   findAchievement,
+  findMemberStatus,
   insertAchievement,
   listAchievementsOf,
   listHospitalAchievements,

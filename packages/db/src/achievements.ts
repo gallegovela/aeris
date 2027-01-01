@@ -88,6 +88,19 @@ export async function findAchievement(
   return row ? typed(row) : null;
 }
 
+/** El estado de la membresía titular; un suspendido sale de la cola (RF-LOG-09). */
+export async function findMemberStatus(
+  db: Db,
+  hospitalId: string,
+  membershipId: string,
+): Promise<MembershipStatus | null> {
+  const [row] = await db
+    .select({ status: membership.status })
+    .from(membership)
+    .where(and(eq(membership.hospitalId, hospitalId), eq(membership.id, membershipId)));
+  return row ? (row.status as MembershipStatus) : null;
+}
+
 /** Todos los años, del más reciente al más antiguo. */
 export async function listAchievementsOf(
   db: Db,

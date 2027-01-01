@@ -20,7 +20,7 @@ import { madridToday, type MembershipStatus, type MeResponse } from "@aeris/shar
 import { z } from "@hono/zod-openapi";
 import { expect } from "vitest";
 import { withTempSchema } from "../../../../packages/db/src/testing/temp-schema.js";
-import { createApp } from "../../src/app.js";
+import { type AppDeps, createApp } from "../../src/app.js";
 import { describeSmtpUrl, smtpSecrets } from "../../src/auth/mail-log.js";
 import { createMailer } from "../../src/auth/mailer.js";
 import type { ExternalProvider } from "../../src/auth/oidc.js";
@@ -84,7 +84,13 @@ export async function mailCount(email: string): Promise<number> {
   return (await mailIds(email)).length;
 }
 
-function createHarness(db: Database, smtpUrl: string, failInvitationMail: boolean, providers: ExternalProvider[]) {
+function createHarness(
+  db: Database,
+  smtpUrl: string,
+  failInvitationMail: boolean,
+  providers: ExternalProvider[],
+  files: AppDeps["files"],
+) {
   const clock = { now: new Date("2026-06-15T10:00:00Z") };
   const now = () => clock.now;
   const appUrl = "http://aeris-web:3000";
@@ -108,6 +114,7 @@ function createHarness(db: Database, smtpUrl: string, failInvitationMail: boolea
     appUrl,
     providers,
     now,
+    files,
   });
   app.route("/api/test", hospitalRoute());
 
@@ -316,7 +323,12 @@ export type Harness = ReturnType<typeof createHarness>;
 
 export async function withAuth(
   fn: (harness: Harness) => Promise<void>,
-  options: { smtpUrl?: string; failInvitationMail?: boolean; providers?: ExternalProvider[] } = {},
+  options: {
+    smtpUrl?: string;
+    failInvitationMail?: boolean;
+    providers?: ExternalProvider[];
+    files?: AppDeps["files"];
+  } = {},
 ): Promise<void> {
   const smtpUrl = options.smtpUrl ?? process.env.SMTP_URL ?? "";
   const databaseUrl = process.env.DATABASE_URL ?? "";
@@ -324,7 +336,15 @@ export async function withAuth(
     await runMigrations(databaseUrl, schema);
     const pool = createPool(databaseUrl, schema);
     try {
-      await fn(createHarness(createDb(pool), smtpUrl, options.failInvitationMail ?? false, options.providers ?? []));
+      await fn(
+        createHarness(
+          createDb(pool),
+          smtpUrl,
+          options.failInvitationMail ?? false,
+          options.providers ?? [],
+          options.files,
+        ),
+      );
     } finally {
       await pool.end();
     }

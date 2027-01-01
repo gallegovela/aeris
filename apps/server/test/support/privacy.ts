@@ -1,7 +1,7 @@
 // Comprobador de privacidad: llama a todas las operaciones declaradas como quien
 // no es el titular de los datos privados.
 import { isDeepStrictEqual } from "node:util";
-import { enrollment, invitation, question, studyModule } from "@aeris/db";
+import { achievement, enrollment, invitation, question, studyModule } from "@aeris/db";
 import { type Action, type PermissionRule, PERMISSIONS } from "@aeris/shared";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { and, eq } from "drizzle-orm";
@@ -59,6 +59,16 @@ const caseBody = {
   imageFileId: null,
   published: true,
 };
+
+const PROBE_UUID = "01900000-0000-7000-8000-000000000000";
+
+const achievementBody = (proofFileId: string) => ({
+  category: "other",
+  title: "Logro ficticio de la sonda",
+  doneOn: "2026-01-10",
+  description: "",
+  proofFileId,
+});
 
 const csvFile =
   "Tema,Pregunta,A,B,C,D,E,F,Correcta,Comentario,Referencia,Enlace,Imagen\n" +
@@ -195,6 +205,34 @@ export const PROBES: Record<string, (f: Fixture) => Probe> = {
   }),
   "POST /api/files/proofs": () => ({ form: () => uploadForm(pdfFile()) }),
   "GET /api/files/{id}": (f) => ({ params: { id: f.imageFileId } }),
+  "GET /api/achievements": () => ({}),
+  "GET /api/achievements/summary": () => ({}),
+  // El uuid no es de ningún fichero: la sonda no crea logros.
+  "POST /api/achievements": () => ({ body: achievementBody(PROBE_UUID) }),
+  "PUT /api/achievements/{id}": (f) => ({
+    params: { id: f.achievementId },
+    body: achievementBody(PROBE_UUID),
+  }),
+  "DELETE /api/achievements/{id}": (f) => ({ params: { id: f.achievementId } }),
+  "GET /api/achievements/review": () => ({}),
+  "POST /api/achievements/{id}/review": (f) => {
+    const body = { decision: "validate", revision: 1 };
+    return {
+      params: { id: f.achievementId },
+      body,
+      prepare: async () => {
+        await f.db
+          .update(achievement)
+          .set({ status: "pending" })
+          .where(eq(achievement.id, f.achievementId));
+        const [row] = await f.db
+          .select({ revision: achievement.revision })
+          .from(achievement)
+          .where(eq(achievement.id, f.achievementId));
+        body.revision = row?.revision ?? 1;
+      },
+    };
+  },
 };
 
 /** Excepciones a las claves prohibidas, cada una con su motivo en un comentario. */
@@ -222,6 +260,7 @@ export const PLATFORM_READ_OPERATIONS: readonly string[] = [
   "GET /api/modules/{id}/questions/export",
   "GET /api/modules/{id}/cases/manage",
   "GET /api/cases/{id}/manage",
+  "GET /api/achievements/review",
 ];
 
 /** La fecha de último acceso no sale para nadie (RF-DSH-09). */
