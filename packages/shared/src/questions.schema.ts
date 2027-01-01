@@ -2,20 +2,11 @@
 // en puntos de código, como en `modules.schema.ts`.
 import { z } from "zod";
 import { httpsUrlSchema } from "./modules.schema.js";
+import { clean } from "./text.js";
 
 export const LETTERS = ["A", "B", "C", "D", "E", "F"] as const;
 export const letterSchema = z.enum(LETTERS);
 export type Letter = z.infer<typeof letterSchema>;
-
-/** Saltos de línea normalizados, sin espacios sobrantes y sin `\u0000`. */
-const clean = (min: number, max: number, message: string) =>
-  z
-    .string(message)
-    .transform((value) => value.replace(/\r\n?/g, "\n").trim())
-    .refine((value) => {
-      const { length } = [...value];
-      return length >= min && length <= max && !value.includes("\u0000");
-    }, message);
 
 const OPTION_ERROR = "Cada opción necesita un texto (máximo 1.000 caracteres).";
 const OPTIONS_COUNT_ERROR = "Pon entre 2 y 6 opciones.";

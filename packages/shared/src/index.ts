@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export * from "./auth.schema.js";
+export * from "./cases.schema.js";
 export * from "./course.js";
 export * from "./courses.schema.js";
 export * from "./dashboard.js";

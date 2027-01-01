@@ -61,6 +61,15 @@ export {
   questionsUsingImage,
   retireQuestionRow,
 } from "./questions.js";
+export {
+  appendCaseVersion,
+  type CaseRecord,
+  casesUsingImage,
+  findCase,
+  insertCase,
+  listCases,
+  setCasePublished,
+} from "./cases.js";
 export { createDb, createPool } from "./client.js";
 export { AdminsRequired, ensureAccount, insertHospitalWithAdmins, type Tx } from "./hospitals.js";
 export { uuidv7 } from "./id.js";

@@ -240,6 +240,8 @@ export const clinicalCase = pgTable(
     hospitalId: uuid("hospital_id").notNull(),
     moduleId: uuid("module_id").notNull(),
     currentVersionId: uuid("current_version_id"),
+    /** Publicar no crea versión: el estado es del caso. */
+    published: boolean("published").notNull().default(false),
     createdAt: createdAt(),
     retiredAt: instant("retired_at"),
   },
@@ -280,7 +282,6 @@ export const clinicalCaseVersion = pgTable(
     referenceOption: text("reference_option").notNull(),
     explanation: text("explanation").notNull(),
     imageFileId: uuid("image_file_id"),
-    published: boolean("published").notNull(),
     createdAt: createdAt(),
   },
   (t): PgTableExtraConfigValue[] => [

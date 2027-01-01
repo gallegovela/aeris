@@ -56,6 +56,8 @@ export interface Fixture {
   /** El itinerario por defecto. */
   itineraryId: string;
   questions: FixtureQuestion[];
+  /** Caso publicado del módulo; su versión vigente es la 2. */
+  caseId: string;
   caseVersionIds: string[];
   /** R1 (el del tutor y los residentes) y R2 del itinerario por defecto. */
   courseId: string;
@@ -139,7 +141,7 @@ async function addMember(db: Database, hospitalId: string, role: EnrollmentRole,
 
 async function createCaseVersions(db: Database, hospitalId: string, moduleId: string) {
   const caseId = uuidv7();
-  await db.insert(clinicalCase).values({ id: caseId, hospitalId, moduleId });
+  await db.insert(clinicalCase).values({ id: caseId, hospitalId, moduleId, published: true });
   const ids = [uuidv7(), uuidv7()];
   await db.insert(clinicalCaseVersion).values(
     ids.map((id, index) => ({
@@ -152,10 +154,13 @@ async function createCaseVersions(db: Database, hospitalId: string, moduleId: st
       options: ["Decisión 1", "Decisión 2"],
       referenceOption: "A",
       explanation: "Comentario ficticio.",
-      published: true,
     })),
   );
-  return ids;
+  await db
+    .update(clinicalCase)
+    .set({ currentVersionId: ids[1] })
+    .where(eq(clinicalCase.id, caseId));
+  return { caseId, ids };
 }
 
 const STATES = {
@@ -283,7 +288,7 @@ async function seed(db: Database, size: number): Promise<Fixture> {
     .set({ lastAccessOn: ACCESS_DATE })
     .where(eq(membership.hospitalId, hospitalId));
   const { moduleId, questions } = await createModule(db, hospitalId, size);
-  const caseVersionIds = await createCaseVersions(db, hospitalId, moduleId);
+  const { caseId, ids: caseVersionIds } = await createCaseVersions(db, hospitalId, moduleId);
 
   const confirmations = questions.slice(0, 3).map((q) => ({
     id: uuidv7(),
@@ -376,6 +381,7 @@ async function seed(db: Database, size: number): Promise<Fixture> {
     moduleId,
     itineraryId: r1.itineraryId,
     questions,
+    caseId,
     caseVersionIds,
     courseId: r1.id,
     otherCourseId: r2.id,
