@@ -7,9 +7,10 @@ type Props = {
   value: string | null;
   onChange: (ref: FileRef | null) => void;
   disabled?: boolean;
+  onBusyChange?: (busy: boolean) => void;
 };
 
-export function ProofUpload({ value, onChange, disabled }: Props) {
+export function ProofUpload({ value, onChange, disabled, onBusyChange }: Props) {
   return (
     <FileUploadField
       kind="proof"
@@ -17,6 +18,7 @@ export function ProofUpload({ value, onChange, disabled }: Props) {
       value={value}
       onChange={onChange}
       disabled={disabled}
+      onBusyChange={onBusyChange}
       upload={uploadProof}
     >
       {value && (

@@ -17,6 +17,8 @@ import { courseRoute } from "./routes/cursos/course";
 import { coursesRoute } from "./routes/cursos/index";
 import { landingRoute } from "./routes/index";
 import { inicioRoute } from "./routes/inicio";
+import { achievementsRoute } from "./routes/logros/index";
+import { achievementReviewRoute } from "./routes/logros/validacion";
 import { myProfileRoute } from "./routes/mi-perfil";
 import { modulesRoute } from "./routes/modulos/index";
 import { moduleRoute } from "./routes/modulos/module";
@@ -45,6 +47,8 @@ const router = createRouter({
       caseListRoute,
       caseRoute,
       libraryRoute,
+      achievementsRoute,
+      achievementReviewRoute,
     ]),
   ]),
 });
