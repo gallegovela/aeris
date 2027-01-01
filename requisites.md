@@ -200,6 +200,9 @@ Recorrido del banco completo del módulo.
 - Revisar una pregunta ya confirmada muestra la respuesta y explicación guardadas.
 - Cada confirmación registra la **fecha**, que determina el año al que imputa puntos de estudio.
 - Caso de aceptación: fallar, salir y volver → el contador avanza una sola vez, se conserva la posición y la imagen se puede ampliar (en móvil).
+- Solo estudia quien ve el módulo como residente; puede seguir tras la fecha límite.
+- Una pregunta retirada no se ofrece y sale del total. Si se edita antes de confirmarla, se vuelve a cargar.
+- Al confirmar la última pendiente, el módulo queda completado.
 
 ### M08 · Simulacros
 

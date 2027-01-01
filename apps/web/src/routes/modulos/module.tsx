@@ -45,7 +45,6 @@ function Sheet({ module }: { module: ModuleDetail }) {
   const topics = topicsOf(module.syllabus);
   const { progress } = module;
   const actions = [
-    "Continuar con el estudio",
     ...(module.simulationsAllowed ? ["Generar simulacro"] : []),
     "Casos clínicos",
   ];
@@ -92,6 +91,13 @@ function Sheet({ module }: { module: ModuleDetail }) {
       )}
       {module.overdue && <p className="font-medium text-danger">Fuera de plazo</p>}
       <div className="flex flex-wrap gap-2">
+        {progress && (
+          <Button asChild>
+            <Link to="/modulos/$moduleId/estudio" params={{ moduleId: module.id }}>
+              Continuar con el estudio
+            </Link>
+          </Button>
+        )}
         {actions.map((action) => (
           <Button key={action} variant="outline" disabled>
             {action} <span className="text-xs font-normal">Próximamente</span>
