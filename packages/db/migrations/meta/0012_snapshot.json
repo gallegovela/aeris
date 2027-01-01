@@ -1,0 +1,3785 @@
+{
+  "id": "45024e6b-cf13-48a3-a304-48bf949a7372",
+  "prevId": "d9eee230-02e6-442a-9aa1-9c43847ca166",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.account": {
+      "name": "account",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "full_name": {
+          "name": "full_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "first_name": {
+          "name": "first_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "last_name": {
+          "name": "last_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email_verified_at": {
+          "name": "email_verified_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "account_email_uq": {
+          "name": "account_email_uq",
+          "columns": [
+            {
+              "expression": "lower(\"email\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.audit_event": {
+      "name": "audit_event",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actor_account_id": {
+          "name": "actor_account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target": {
+          "name": "target",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "at": {
+          "name": "at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "audit_event_hospital_id_fk": {
+          "name": "audit_event_hospital_id_fk",
+          "tableFrom": "audit_event",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "audit_event_actor_account_id_fk": {
+          "name": "audit_event_actor_account_id_fk",
+          "tableFrom": "audit_event",
+          "tableTo": "account",
+          "columnsFrom": [
+            "actor_account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.file": {
+      "name": "file",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "owner_membership_id": {
+          "name": "owner_membership_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "purpose": {
+          "name": "purpose",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "mime": {
+          "name": "mime",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "bytes": {
+          "name": "bytes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "storage_key": {
+          "name": "storage_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "encrypted": {
+          "name": "encrypted",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "file_hospital_id_purpose_idx": {
+          "name": "file_hospital_id_purpose_idx",
+          "columns": [
+            {
+              "expression": "hospital_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "purpose",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "file_hospital_id_fk": {
+          "name": "file_hospital_id_fk",
+          "tableFrom": "file",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "file_owner_membership_id_fk": {
+          "name": "file_owner_membership_id_fk",
+          "tableFrom": "file",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "hospital_id",
+            "owner_membership_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "file_hospital_id_id_uq": {
+          "name": "file_hospital_id_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hospital_id",
+            "id"
+          ]
+        },
+        "file_storage_key_uq": {
+          "name": "file_storage_key_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "storage_key"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "file_purpose_ck": {
+          "name": "file_purpose_ck",
+          "value": "\"file\".\"purpose\" in ('question_image', 'case_image', 'achievement_proof')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.hospital": {
+      "name": "hospital",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "hospital_slug_uq": {
+          "name": "hospital_slug_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "slug"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "hospital_status_ck": {
+          "name": "hospital_status_ck",
+          "value": "\"hospital\".\"status\" in ('active', 'archived')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.invitation": {
+      "name": "invitation",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_admin": {
+          "name": "is_admin",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "used_at": {
+          "name": "used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "alias": {
+          "name": "alias",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "join_date": {
+          "name": "join_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "invitation_hospital_id_alias_uq": {
+          "name": "invitation_hospital_id_alias_uq",
+          "columns": [
+            {
+              "expression": "hospital_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"alias\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"invitation\".\"revoked_at\" is null and \"invitation\".\"used_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "invitation_hospital_id_email_uq": {
+          "name": "invitation_hospital_id_email_uq",
+          "columns": [
+            {
+              "expression": "hospital_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"email\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"invitation\".\"revoked_at\" is null and \"invitation\".\"used_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "invitation_hospital_id_fk": {
+          "name": "invitation_hospital_id_fk",
+          "tableFrom": "invitation",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "invitation_created_by_fk": {
+          "name": "invitation_created_by_fk",
+          "tableFrom": "invitation",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "hospital_id",
+            "created_by"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "invitation_hospital_id_id_uq": {
+          "name": "invitation_hospital_id_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hospital_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "invitation_alias_ck": {
+          "name": "invitation_alias_ck",
+          "value": "\"invitation\".\"alias\" is null or char_length(\"invitation\".\"alias\") between 2 and 30"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.magic_link": {
+      "name": "magic_link",
+      "schema": "",
+      "columns": {
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "used_at": {
+          "name": "used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.membership": {
+      "name": "membership",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "alias": {
+          "name": "alias",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_admin": {
+          "name": "is_admin",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "last_access_on": {
+          "name": "last_access_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "membership_hospital_id_alias_uq": {
+          "name": "membership_hospital_id_alias_uq",
+          "columns": [
+            {
+              "expression": "hospital_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"alias\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "membership_hospital_id_is_admin_status_idx": {
+          "name": "membership_hospital_id_is_admin_status_idx",
+          "columns": [
+            {
+              "expression": "hospital_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "is_admin",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "membership_hospital_id_fk": {
+          "name": "membership_hospital_id_fk",
+          "tableFrom": "membership",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "membership_account_id_fk": {
+          "name": "membership_account_id_fk",
+          "tableFrom": "membership",
+          "tableTo": "account",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "membership_hospital_id_account_id_uq": {
+          "name": "membership_hospital_id_account_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hospital_id",
+            "account_id"
+          ]
+        },
+        "membership_hospital_id_id_uq": {
+          "name": "membership_hospital_id_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hospital_id",
+            "id"
+          ]
+        },
+        "membership_id_hospital_id_account_id_uq": {
+          "name": "membership_id_hospital_id_account_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "id",
+            "hospital_id",
+            "account_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "membership_status_ck": {
+          "name": "membership_status_ck",
+          "value": "\"membership\".\"status\" in ('active', 'suspended')"
+        },
+        "membership_alias_ck": {
+          "name": "membership_alias_ck",
+          "value": "char_length(\"membership\".\"alias\") between 2 and 30"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.platform_role_assignment": {
+      "name": "platform_role_assignment",
+      "schema": "",
+      "columns": {
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "granted_by": {
+          "name": "granted_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "granted_at": {
+          "name": "granted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "platform_role_assignment_account_id_fk": {
+          "name": "platform_role_assignment_account_id_fk",
+          "tableFrom": "platform_role_assignment",
+          "tableTo": "account",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "platform_role_assignment_granted_by_fk": {
+          "name": "platform_role_assignment_granted_by_fk",
+          "tableFrom": "platform_role_assignment",
+          "tableTo": "account",
+          "columnsFrom": [
+            "granted_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "platform_role_assignment_pk": {
+          "name": "platform_role_assignment_pk",
+          "columns": [
+            "account_id",
+            "role"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "platform_role_assignment_role_ck": {
+          "name": "platform_role_assignment_role_ck",
+          "value": "\"platform_role_assignment\".\"role\" = 'platform_admin'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.rate_limit": {
+      "name": "rate_limit",
+      "schema": "",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "window_start": {
+          "name": "window_start",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "count": {
+          "name": "count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "rate_limit_pk": {
+          "name": "rate_limit_pk",
+          "columns": [
+            "key",
+            "window_start"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.session": {
+      "name": "session",
+      "schema": "",
+      "columns": {
+        "id_hash": {
+          "name": "id_hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "active_hospital_id": {
+          "name": "active_hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "active_membership_id": {
+          "name": "active_membership_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "session_account_id_idx": {
+          "name": "session_account_id_idx",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "session_account_id_fk": {
+          "name": "session_account_id_fk",
+          "tableFrom": "session",
+          "tableTo": "account",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "session_active_hospital_id_fk": {
+          "name": "session_active_hospital_id_fk",
+          "tableFrom": "session",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "active_hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "session_active_membership_fk": {
+          "name": "session_active_membership_fk",
+          "tableFrom": "session",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "active_membership_id",
+            "active_hospital_id",
+            "account_id"
+          ],
+          "columnsTo": [
+            "id",
+            "hospital_id",
+            "account_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "session_active_membership_ck": {
+          "name": "session_active_membership_ck",
+          "value": "\"session\".\"active_membership_id\" is null or \"session\".\"active_hospital_id\" is not null"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.course": {
+      "name": "course",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "itinerary_id": {
+          "name": "itinerary_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "course_hospital_id_fk": {
+          "name": "course_hospital_id_fk",
+          "tableFrom": "course",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "course_itinerary_id_fk": {
+          "name": "course_itinerary_id_fk",
+          "tableFrom": "course",
+          "tableTo": "itinerary",
+          "columnsFrom": [
+            "hospital_id",
+            "itinerary_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "course_hospital_id_id_uq": {
+          "name": "course_hospital_id_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hospital_id",
+            "id"
+          ]
+        },
+        "course_hospital_id_itinerary_id_id_uq": {
+          "name": "course_hospital_id_itinerary_id_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hospital_id",
+            "itinerary_id",
+            "id"
+          ]
+        },
+        "course_itinerary_id_position_uq": {
+          "name": "course_itinerary_id_position_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "itinerary_id",
+            "position"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "course_position_ck": {
+          "name": "course_position_ck",
+          "value": "\"course\".\"position\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.enrollment": {
+      "name": "enrollment",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "membership_id": {
+          "name": "membership_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "itinerary_id": {
+          "name": "itinerary_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "join_date": {
+          "name": "join_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "enrollment_resident_uq": {
+          "name": "enrollment_resident_uq",
+          "columns": [
+            {
+              "expression": "membership_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "itinerary_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"enrollment\".\"role\" = 'resident'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "enrollment_tutor_uq": {
+          "name": "enrollment_tutor_uq",
+          "columns": [
+            {
+              "expression": "membership_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "course_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"enrollment\".\"role\" = 'tutor'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "enrollment_hospital_id_fk": {
+          "name": "enrollment_hospital_id_fk",
+          "tableFrom": "enrollment",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "enrollment_membership_id_fk": {
+          "name": "enrollment_membership_id_fk",
+          "tableFrom": "enrollment",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "hospital_id",
+            "membership_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "enrollment_course_id_fk": {
+          "name": "enrollment_course_id_fk",
+          "tableFrom": "enrollment",
+          "tableTo": "course",
+          "columnsFrom": [
+            "hospital_id",
+            "itinerary_id",
+            "course_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "itinerary_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "enrollment_role_ck": {
+          "name": "enrollment_role_ck",
+          "value": "\"enrollment\".\"role\" in ('resident', 'tutor')"
+        },
+        "enrollment_join_date_ck": {
+          "name": "enrollment_join_date_ck",
+          "value": "\"enrollment\".\"join_date\" is null or \"enrollment\".\"role\" = 'resident'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.invitation_course": {
+      "name": "invitation_course",
+      "schema": "",
+      "columns": {
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "invitation_id": {
+          "name": "invitation_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "itinerary_id": {
+          "name": "itinerary_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "granted_on": {
+          "name": "granted_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "(now() at time zone 'Europe/Madrid')::date"
+        }
+      },
+      "indexes": {
+        "invitation_course_resident_uq": {
+          "name": "invitation_course_resident_uq",
+          "columns": [
+            {
+              "expression": "invitation_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "itinerary_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"invitation_course\".\"role\" = 'resident'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "invitation_course_hospital_id_fk": {
+          "name": "invitation_course_hospital_id_fk",
+          "tableFrom": "invitation_course",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "invitation_course_invitation_id_fk": {
+          "name": "invitation_course_invitation_id_fk",
+          "tableFrom": "invitation_course",
+          "tableTo": "invitation",
+          "columnsFrom": [
+            "hospital_id",
+            "invitation_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "invitation_course_course_id_fk": {
+          "name": "invitation_course_course_id_fk",
+          "tableFrom": "invitation_course",
+          "tableTo": "course",
+          "columnsFrom": [
+            "hospital_id",
+            "itinerary_id",
+            "course_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "itinerary_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "invitation_course_pk": {
+          "name": "invitation_course_pk",
+          "columns": [
+            "invitation_id",
+            "course_id",
+            "role"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "invitation_course_role_ck": {
+          "name": "invitation_course_role_ck",
+          "value": "\"invitation_course\".\"role\" in ('resident', 'tutor')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.itinerary": {
+      "name": "itinerary",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "itinerary_hospital_id_name_uq": {
+          "name": "itinerary_hospital_id_name_uq",
+          "columns": [
+            {
+              "expression": "hospital_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"name\")",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "itinerary_hospital_id_fk": {
+          "name": "itinerary_hospital_id_fk",
+          "tableFrom": "itinerary",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "itinerary_hospital_id_id_uq": {
+          "name": "itinerary_hospital_id_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hospital_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.clinical_case": {
+      "name": "clinical_case",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "module_id": {
+          "name": "module_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "current_version_id": {
+          "name": "current_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "published": {
+          "name": "published",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "retired_at": {
+          "name": "retired_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "clinical_case_hospital_id_fk": {
+          "name": "clinical_case_hospital_id_fk",
+          "tableFrom": "clinical_case",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "clinical_case_module_id_fk": {
+          "name": "clinical_case_module_id_fk",
+          "tableFrom": "clinical_case",
+          "tableTo": "module",
+          "columnsFrom": [
+            "hospital_id",
+            "module_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "clinical_case_current_version_id_fk": {
+          "name": "clinical_case_current_version_id_fk",
+          "tableFrom": "clinical_case",
+          "tableTo": "clinical_case_version",
+          "columnsFrom": [
+            "hospital_id",
+            "id",
+            "current_version_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "case_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "clinical_case_hospital_id_id_uq": {
+          "name": "clinical_case_hospital_id_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hospital_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.clinical_case_version": {
+      "name": "clinical_case_version",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "case_id": {
+          "name": "case_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "body": {
+          "name": "body",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "options": {
+          "name": "options",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reference_option": {
+          "name": "reference_option",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "explanation": {
+          "name": "explanation",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "image_file_id": {
+          "name": "image_file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "clinical_case_version_hospital_id_fk": {
+          "name": "clinical_case_version_hospital_id_fk",
+          "tableFrom": "clinical_case_version",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "clinical_case_version_case_id_fk": {
+          "name": "clinical_case_version_case_id_fk",
+          "tableFrom": "clinical_case_version",
+          "tableTo": "clinical_case",
+          "columnsFrom": [
+            "hospital_id",
+            "case_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "clinical_case_version_image_file_id_fk": {
+          "name": "clinical_case_version_image_file_id_fk",
+          "tableFrom": "clinical_case_version",
+          "tableTo": "file",
+          "columnsFrom": [
+            "hospital_id",
+            "image_file_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "clinical_case_version_case_id_version_uq": {
+          "name": "clinical_case_version_case_id_version_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "case_id",
+            "version"
+          ]
+        },
+        "clinical_case_version_hospital_id_case_id_id_uq": {
+          "name": "clinical_case_version_hospital_id_case_id_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hospital_id",
+            "case_id",
+            "id"
+          ]
+        },
+        "clinical_case_version_hospital_id_id_uq": {
+          "name": "clinical_case_version_hospital_id_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hospital_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "clinical_case_version_title_ck": {
+          "name": "clinical_case_version_title_ck",
+          "value": "char_length(\"clinical_case_version\".\"title\") <= 160"
+        },
+        "clinical_case_version_options_ck": {
+          "name": "clinical_case_version_options_ck",
+          "value": "jsonb_array_length(\"clinical_case_version\".\"options\") between 2 and 6"
+        },
+        "clinical_case_version_reference_option_ck": {
+          "name": "clinical_case_version_reference_option_ck",
+          "value": "\"clinical_case_version\".\"reference_option\" in ('A', 'B', 'C', 'D', 'E', 'F') and ascii(\"clinical_case_version\".\"reference_option\") - ascii('A') < jsonb_array_length(\"clinical_case_version\".\"options\")"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.module_course": {
+      "name": "module_course",
+      "schema": "",
+      "columns": {
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "module_id": {
+          "name": "module_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "itinerary_id": {
+          "name": "itinerary_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "module_course_hospital_id_fk": {
+          "name": "module_course_hospital_id_fk",
+          "tableFrom": "module_course",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "module_course_module_id_fk": {
+          "name": "module_course_module_id_fk",
+          "tableFrom": "module_course",
+          "tableTo": "module",
+          "columnsFrom": [
+            "hospital_id",
+            "itinerary_id",
+            "module_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "itinerary_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "module_course_course_id_fk": {
+          "name": "module_course_course_id_fk",
+          "tableFrom": "module_course",
+          "tableTo": "course",
+          "columnsFrom": [
+            "hospital_id",
+            "itinerary_id",
+            "course_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "itinerary_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "module_course_pk": {
+          "name": "module_course_pk",
+          "columns": [
+            "module_id",
+            "course_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.module_link": {
+      "name": "module_link",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "module_id": {
+          "name": "module_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "url": {
+          "name": "url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "module_link_hospital_id_fk": {
+          "name": "module_link_hospital_id_fk",
+          "tableFrom": "module_link",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "module_link_module_id_fk": {
+          "name": "module_link_module_id_fk",
+          "tableFrom": "module_link",
+          "tableTo": "module",
+          "columnsFrom": [
+            "hospital_id",
+            "module_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "module_link_module_id_kind_position_uq": {
+          "name": "module_link_module_id_kind_position_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "module_id",
+            "kind",
+            "position"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "module_link_kind_ck": {
+          "name": "module_link_kind_ck",
+          "value": "\"module_link\".\"kind\" in ('activity', 'bibliography')"
+        },
+        "module_link_url_ck": {
+          "name": "module_link_url_ck",
+          "value": "\"module_link\".\"url\" ~ '^https://'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.module_resident": {
+      "name": "module_resident",
+      "schema": "",
+      "columns": {
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "module_id": {
+          "name": "module_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "membership_id": {
+          "name": "membership_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "module_resident_hospital_id_fk": {
+          "name": "module_resident_hospital_id_fk",
+          "tableFrom": "module_resident",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "module_resident_module_id_fk": {
+          "name": "module_resident_module_id_fk",
+          "tableFrom": "module_resident",
+          "tableTo": "module",
+          "columnsFrom": [
+            "hospital_id",
+            "module_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "module_resident_membership_id_fk": {
+          "name": "module_resident_membership_id_fk",
+          "tableFrom": "module_resident",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "hospital_id",
+            "membership_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "module_resident_pk": {
+          "name": "module_resident_pk",
+          "columns": [
+            "module_id",
+            "membership_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.question": {
+      "name": "question",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "module_id": {
+          "name": "module_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "topic": {
+          "name": "topic",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "current_version_id": {
+          "name": "current_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "retired_at": {
+          "name": "retired_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "question_hospital_id_module_id_idx": {
+          "name": "question_hospital_id_module_id_idx",
+          "columns": [
+            {
+              "expression": "hospital_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "module_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"question\".\"retired_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "question_hospital_id_fk": {
+          "name": "question_hospital_id_fk",
+          "tableFrom": "question",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "question_module_id_fk": {
+          "name": "question_module_id_fk",
+          "tableFrom": "question",
+          "tableTo": "module",
+          "columnsFrom": [
+            "hospital_id",
+            "module_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "question_current_version_id_fk": {
+          "name": "question_current_version_id_fk",
+          "tableFrom": "question",
+          "tableTo": "question_version",
+          "columnsFrom": [
+            "hospital_id",
+            "id",
+            "current_version_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "question_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "question_hospital_id_id_uq": {
+          "name": "question_hospital_id_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hospital_id",
+            "id"
+          ]
+        },
+        "question_hospital_id_module_id_position_uq": {
+          "name": "question_hospital_id_module_id_position_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hospital_id",
+            "module_id",
+            "position"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "question_position_ck": {
+          "name": "question_position_ck",
+          "value": "\"question\".\"position\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.question_version": {
+      "name": "question_version",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "question_id": {
+          "name": "question_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "stem": {
+          "name": "stem",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "options": {
+          "name": "options",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "correct": {
+          "name": "correct",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "explanation": {
+          "name": "explanation",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reference": {
+          "name": "reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source_url": {
+          "name": "source_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "image_file_id": {
+          "name": "image_file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "image_url": {
+          "name": "image_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "question_version_hospital_id_fk": {
+          "name": "question_version_hospital_id_fk",
+          "tableFrom": "question_version",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "question_version_question_id_fk": {
+          "name": "question_version_question_id_fk",
+          "tableFrom": "question_version",
+          "tableTo": "question",
+          "columnsFrom": [
+            "hospital_id",
+            "question_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "question_version_image_file_id_fk": {
+          "name": "question_version_image_file_id_fk",
+          "tableFrom": "question_version",
+          "tableTo": "file",
+          "columnsFrom": [
+            "hospital_id",
+            "image_file_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "question_version_question_id_version_uq": {
+          "name": "question_version_question_id_version_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "question_id",
+            "version"
+          ]
+        },
+        "question_version_hospital_id_question_id_id_uq": {
+          "name": "question_version_hospital_id_question_id_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hospital_id",
+            "question_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "question_version_version_ck": {
+          "name": "question_version_version_ck",
+          "value": "\"question_version\".\"version\" > 0"
+        },
+        "question_version_options_ck": {
+          "name": "question_version_options_ck",
+          "value": "jsonb_array_length(\"question_version\".\"options\") between 2 and 6"
+        },
+        "question_version_correct_ck": {
+          "name": "question_version_correct_ck",
+          "value": "\"question_version\".\"correct\" in ('A', 'B', 'C', 'D', 'E', 'F') and ascii(\"question_version\".\"correct\") - ascii('A') < jsonb_array_length(\"question_version\".\"options\")"
+        },
+        "question_version_source_url_ck": {
+          "name": "question_version_source_url_ck",
+          "value": "\"question_version\".\"source_url\" ~ '^https://'"
+        },
+        "question_version_image_url_ck": {
+          "name": "question_version_image_url_ck",
+          "value": "\"question_version\".\"image_url\" ~ '^https://'"
+        },
+        "question_version_image_ck": {
+          "name": "question_version_image_ck",
+          "value": "\"question_version\".\"image_file_id\" is null or \"question_version\".\"image_url\" is null"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.module": {
+      "name": "module",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cover": {
+          "name": "cover",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "syllabus": {
+          "name": "syllabus",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "start_date": {
+          "name": "start_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "due_date": {
+          "name": "due_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "mandatory": {
+          "name": "mandatory",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "simulations_allowed": {
+          "name": "simulations_allowed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "published": {
+          "name": "published",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "pilot_notice": {
+          "name": "pilot_notice",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "retired_at": {
+          "name": "retired_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "itinerary_id": {
+          "name": "itinerary_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "module_itinerary_id_fk": {
+          "name": "module_itinerary_id_fk",
+          "tableFrom": "module",
+          "tableTo": "itinerary",
+          "columnsFrom": [
+            "hospital_id",
+            "itinerary_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "module_hospital_id_fk": {
+          "name": "module_hospital_id_fk",
+          "tableFrom": "module",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "module_hospital_id_id_uq": {
+          "name": "module_hospital_id_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hospital_id",
+            "id"
+          ]
+        },
+        "module_hospital_id_itinerary_id_id_uq": {
+          "name": "module_hospital_id_itinerary_id_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hospital_id",
+            "itinerary_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "module_name_ck": {
+          "name": "module_name_ck",
+          "value": "char_length(\"module\".\"name\") between 1 and 90"
+        },
+        "module_cover_ck": {
+          "name": "module_cover_ck",
+          "value": "\"module\".\"cover\" between 1 and 6"
+        },
+        "module_description_ck": {
+          "name": "module_description_ck",
+          "value": "char_length(\"module\".\"description\") <= 1500"
+        },
+        "module_syllabus_ck": {
+          "name": "module_syllabus_ck",
+          "value": "char_length(\"module\".\"syllabus\") <= 15000"
+        },
+        "module_dates_ck": {
+          "name": "module_dates_ck",
+          "value": "\"module\".\"due_date\" >= \"module\".\"start_date\""
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.module_completion": {
+      "name": "module_completion",
+      "schema": "",
+      "columns": {
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "membership_id": {
+          "name": "membership_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "module_id": {
+          "name": "module_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "module_completion_hospital_id_fk": {
+          "name": "module_completion_hospital_id_fk",
+          "tableFrom": "module_completion",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "module_completion_membership_id_fk": {
+          "name": "module_completion_membership_id_fk",
+          "tableFrom": "module_completion",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "hospital_id",
+            "membership_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "module_completion_module_id_fk": {
+          "name": "module_completion_module_id_fk",
+          "tableFrom": "module_completion",
+          "tableTo": "module",
+          "columnsFrom": [
+            "hospital_id",
+            "module_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "module_completion_pk": {
+          "name": "module_completion_pk",
+          "columns": [
+            "membership_id",
+            "module_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.question_confirmation": {
+      "name": "question_confirmation",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "membership_id": {
+          "name": "membership_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "question_id": {
+          "name": "question_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_id": {
+          "name": "version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confirmed_at": {
+          "name": "confirmed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "confirmed_year": {
+          "name": "confirmed_year",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "question_confirmation_hospital_id_question_id_idx": {
+          "name": "question_confirmation_hospital_id_question_id_idx",
+          "columns": [
+            {
+              "expression": "hospital_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "question_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "question_confirmation_hospital_id_fk": {
+          "name": "question_confirmation_hospital_id_fk",
+          "tableFrom": "question_confirmation",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "question_confirmation_membership_id_fk": {
+          "name": "question_confirmation_membership_id_fk",
+          "tableFrom": "question_confirmation",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "hospital_id",
+            "membership_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "question_confirmation_question_id_fk": {
+          "name": "question_confirmation_question_id_fk",
+          "tableFrom": "question_confirmation",
+          "tableTo": "question",
+          "columnsFrom": [
+            "hospital_id",
+            "question_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "question_confirmation_version_id_fk": {
+          "name": "question_confirmation_version_id_fk",
+          "tableFrom": "question_confirmation",
+          "tableTo": "question_version",
+          "columnsFrom": [
+            "hospital_id",
+            "question_id",
+            "version_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "question_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "question_confirmation_membership_id_question_id_uq": {
+          "name": "question_confirmation_membership_id_question_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "membership_id",
+            "question_id"
+          ]
+        },
+        "question_confirmation_hospital_id_membership_id_id_uq": {
+          "name": "question_confirmation_hospital_id_membership_id_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hospital_id",
+            "membership_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.achievement": {
+      "name": "achievement",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "membership_id": {
+          "name": "membership_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category": {
+          "name": "category",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "done_on": {
+          "name": "done_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "file_id": {
+          "name": "file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "review_comment": {
+          "name": "review_comment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reviewed_by": {
+          "name": "reviewed_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reviewed_at": {
+          "name": "reviewed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "revision": {
+          "name": "revision",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        }
+      },
+      "indexes": {
+        "achievement_hospital_id_membership_id_done_on_idx": {
+          "name": "achievement_hospital_id_membership_id_done_on_idx",
+          "columns": [
+            {
+              "expression": "hospital_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "membership_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "done_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "achievement_hospital_id_status_done_on_idx": {
+          "name": "achievement_hospital_id_status_done_on_idx",
+          "columns": [
+            {
+              "expression": "hospital_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "done_on",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "achievement_hospital_id_fk": {
+          "name": "achievement_hospital_id_fk",
+          "tableFrom": "achievement",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "achievement_membership_id_fk": {
+          "name": "achievement_membership_id_fk",
+          "tableFrom": "achievement",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "hospital_id",
+            "membership_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "achievement_reviewed_by_fk": {
+          "name": "achievement_reviewed_by_fk",
+          "tableFrom": "achievement",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "hospital_id",
+            "reviewed_by"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "achievement_file_id_fk": {
+          "name": "achievement_file_id_fk",
+          "tableFrom": "achievement",
+          "tableTo": "file",
+          "columnsFrom": [
+            "hospital_id",
+            "file_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "achievement_hospital_id_file_id_uq": {
+          "name": "achievement_hospital_id_file_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hospital_id",
+            "file_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "achievement_category_ck": {
+          "name": "achievement_category_ck",
+          "value": "\"achievement\".\"category\" in ('publication', 'research', 'congress', 'course', 'clinical_session', 'other')"
+        },
+        "achievement_status_ck": {
+          "name": "achievement_status_ck",
+          "value": "\"achievement\".\"status\" in ('pending', 'validated', 'returned')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.rubric": {
+      "name": "rubric",
+      "schema": "",
+      "columns": {
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "year": {
+          "name": "year",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "study_points": {
+          "name": "study_points",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "weights": {
+          "name": "weights",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "itinerary_id": {
+          "name": "itinerary_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "rubric_itinerary_id_fk": {
+          "name": "rubric_itinerary_id_fk",
+          "tableFrom": "rubric",
+          "tableTo": "itinerary",
+          "columnsFrom": [
+            "hospital_id",
+            "itinerary_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "rubric_hospital_id_fk": {
+          "name": "rubric_hospital_id_fk",
+          "tableFrom": "rubric",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "rubric_pk": {
+          "name": "rubric_pk",
+          "columns": [
+            "hospital_id",
+            "itinerary_id",
+            "year"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.attempt": {
+      "name": "attempt",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "membership_id": {
+          "name": "membership_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "module_id": {
+          "name": "module_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "config": {
+          "name": "config",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "deadline_at": {
+          "name": "deadline_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "correct_count": {
+          "name": "correct_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "score": {
+          "name": "score",
+          "type": "numeric(3, 1)",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "attempt_hospital_id_membership_id_module_id_idx": {
+          "name": "attempt_hospital_id_membership_id_module_id_idx",
+          "columns": [
+            {
+              "expression": "hospital_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "membership_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "module_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "attempt_hospital_id_fk": {
+          "name": "attempt_hospital_id_fk",
+          "tableFrom": "attempt",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "attempt_membership_id_fk": {
+          "name": "attempt_membership_id_fk",
+          "tableFrom": "attempt",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "hospital_id",
+            "membership_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "attempt_module_id_fk": {
+          "name": "attempt_module_id_fk",
+          "tableFrom": "attempt",
+          "tableTo": "module",
+          "columnsFrom": [
+            "hospital_id",
+            "module_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "attempt_hospital_id_membership_id_id_uq": {
+          "name": "attempt_hospital_id_membership_id_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "hospital_id",
+            "membership_id",
+            "id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "attempt_status_ck": {
+          "name": "attempt_status_ck",
+          "value": "\"attempt\".\"status\" in ('open', 'submitted', 'expired')"
+        },
+        "attempt_result_ck": {
+          "name": "attempt_result_ck",
+          "value": "num_nulls(\"attempt\".\"score\", \"attempt\".\"correct_count\", \"attempt\".\"closed_at\") = case when \"attempt\".\"status\" = 'open' then 3 else 0 end"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.attempt_item": {
+      "name": "attempt_item",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "membership_id": {
+          "name": "membership_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempt_id": {
+          "name": "attempt_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "question_id": {
+          "name": "question_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version_id": {
+          "name": "version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "option_order": {
+          "name": "option_order",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "selected": {
+          "name": "selected",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "attempt_item_hospital_id_fk": {
+          "name": "attempt_item_hospital_id_fk",
+          "tableFrom": "attempt_item",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "attempt_item_attempt_id_fk": {
+          "name": "attempt_item_attempt_id_fk",
+          "tableFrom": "attempt_item",
+          "tableTo": "attempt",
+          "columnsFrom": [
+            "hospital_id",
+            "membership_id",
+            "attempt_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "membership_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "attempt_item_version_id_fk": {
+          "name": "attempt_item_version_id_fk",
+          "tableFrom": "attempt_item",
+          "tableTo": "question_version",
+          "columnsFrom": [
+            "hospital_id",
+            "question_id",
+            "version_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "question_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "attempt_item_attempt_id_position_uq": {
+          "name": "attempt_item_attempt_id_position_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "attempt_id",
+            "position"
+          ]
+        },
+        "attempt_item_attempt_id_question_id_uq": {
+          "name": "attempt_item_attempt_id_question_id_uq",
+          "nullsNotDistinct": false,
+          "columns": [
+            "attempt_id",
+            "question_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.case_decision": {
+      "name": "case_decision",
+      "schema": "",
+      "columns": {
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "membership_id": {
+          "name": "membership_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "case_version_id": {
+          "name": "case_version_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "selected": {
+          "name": "selected",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "decided_at": {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "case_decision_hospital_id_fk": {
+          "name": "case_decision_hospital_id_fk",
+          "tableFrom": "case_decision",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "case_decision_membership_id_fk": {
+          "name": "case_decision_membership_id_fk",
+          "tableFrom": "case_decision",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "hospital_id",
+            "membership_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "case_decision_case_version_id_fk": {
+          "name": "case_decision_case_version_id_fk",
+          "tableFrom": "case_decision",
+          "tableTo": "clinical_case_version",
+          "columnsFrom": [
+            "hospital_id",
+            "case_version_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "case_decision_pk": {
+          "name": "case_decision_pk",
+          "columns": [
+            "membership_id",
+            "case_version_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.question_answer": {
+      "name": "question_answer",
+      "schema": "",
+      "columns": {
+        "confirmation_id": {
+          "name": "confirmation_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "membership_id": {
+          "name": "membership_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "selected": {
+          "name": "selected",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_correct": {
+          "name": "is_correct",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "question_answer_hospital_id_fk": {
+          "name": "question_answer_hospital_id_fk",
+          "tableFrom": "question_answer",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "question_answer_confirmation_id_fk": {
+          "name": "question_answer_confirmation_id_fk",
+          "tableFrom": "question_answer",
+          "tableTo": "question_confirmation",
+          "columnsFrom": [
+            "hospital_id",
+            "membership_id",
+            "confirmation_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "membership_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "question_answer_selected_ck": {
+          "name": "question_answer_selected_ck",
+          "value": "\"question_answer\".\"selected\" in ('A', 'B', 'C', 'D', 'E', 'F')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.question_mark": {
+      "name": "question_mark",
+      "schema": "",
+      "columns": {
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "membership_id": {
+          "name": "membership_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "question_id": {
+          "name": "question_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "favorite": {
+          "name": "favorite",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "doubtful": {
+          "name": "doubtful",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "question_mark_hospital_id_fk": {
+          "name": "question_mark_hospital_id_fk",
+          "tableFrom": "question_mark",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "question_mark_membership_id_fk": {
+          "name": "question_mark_membership_id_fk",
+          "tableFrom": "question_mark",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "hospital_id",
+            "membership_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "question_mark_question_id_fk": {
+          "name": "question_mark_question_id_fk",
+          "tableFrom": "question_mark",
+          "tableTo": "question",
+          "columnsFrom": [
+            "hospital_id",
+            "question_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "question_mark_pk": {
+          "name": "question_mark_pk",
+          "columns": [
+            "membership_id",
+            "question_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.study_cursor": {
+      "name": "study_cursor",
+      "schema": "",
+      "columns": {
+        "hospital_id": {
+          "name": "hospital_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "membership_id": {
+          "name": "membership_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "module_id": {
+          "name": "module_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "question_id": {
+          "name": "question_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "study_cursor_hospital_id_fk": {
+          "name": "study_cursor_hospital_id_fk",
+          "tableFrom": "study_cursor",
+          "tableTo": "hospital",
+          "columnsFrom": [
+            "hospital_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "study_cursor_membership_id_fk": {
+          "name": "study_cursor_membership_id_fk",
+          "tableFrom": "study_cursor",
+          "tableTo": "membership",
+          "columnsFrom": [
+            "hospital_id",
+            "membership_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "study_cursor_module_id_fk": {
+          "name": "study_cursor_module_id_fk",
+          "tableFrom": "study_cursor",
+          "tableTo": "module",
+          "columnsFrom": [
+            "hospital_id",
+            "module_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "study_cursor_question_id_fk": {
+          "name": "study_cursor_question_id_fk",
+          "tableFrom": "study_cursor",
+          "tableTo": "question",
+          "columnsFrom": [
+            "hospital_id",
+            "question_id"
+          ],
+          "columnsTo": [
+            "hospital_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "study_cursor_pk": {
+          "name": "study_cursor_pk",
+          "columns": [
+            "membership_id",
+            "module_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}
