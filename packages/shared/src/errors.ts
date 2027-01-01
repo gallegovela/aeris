@@ -8,6 +8,16 @@ export const ERRORS = {
   NotFound: { status: 404, message: "No encontrado." },
   LastAdmin: { status: 409, message: "El hospital no puede quedarse sin administrador activo." },
   NoActiveHospital: { status: 409, message: "Elige un hospital para continuar." },
+  TooLarge: { status: 413, message: "El fichero supera el tamaño máximo." },
+  UnsupportedType: {
+    status: 415,
+    message: "Formato no admitido. No se aceptan imágenes DICOM.",
+  },
+  FileEncryptionUnavailable: {
+    status: 503,
+    message:
+      "Ahora mismo no se pueden guardar ni abrir justificantes. Avisa a la administración del campus.",
+  },
   ValidationError: { status: 422, message: "Revisa los datos enviados." },
   RateLimited: { status: 429, message: "Demasiados intentos. Inténtalo más tarde." },
   InvalidToken: { status: 400, message: "El enlace no es válido o ha caducado." },

@@ -1,5 +1,4 @@
 import { createDb, createPool, describeError, runMigrations } from "@aeris/db";
-import { HeadBucketCommand, S3Client } from "@aws-sdk/client-s3";
 import { serve } from "@hono/node-server";
 import { createApp } from "./app.js";
 import { checkMail, describeSmtpUrl, smtpSecrets } from "./auth/mail-log.js";
@@ -7,6 +6,7 @@ import { createMailer } from "./auth/mailer.js";
 import { createOidcProvider } from "./auth/oidc.js";
 import { sessionResolver } from "./auth/session.js";
 import { loadConfig } from "./config.js";
+import { createS3Storage } from "./files/storage.js";
 import { logger } from "./logger.js";
 
 const config = loadConfig(process.env);
@@ -24,15 +24,20 @@ const pool = createPool(config.databaseUrl, config.dbSchema);
 // Sin este manejador, un error en una conexión inactiva detendría el proceso.
 pool.on("error", (error) => logger.error({ error: error.name }, "error del pool de base de datos"));
 
-const s3 = new S3Client({
+const storage = createS3Storage({
   endpoint: config.s3Endpoint,
   region: config.s3Region,
-  forcePathStyle: true,
-  credentials: {
-    accessKeyId: config.s3AccessKeyId,
-    secretAccessKey: config.s3SecretAccessKey,
-  },
+  bucket: config.s3Bucket,
+  accessKeyId: config.s3AccessKeyId,
+  secretAccessKey: config.s3SecretAccessKey,
 });
+// Sin clave solo fallan los justificantes. El valor nunca se registra.
+if (config.fileEncKeyStatus !== "ok") {
+  logger.warn(
+    { event: `files.key_${config.fileEncKeyStatus}` },
+    "sin clave de cifrado: no se pueden guardar ni abrir justificantes",
+  );
+}
 
 const db = createDb(pool);
 
@@ -50,10 +55,8 @@ const app = createApp({
     await pool.query("select 1");
     return true;
   },
-  checkStorage: async () => {
-    await s3.send(new HeadBucketCommand({ Bucket: config.s3Bucket }));
-    return true;
-  },
+  checkStorage: () => storage.ping(),
+  files: { storage, encryptionKey: config.fileEncKey },
 });
 
 const server = serve({ fetch: app.fetch, port: config.port });

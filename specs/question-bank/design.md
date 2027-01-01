@@ -58,6 +58,8 @@ El docente **ve la solución y comentario**, pero estos endpoints jamás devuelv
 
 `/banco/:moduleId` (tabla, buscador, filtro tema, diálogo `QuestionDialog` con selector 2–6 opciones y radio de correcta, importar/exportar), reutiliza `ImageUpload` de `files`.
 
+Contrato con [files](../files/design.md) (#30): antes de guardar `imageFileId`, `assertUsableFile` con propósito `question_image`; los residentes no ven ninguna imagen hasta que esta pieza añada su política `IMAGE_READ_POLICIES.question_image`. Se muestran con `ImageViewer`.
+
 ## Fuera del piloto
 
 Reordenación manual de preguntas.
@@ -76,6 +78,7 @@ Reordenación manual de preguntas.
 
 ## Historial de cambios
 
+- 2026-12-30 — Contrato de `files` para las imágenes (#30)
 - 2026-12-29 — `QuestionInput` rechaza `imageFileId` e `imageUrl` a la vez (422) (#6)
 - 2026-12-29 — Alcance del tutor por itinerario en todos los endpoints (#13)
 - 2026-12-25 — Creado (#2)

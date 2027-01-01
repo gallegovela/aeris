@@ -44,7 +44,7 @@ Todas con `x-audience: "self"`. Un tutor en «vista de residente» usa estas rut
 
 ## Frontend
 
-`apps/web/src/routes/estudio/$moduleId.tsx`, `apps/web/src/components/study/{QuestionCard,QuestionMap,ImageZoom,Marks}.tsx`, `simulacros/*`. TanStack Query con **actualización optimista** al confirmar (revierte ante error); precarga de la pregunta siguiente; `ImageZoom` con pellizco/doble toque (CSS `touch-action` + `<dialog>`; sin librería). Temporizador del cliente solo informativo (`deadlineAt` del servidor).
+`apps/web/src/routes/estudio/$moduleId.tsx`, `apps/web/src/components/study/{QuestionCard,QuestionMap,Marks}.tsx`, `simulacros/*`. TanStack Query con **actualización optimista** al confirmar (revierte ante error); precarga de la pregunta siguiente; imágenes con `ImageViewer` de [files](../files/design.md) (#30). Temporizador del cliente solo informativo (`deadlineAt` del servidor).
 
 ## Errores
 
@@ -79,6 +79,7 @@ Respuestas, aciertos y marcas solo salen a `owner`. Los respuestas de la pregunt
 
 ## Historial de cambios
 
+- 2026-12-30 — `ImageZoom` se sustituye por `ImageViewer` de `files` (#30)
 - 2026-12-29 — Usa `asOwner(actor)` y el repositorio de avance de 0b (#9)
 - 2026-12-26 — `membership_id` (Q9) y nota congelada de simulacros con preguntas retiradas (Q14) (#2)
 - 2026-12-25 — Creado (#2)

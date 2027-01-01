@@ -41,7 +41,7 @@ export type CaseView = { id; versionId; title; body; options:string[]; imageUrl:
 
 ## Pantallas
 
-`/modulos/:id/casos` (lista), `/casos/:id` (caso, opciones, explicación), edición en el Banco de preguntas (pestaña «Casos»). Imagen con `ImageZoom` de [practice](../practice/design.md).
+`/modulos/:id/casos` (lista), `/casos/:id` (caso, opciones, explicación), edición en el Banco de preguntas (pestaña «Casos»). Imagen con `ImageViewer` de [files](../files/design.md). Antes de guardar `imageFileId`, `assertUsableFile` con propósito `case_image`; los residentes no ven la imagen hasta que esta pieza añada `IMAGE_READ_POLICIES.case_image` (#30).
 
 ## Errores
 
@@ -66,5 +66,6 @@ export type CaseView = { id; versionId; title; body; options:string[]; imageUrl:
 
 ## Historial de cambios
 
+- 2026-12-30 — Visor y contrato de imágenes de `files` (#30)
 - 2026-12-29 — Alcance del tutor por itinerario en los endpoints docentes (#13)
 - 2026-12-25 — Creado (#2)

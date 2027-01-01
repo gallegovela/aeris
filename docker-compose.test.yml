@@ -19,6 +19,8 @@ services:
       OIDC_GOOGLE_CLIENT_SECRET: ""
       OIDC_LINKEDIN_CLIENT_ID: ""
       OIDC_LINKEDIN_CLIENT_SECRET: ""
+      # Clave ficticia de pruebas.
+      FILE_ENC_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
     expose:
       - "3000"
     networks:
@@ -52,6 +54,7 @@ services:
       OIDC_GOOGLE_CLIENT_SECRET: ""
       OIDC_LINKEDIN_CLIENT_ID: ""
       OIDC_LINKEDIN_CLIENT_SECRET: ""
+      FILE_ENC_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
     networks:
       - default
       - gvinfra

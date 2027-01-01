@@ -5,6 +5,7 @@ import { enrollment, invitation } from "@aeris/db";
 import { type Action, type PermissionRule, PERMISSIONS } from "@aeris/shared";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { and, eq } from "drizzle-orm";
+import { pdfFile, uploadForm } from "./files.js";
 import type { Fixture } from "./fixtures.js";
 import { listOperations, type Operation } from "./inventory.js";
 
@@ -12,6 +13,8 @@ export type Probe = {
   params?: Record<string, string>;
   query?: Record<string, string>;
   body?: unknown;
+  /** Cuerpo `multipart`; la cabecera la pone la petición. */
+  form?: () => FormData;
   /** Se ejecuta antes de cada llamada: las escrituras se repiten. */
   prepare?: () => Promise<void>;
 };
@@ -89,6 +92,11 @@ export const PROBES: Record<string, (f: Fixture) => Probe> = {
   "POST /api/modules/{id}/unpublish": (f) => ({ params: { id: f.moduleId } }),
   "GET /api/auth/oidc/{provider}/start": () => ({ params: { provider: "google" } }),
   "GET /api/auth/oidc/{provider}/callback": () => ({ params: { provider: "google" } }),
+  "POST /api/files/images": (f) => ({
+    form: () => uploadForm(f.image, { purpose: "question_image" }),
+  }),
+  "POST /api/files/proofs": () => ({ form: () => uploadForm(pdfFile()) }),
+  "GET /api/files/{id}": (f) => ({ params: { id: f.imageFileId } }),
 };
 
 /** Excepciones a las claves prohibidas, cada una con su motivo en un comentario. */
@@ -102,6 +110,7 @@ export const PLATFORM_READ_OPERATIONS: readonly string[] = [
   "GET /api/courses",
   "GET /api/courses/{courseId}/students",
   "GET /api/courses/{courseId}/invitations",
+  "GET /api/files/{id}",
   "GET /api/modules",
   "GET /api/modules/{id}",
   "GET /api/dashboard/admin",
@@ -183,6 +192,7 @@ async function call(app: OpenAPIHono, op: Operation, probe: Probe, who: Caller):
       ...(hasBody ? { "content-type": "application/json" } : {}),
     },
     ...(hasBody ? { body: JSON.stringify(probe.body) } : {}),
+    ...(probe.form ? { body: probe.form() } : {}),
   });
   return { status: response.status, text: await response.text() };
 }

@@ -87,6 +87,7 @@ const MATRIX: Record<Action, { roles: Kind[]; own: Kind[] } | "platform"> = {
   "achievement.review": { roles: [T, A], own: [] },
   "ranking.read": { roles: [R, T, A], own: [] },
   "rubric.write": { roles: [A], own: [] },
+  "image.upload": { roles: [T, A], own: [] },
   "file.read": { roles: [R, T, A], own: [] },
 };
 

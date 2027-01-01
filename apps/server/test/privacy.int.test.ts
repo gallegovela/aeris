@@ -17,6 +17,7 @@ const appFor = (f: Fixture) =>
     resolveActor: testResolver(f.actors),
     mailer: { sendMagicLink: async () => ({}), sendInvitation: async () => ({}) },
     appUrl: "http://localhost:3000",
+    files: { storage: f.storage, encryptionKey: Buffer.alloc(32) },
   });
 
 const responses = { 200: { description: "ok" } };

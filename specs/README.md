@@ -11,7 +11,7 @@ Estados: `borrador` → `requisitos listos` → `diseñado` → `en desarrollo` 
 | [plataforma](plataforma/README.md) | PLAT | Transversal: stack, despliegue, modelo de datos, RGPD, líneas paralelas | 1 Base | borrador |
 | [hospitals](hospitals/README.md) | HOS | Hospitales multi-hospital y rol de plataforma (nuevo, Q2) | 1 Base | diseñado |
 | [rules-engine](rules-engine/README.md) | REG | M20 Permisos, fechas, avance, ritmo | 1 Base | diseñado |
-| [files](files/README.md) | FIL | M21 Ficheros e imágenes | 1 Base | borrador |
+| [files](files/README.md) | FIL | M21 Ficheros e imágenes | 1 Base | en desarrollo |
 | [layout](layout/README.md) | NAV | M03 Navegación y layout (M19 «Vista de residente», retirada en #26) | 1 Base | diseñado |
 | [auth](auth/README.md) | AUT | M02 Autenticación y solicitud de perfil | 2 Identidad | diseñado |
 | [courses](courses/README.md) | CUR | Itinerarios, cursos e inscripciones (nuevo, #13) | 2 Identidad | diseñado |
@@ -42,6 +42,7 @@ La carpeta de un módulo se resuelve por la etiqueta del issue: `module:platafor
 
 ## Historial de cambios
 
+- 2026-12-30 — `files` diseñado: imágenes cerradas por defecto, justificantes por curso y arranque sin clave de cifrado; acción `image.upload` en `rules-engine`; notas para `question-bank`, `clinical-cases` y `achievements` (#30)
 - 2026-12-30 — `modules` diseñado: catálogo, configuración, publicación y ficha; orden por olas en `plataforma/lines.md`; «Módulos» deja de estar en «Próximamente» en `layout` (#31)
 - 2026-12-31 — `dashboard`: módulo nuevo (prefijo `DSH`); ajustes en `layout`, `courses`, `hospitals`, `rules-engine`, `auth` y `plataforma` (#33)
 - 2026-12-30 — `layout` y `landing` diseñados: estructura del campus y portada; sin «Vista de residente»; ajustes en `auth` y `courses` (#26)

@@ -24,6 +24,7 @@ export {
   findEnrollments,
   insertDefaultItinerary,
 } from "./courses.js";
+export { deleteFileRow, type FileRecord, findFile, insertFile } from "./files.js";
 export {
   hospitalDashboard,
   listHospitalFigures,
