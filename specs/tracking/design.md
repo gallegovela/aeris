@@ -113,7 +113,7 @@ export const STATE_LABELS: Record<PaceState, string>;
 
 Orden: alias (`localeCompare(..., "es")`) y, dentro, orden de catálogo.
 
-`trackingOptions`: residentes distintos (orden por alias) y módulos distintos (orden de primera aparición en el catálogo según las filas) de las filas **sin filtrar**.
+`trackingOptions`: residentes distintos (orden por alias) y módulos distintos (orden por nombre, `localeCompare(..., "es")`) de las filas **sin filtrar**.
 
 `nextToStudy`: filas con `total > 0` y `state !== "completed"`; la de `dueDate` más antigua, `null` al final; a igualdad, la primera en el orden recibido.
 `nextDue`: filas con `total > 0`, `dueDate !== null` y `state` distinto de `completed` y `overdue`; la de `dueDate` menor. No necesita «hoy».
