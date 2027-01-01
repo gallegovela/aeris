@@ -1,4 +1,9 @@
-import type { ModuleDetail, ModuleOptions, ModulesResponse } from "@aeris/shared";
+import type {
+  LibraryResponse,
+  ModuleDetail,
+  ModuleOptions,
+  ModulesResponse,
+} from "@aeris/shared";
 import { useQuery } from "@tanstack/react-query";
 import { apiFetch } from "../lib/api";
 import { useMe } from "./use-me";
@@ -16,6 +21,17 @@ export function useModules() {
   return useQuery({
     queryKey: [...MODULES_KEY, scope, "list"],
     queryFn: () => apiFetch<ModulesResponse>("/api/modules"),
+    enabled: ready,
+    retry: false,
+  });
+}
+
+/** Bajo `MODULES_KEY`: guardar un módulo la refresca. */
+export function useLibrary() {
+  const { ready, scope } = useScope();
+  return useQuery({
+    queryKey: [...MODULES_KEY, scope, "library"],
+    queryFn: () => apiFetch<LibraryResponse>("/api/library"),
     enabled: ready,
     retry: false,
   });

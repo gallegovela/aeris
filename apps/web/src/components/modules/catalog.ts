@@ -9,7 +9,7 @@ const inTab = (module: Listed, tab: CatalogTab) =>
   tab === "all" || module.published === (tab === "published");
 
 /** Sin mayúsculas ni acentos. */
-const fold = (text: string) =>
+export const fold = (text: string) =>
   text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
 export function filterModules<T extends Listed>(

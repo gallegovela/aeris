@@ -112,13 +112,15 @@ describe("navFor", () => {
     expect(labels(me({}))).toEqual([[null, ["Inicio"]]]);
   });
 
-  it("solo Inicio, Módulos y Cursos tienen destino", () => {
+  // Cubre: CA-BIB-12
+  it("solo Inicio, Módulos, Biblioteca y Cursos tienen destino", () => {
     const items = navFor(me({ admin: true, roles: ["resident"], platform: true })).flatMap(
       (section) => section.items,
     );
     expect(items.filter((item) => item.to).map((item) => [item.id, item.to])).toEqual([
       ["home", "/inicio"],
       ["modules", "/modulos"],
+      ["library", "/biblioteca"],
       ["courses", "/cursos"],
     ]);
   });
@@ -131,6 +133,7 @@ describe("sectionTitle", () => {
     expect(sectionTitle("/cursos/x")).toBe("Cursos");
     expect(sectionTitle("/modulos")).toBe("Módulos");
     expect(sectionTitle("/modulos/x")).toBe("Módulos");
+    expect(sectionTitle("/biblioteca")).toBe("Biblioteca");
     expect(sectionTitle("/mi-perfil")).toBe("Mi perfil");
     expect(sectionTitle("/otra")).toBe("");
   });
