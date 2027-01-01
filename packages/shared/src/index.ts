@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+export * from "./achievements.js";
+export * from "./achievements.schema.js";
 export * from "./auth.schema.js";
 export * from "./cases.schema.js";
 export * from "./course.js";
