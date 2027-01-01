@@ -1,7 +1,7 @@
 // Comprobador de privacidad: llama a todas las operaciones declaradas como quien
 // no es el titular de los datos privados.
 import { isDeepStrictEqual } from "node:util";
-import { enrollment, invitation, question } from "@aeris/db";
+import { enrollment, invitation, question, studyModule } from "@aeris/db";
 import { type Action, type PermissionRule, PERMISSIONS } from "@aeris/shared";
 import type { OpenAPIHono } from "@hono/zod-openapi";
 import { and, eq } from "drizzle-orm";
@@ -61,6 +61,30 @@ const questionProbe = (f: Fixture): Probe => {
     params: { id },
     prepare: async () => {
       await f.db.update(question).set({ retiredAt: null }).where(eq(question.id, id));
+    },
+  };
+};
+
+/**
+ * Las escrituras de práctica van después de las de módulos y banco, que dejan el
+ * módulo en borrador, la pregunta retirada y otra versión actual: se republica y
+ * se recupera antes de cada llamada. La versión no se restaura (`PUT` calcularía
+ * otra vez la 2); `confirm` envía la vigente.
+ */
+const studyProbe = (f: Fixture, body?: { selected: string; versionId: string }): Probe => {
+  const questionId = f.questions[0]?.id ?? "";
+  return {
+    params: { moduleId: f.moduleId, questionId },
+    ...(body ? { body } : {}),
+    prepare: async () => {
+      await f.db.update(studyModule).set({ published: true }).where(eq(studyModule.id, f.moduleId));
+      await f.db.update(question).set({ retiredAt: null }).where(eq(question.id, questionId));
+      if (!body) return;
+      const [row] = await f.db
+        .select({ versionId: question.currentVersionId })
+        .from(question)
+        .where(eq(question.id, questionId));
+      body.versionId = row?.versionId ?? "";
     },
   };
 };
@@ -132,6 +156,18 @@ export const PROBES: Record<string, (f: Fixture) => Probe> = {
     form: () => uploadForm(Buffer.from(csvFile), {}, "preguntas.csv"),
   }),
   "GET /api/modules/{id}/questions/export": (f) => ({ params: { id: f.moduleId } }),
+  "GET /api/study/{moduleId}": (f) => studyProbe(f),
+  "GET /api/study/{moduleId}/questions/{questionId}": (f) => studyProbe(f),
+  "POST /api/study/{moduleId}/questions/{questionId}/confirm": (f) =>
+    studyProbe(f, { selected: "A", versionId: f.questions[0]?.versionId ?? "" }),
+  "PUT /api/study/{moduleId}/cursor": (f) => ({
+    ...studyProbe(f),
+    body: { questionId: f.questions[0]?.id ?? "" },
+  }),
+  "PUT /api/study/{moduleId}/questions/{questionId}/marks": (f) => ({
+    ...studyProbe(f),
+    body: { favorite: true, doubtful: false },
+  }),
   "GET /api/auth/oidc/{provider}/start":() => ({ params: { provider: "google" } }),
   "GET /api/auth/oidc/{provider}/callback": () => ({ params: { provider: "google" } }),
   "POST /api/files/images": (f) => ({

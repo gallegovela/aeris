@@ -1,8 +1,13 @@
-import { membership } from "@aeris/db";
+import { membership, questionConfirmation } from "@aeris/db";
 import { createRoute, z } from "@hono/zod-openapi";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { attempt, questionAnswer } from "../../../packages/db/src/schema/private.js";
+import {
+  attempt,
+  questionAnswer,
+  questionMark,
+  studyCursor,
+} from "../../../packages/db/src/schema/private.js";
 import { createApp } from "../src/app.js";
 import { createRouter, defineRoute } from "../src/http/route.js";
 import { testResolver } from "./support/actors.js";
@@ -121,6 +126,14 @@ describe("privacidad de las respuestas", () => {
       });
 
       expect(faults).toEqual([]);
+
+      // El comprobador no exige éxito en las rutas `self`: las sondas de práctica
+      // tienen que haber escrito de verdad, y en los datos de quien llama.
+      const other = fixture.otherResidentMembershipId;
+      for (const table of [questionConfirmation, questionMark, studyCursor]) {
+        const rows = await fixture.db.select().from(table).where(eq(table.membershipId, other));
+        expect(rows).toHaveLength(1);
+      }
     });
   });
 
