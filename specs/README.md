@@ -17,7 +17,7 @@ Estados: `borrador` → `requisitos listos` → `diseñado` → `en desarrollo` 
 | [courses](courses/README.md) | CUR | Itinerarios, cursos e inscripciones (nuevo, #13) | 2 Identidad | diseñado |
 | [profiles](profiles/README.md) | PER | M17 Administración de perfiles + M18 Mi perfil | 2 Identidad | borrador |
 | [landing](landing/README.md) | POR | M01 Portada pública | 2 Identidad | diseñado |
-| [modules](modules/README.md) | MOD | M04 Catálogo + M05 Configuración + M06 Ficha | 3 Contenido | borrador |
+| [modules](modules/README.md) | MOD | M04 Catálogo + M05 Configuración + M06 Ficha | 3 Contenido | en desarrollo |
 | [question-bank](question-bank/README.md) | BNK | M10 Banco de preguntas (CSV, versiones) | 3 Contenido | borrador |
 | [library](library/README.md) | BIB | M11 Biblioteca (solo enlaces por ahora) | 3 Contenido | borrador |
 | [practice](practice/README.md) | PRA | M07 Estudio guiado + M08 Simulacros (motor común) | 4 Residente | borrador |
@@ -42,6 +42,7 @@ La carpeta de un módulo se resuelve por la etiqueta del issue: `module:platafor
 
 ## Historial de cambios
 
+- 2026-12-30 — `modules` diseñado: catálogo, configuración, publicación y ficha; orden por olas en `plataforma/lines.md`; «Módulos» deja de estar en «Próximamente» en `layout` (#31)
 - 2026-12-31 — `dashboard`: módulo nuevo (prefijo `DSH`); ajustes en `layout`, `courses`, `hospitals`, `rules-engine`, `auth` y `plataforma` (#33)
 - 2026-12-30 — `layout` y `landing` diseñados: estructura del campus y portada; sin «Vista de residente»; ajustes en `auth` y `courses` (#26)
 - 2026-12-30 — `hospitals` diseñado: consulta de solo lectura del administrador de plataforma; ajustes en `rules-engine`, `auth`, `courses` y `plataforma` (#27)

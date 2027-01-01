@@ -10,6 +10,7 @@ import {
   insertHospitalWithAdmins,
   invitation,
   membership,
+  moduleCourse,
   question,
   questionConfirmation,
   questionVersion,
@@ -47,7 +48,10 @@ export interface Fixture {
   ownerMembershipId: string;
   /** Segundo residente, sin datos privados. */
   otherResidentMembershipId: string;
+  /** Publicado y asignado a R1. */
   moduleId: string;
+  /** El itinerario por defecto. */
+  itineraryId: string;
   questions: FixtureQuestion[];
   caseVersionIds: string[];
   /** R1 (el del tutor y los residentes) y R2 del itinerario por defecto. */
@@ -285,6 +289,10 @@ async function seed(db: Database, size: number): Promise<Fixture> {
 
   const [r1, r2] = await findCourses(db, hospitalId);
   if (!r1 || !r2) throw new Error("El hospital no tiene cursos");
+  await db.update(studyModule).set({ published: true }).where(eq(studyModule.id, moduleId));
+  await db
+    .insert(moduleCourse)
+    .values({ hospitalId, moduleId, itineraryId: r1.itineraryId, courseId: r1.id });
   const invitationId = uuidv7();
   const invited = "invitado@fixture.example";
   async function restoreInvitation() {
@@ -341,6 +349,7 @@ async function seed(db: Database, size: number): Promise<Fixture> {
     ownerMembershipId: owner.id,
     otherResidentMembershipId: other.id,
     moduleId,
+    itineraryId: r1.itineraryId,
     questions,
     caseVersionIds,
     courseId: r1.id,

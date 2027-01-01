@@ -43,6 +43,20 @@ flowchart TD
   L4a & L4b --> L4c[4c ranking]
 ```
 
+## Orden del contenido por olas (Q36 y Q37 de #1)
+
+Sustituye, para lo que falta por construir, el orden de L2 a L4 de la tabla anterior. Las piezas de una ola van en paralelo y la ola siguiente se crea cuando la anterior está fusionada.
+
+| Ola | Piezas |
+| --- | --- |
+| 1 | `files` (#30) y `modules` (#31); no dependen entre sí (las portadas son fijas) |
+| 2 | `question-bank` y `library` |
+| 3 | `practice` (estudio guiado) y `clinical-cases` |
+| 4 | `practice` (simulacros) y `tracking` |
+| 5 | `ranking` |
+
+`achievements` puede entrar en cualquier momento tras la ola 1. `practice` se divide en dos piezas secuenciales, estudio y simulacros (Q37), en lugar del hijo único de L3. El contenido de producción lo crea el equipo docente desde la web (Q39).
+
 ## Criterios de entrada y salida de 0a
 
 - **Entrada**: el runner de CI tiene acceso a `gvinfra`. Si no lo tiene, 0a se bloquea y se pregunta al responsable.
@@ -74,6 +88,7 @@ Línea L0, `module:plataforma`, depende de 0a-2: scripts de copia y restauració
 
 ## Historial de cambios
 
+- 2026-12-30 — Orden del contenido por olas y división de `practice` (Q36, Q37 de #1) (#31)
 - 2026-12-31 — Línea de paneles de inicio (#33)
 - 2026-12-29 — Orden de L0 y L1: `auth` depende de 0b y no de `hospitals`; 0c, 0d y 0e tras 1a; `GET /api/me` pasa a `auth`; definición de hecho de las piezas con endpoints (#9)
 - 2026-12-29 — 1b `profiles` depende de 0e `layout` (#9, revisión del arquitecto)
