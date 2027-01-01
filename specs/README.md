@@ -19,7 +19,7 @@ Estados: `borrador` → `requisitos listos` → `diseñado` → `en desarrollo` 
 | [landing](landing/README.md) | POR | M01 Portada pública | 2 Identidad | diseñado |
 | [modules](modules/README.md) | MOD | M04 Catálogo + M05 Configuración + M06 Ficha | 3 Contenido | en desarrollo |
 | [question-bank](question-bank/README.md) | BNK | M10 Banco de preguntas (CSV, versiones) | 3 Contenido | borrador |
-| [library](library/README.md) | BIB | M11 Biblioteca (solo enlaces) | 3 Contenido | diseñado |
+| [library](library/README.md) | BIB | M11 Biblioteca (solo enlaces) | 3 Contenido | en desarrollo |
 | [practice](practice/README.md) | PRA | M07 Estudio guiado + M08 Simulacros (motor común) | 4 Residente | borrador |
 | [clinical-cases](clinical-cases/README.md) | CAS | M09 Casos clínicos | 4 Residente | borrador |
 | [tracking](tracking/README.md) | SEG | M12 Mi progreso + M13 Seguimiento docente | 5 Seguimiento | borrador |

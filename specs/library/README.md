@@ -1,6 +1,6 @@
 # Biblioteca (`BIB`) · M11
 
-Estado: diseñado
+Estado: en desarrollo
 Origen: `requisites.md` M11; issues #2 y #39; decisión Q42 de #1.
 Depende de: [modules](../modules/README.md), [rules-engine](../rules-engine/README.md), [layout](../layout/README.md).
 
