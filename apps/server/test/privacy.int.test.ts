@@ -134,6 +134,11 @@ describe("privacidad de las respuestas", () => {
         const rows = await fixture.db.select().from(table).where(eq(table.membershipId, other));
         expect(rows).toHaveLength(1);
       }
+      const attempts = await fixture.db
+        .select()
+        .from(attempt)
+        .where(eq(attempt.membershipId, other));
+      expect(attempts.length).toBeGreaterThan(0);
     });
   });
 

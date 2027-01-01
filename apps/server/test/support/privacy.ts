@@ -99,6 +99,36 @@ const studyProbe = (f: Fixture, body?: { selected: string; versionId: string }):
   };
 };
 
+/** El intento del titular, que para quien llama es ajeno. */
+const attemptProbe = (f: Fixture, body?: unknown): Probe => ({
+  params: { moduleId: f.moduleId, attemptId: f.attemptId, itemId: f.attemptItemId },
+  ...(body ? { body } : {}),
+});
+
+/**
+ * Crear necesita el módulo publicado, con simulacros y preguntas. Solo se prepara
+ * en las escrituras: cambiar el módulo entre lecturas falsearía la diferencial.
+ */
+const createAttemptProbe = (f: Fixture): Probe => ({
+  ...attemptProbe(f, {
+    count: 2,
+    topics: [],
+    status: "all",
+    shuffleOptions: true,
+    minutes: 0,
+  }),
+  prepare: async () => {
+    await f.db
+      .update(studyModule)
+      .set({ published: true, simulationsAllowed: true })
+      .where(eq(studyModule.id, f.moduleId));
+    await f.db
+      .update(question)
+      .set({ retiredAt: null })
+      .where(eq(question.id, f.questions[0]?.id ?? ""));
+  },
+});
+
 /** Sondas por operación (`"GET /api/x/{id}"`): cada módulo añade las suyas. */
 export const PROBES: Record<string, (f: Fixture) => Probe> = {
   "POST /api/auth/magic-link": () => ({ body: { email: "nadie@fixture.example" } }),
@@ -178,7 +208,12 @@ export const PROBES: Record<string, (f: Fixture) => Probe> = {
     ...studyProbe(f),
     body: { favorite: true, doubtful: false },
   }),
-  "GET /api/modules/{id}/cases/manage": (f) => ({ params: { id: f.moduleId } }),
+  "GET /api/modules/{moduleId}/attempts/setup": (f) => attemptProbe(f),
+  "POST /api/modules/{moduleId}/attempts": createAttemptProbe,
+  "GET /api/attempts/{attemptId}": (f) => attemptProbe(f),
+  "PUT /api/attempts/{attemptId}/items/{itemId}": (f) => attemptProbe(f, { selected: "A" }),
+  "POST /api/attempts/{attemptId}/submit": (f) => attemptProbe(f),
+  "GET /api/modules/{id}/cases/manage":(f) => ({ params: { id: f.moduleId } }),
   "POST /api/modules/{id}/cases": (f) => ({ params: { id: f.moduleId }, body: caseBody }),
   "GET /api/cases/{id}/manage": (f) => ({ params: { id: f.caseId } }),
   "PUT /api/cases/{id}": (f) => ({ params: { id: f.caseId }, body: caseBody }),
