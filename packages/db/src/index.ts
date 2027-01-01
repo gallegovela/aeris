@@ -32,6 +32,7 @@ export {
   tutorDashboard,
 } from "./dashboard.js";
 export { getVersionKeys, moduleProgress, recordConfirmation } from "./progress.js";
+export { type BibliographyRow, listBibliography } from "./library.js";
 export {
   countQuestions,
   findModule,

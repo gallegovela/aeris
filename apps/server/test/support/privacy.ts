@@ -86,6 +86,7 @@ export const PROBES: Record<string, (f: Fixture) => Probe> = {
   "GET /api/modules": () => ({}),
   "GET /api/modules/{id}": (f) => ({ params: { id: f.moduleId } }),
   "GET /api/module-options": () => ({}),
+  "GET /api/library": () => ({}),
   "POST /api/modules": (f) => ({ body: { ...moduleBody(f), itineraryId: f.itineraryId } }),
   "PUT /api/modules/{id}": (f) => ({ params: { id: f.moduleId }, body: moduleBody(f) }),
   "POST /api/modules/{id}/publish": (f) => ({ params: { id: f.moduleId } }),
@@ -113,6 +114,7 @@ export const PLATFORM_READ_OPERATIONS: readonly string[] = [
   "GET /api/files/{id}",
   "GET /api/modules",
   "GET /api/modules/{id}",
+  "GET /api/library",
   "GET /api/dashboard/admin",
 ];
 
