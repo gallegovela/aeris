@@ -2,6 +2,7 @@
 import type { Actor, ImagePurpose } from "@aeris/shared";
 import type { AppDeps } from "../app.js";
 import { caseImagePolicy } from "../clinical-cases/image-policy.js";
+import { attemptImagePolicy } from "../practice/image-policy.js";
 import { questionImagePolicy } from "../question-bank/image-policy.js";
 
 /**
@@ -22,6 +23,7 @@ export type ImageReadPolicies = Partial<Record<ImagePurpose, ImageReadPolicy>>;
 
 /** Cada pieza de contenido añade la suya. */
 export const IMAGE_READ_POLICIES: ImageReadPolicies = {
-  question_image: questionImagePolicy,
+  question_image: async (input) =>
+    (await questionImagePolicy(input)) || attemptImagePolicy(input),
   case_image: caseImagePolicy,
 };

@@ -1,19 +1,14 @@
 // Estudio guiado (M07). Respuestas, marcas y cursor son del titular: solo se leen
 // por el repositorio privado, con el ámbito que sale del actor.
 import {
-  findModule,
   findStudyQuestion,
-  listModuleRecipients,
   listQuestions,
-  type ModuleRecord,
   moduleProgress,
   recordConfirmation,
   recordModuleCompletion,
-  startedModules,
   type StudyQuestionRecord,
 } from "@aeris/db";
 import {
-  asOwner,
   findStudyAnswer,
   findStudyCursor,
   insertStudyAnswer,
@@ -32,7 +27,6 @@ import {
   LETTERS,
   letterSchema,
   type MarksInput,
-  moduleAccess,
   resumeQuestionId,
   type StudyMapItem,
   type StudyQuestion,
@@ -40,32 +34,9 @@ import {
 } from "@aeris/shared";
 import { sql } from "drizzle-orm";
 import type { AppDeps } from "../app.js";
+import { studyAccess } from "./access.js";
 
 export type StudyDeps = Pick<AppDeps, "db"> & { now: () => Date };
-
-/** El módulo, solo para quien lo ve como residente. Las fechas no intervienen. */
-async function access(
-  deps: StudyDeps,
-  actor: Actor,
-  moduleId: string,
-): Promise<{ scope: PrivateScope; record: ModuleRecord }> {
-  const scope = asOwner(actor);
-  const { hospitalId } = scope;
-  const record = await findModule(deps.db, hospitalId, moduleId);
-  if (!record) throw new DomainError("NotFound");
-  const { courses, residents } = await listModuleRecipients(deps.db, hospitalId, moduleId);
-  const started = await startedModules(deps.db, hospitalId, scope.ownerMembershipId);
-  const target = {
-    hospitalId,
-    ...record,
-    courseIds: courses.map((row) => row.courseId),
-    residentIds: residents.map((row) => row.membershipId),
-  };
-  if (!moduleAccess(actor, target, started.has(moduleId)).asResident) {
-    throw new DomainError("NotFound");
-  }
-  return { scope, record };
-}
 
 /** Campo a campo: sin respuesta no sale la solución, el comentario ni las fuentes. */
 function toStudyQuestion(
@@ -124,36 +95,54 @@ async function viewQuestion(
   return toStudyQuestion(record, answer);
 }
 
+/** El mapa de las preguntas vigentes, con su tema: también lo filtran los simulacros. */
+export async function loadStudyItems(
+  db: Db,
+  scope: PrivateScope,
+  moduleId: string,
+): Promise<(StudyMapItem & { topic: string })[]> {
+  const questions = await listQuestions(db, scope.hospitalId, moduleId);
+  const answers = new Map(
+    (await listStudyAnswers(db, scope, moduleId)).map((a) => [a.questionId, a]),
+  );
+  const marks = new Map(
+    (await listStudyMarks(db, scope, moduleId)).map((m) => [m.questionId, m]),
+  );
+  return questions.map((q) => {
+    const answer = answers.get(q.id);
+    const mark = marks.get(q.id);
+    return {
+      questionId: q.id,
+      position: q.position,
+      topic: q.topic,
+      status: !answer ? "pending" : answer.isCorrect ? "ok" : "ko",
+      favorite: mark?.favorite ?? false,
+      doubtful: mark?.doubtful ?? false,
+    };
+  });
+}
+
 export async function getStudyState(
   deps: StudyDeps,
   actor: Actor,
   moduleId: string,
 ): Promise<StudyState> {
-  const { scope, record } = await access(deps, actor, moduleId);
-  const questions = await listQuestions(deps.db, scope.hospitalId, moduleId);
-  const answers = new Map(
-    (await listStudyAnswers(deps.db, scope, moduleId)).map((a) => [a.questionId, a]),
-  );
-  const marks = new Map(
-    (await listStudyMarks(deps.db, scope, moduleId)).map((m) => [m.questionId, m]),
+  const { scope, record } = await studyAccess(deps.db, actor, moduleId);
+  // El mapa del estudio no lleva el tema.
+  const items = (await loadStudyItems(deps.db, scope, moduleId)).map(
+    ({ questionId, position, status, favorite, doubtful }): StudyMapItem => ({
+      questionId,
+      position,
+      status,
+      favorite,
+      doubtful,
+    }),
   );
   const cursor = await findStudyCursor(deps.db, scope, moduleId);
   const progress = await moduleProgress(deps.db, {
     hospitalId: scope.hospitalId,
     membershipId: scope.ownerMembershipId,
     moduleId,
-  });
-
-  const items = questions.map((q): StudyMapItem => {
-    const answer = answers.get(q.id);
-    const mark = marks.get(q.id);
-    return {
-      questionId: q.id,
-      position: q.position,
-      status: !answer ? "pending" : answer.isCorrect ? "ok" : "ko",
-      favorite: mark?.favorite ?? false,
-      doubtful: mark?.doubtful ?? false,
-    };
   });
 
   return {
@@ -170,7 +159,7 @@ export async function getStudyQuestion(
   moduleId: string,
   questionId: string,
 ): Promise<StudyQuestion> {
-  const { scope } = await access(deps, actor, moduleId);
+  const { scope } = await studyAccess(deps.db, actor, moduleId);
   return viewQuestion(deps.db, scope, moduleId, questionId);
 }
 
@@ -181,7 +170,7 @@ export async function confirmAnswer(
   questionId: string,
   input: ConfirmInput,
 ): Promise<ConfirmResult> {
-  const { scope } = await access(deps, actor, moduleId);
+  const { scope } = await studyAccess(deps.db, actor, moduleId);
   const { hospitalId, ownerMembershipId: membershipId } = scope;
   const ofModule = { hospitalId, membershipId, moduleId };
 
@@ -238,7 +227,7 @@ export async function setCursor(
   moduleId: string,
   questionId: string,
 ): Promise<void> {
-  const { scope } = await access(deps, actor, moduleId);
+  const { scope } = await studyAccess(deps.db, actor, moduleId);
   await currentQuestion(deps.db, scope.hospitalId, moduleId, questionId);
   await saveStudyCursor(deps.db, scope, moduleId, questionId, deps.now());
 }
@@ -250,7 +239,7 @@ export async function setMarks(
   questionId: string,
   input: MarksInput,
 ): Promise<void> {
-  const { scope } = await access(deps, actor, moduleId);
+  const { scope } = await studyAccess(deps.db, actor, moduleId);
   await currentQuestion(deps.db, scope.hospitalId, moduleId, questionId);
   await saveStudyMarks(deps.db, scope, questionId, input);
 }

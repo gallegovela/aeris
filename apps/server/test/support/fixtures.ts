@@ -56,6 +56,9 @@ export interface Fixture {
   /** El itinerario por defecto. */
   itineraryId: string;
   questions: FixtureQuestion[];
+  /** Primer intento del titular y su primer ítem: iguales en los dos estados. */
+  attemptId: string;
+  attemptItemId: string;
   /** Caso publicado del módulo; su versión vigente es la 2. */
   caseId: string;
   caseVersionIds: string[];
@@ -230,7 +233,8 @@ async function writePrivateState(
       })),
     );
     for (let n = 0; n < data.attempts; n += 1) {
-      const attemptId = uuidv7();
+      // El primero, con ids fijos: las sondas apuntan a un intento ajeno real.
+      const attemptId = n === 0 ? fixture.attemptId : uuidv7();
       await tx.insert(attempt).values({
         ...own,
         id: attemptId,
@@ -245,7 +249,7 @@ async function writePrivateState(
       await tx.insert(attemptItem).values(
         fixture.questions.map((q, index) => ({
           ...own,
-          id: uuidv7(),
+          id: n === 0 && index === 0 ? fixture.attemptItemId : uuidv7(),
           attemptId,
           position: index + 1,
           questionId: q.id,
@@ -381,6 +385,8 @@ async function seed(db: Database, size: number): Promise<Fixture> {
     moduleId,
     itineraryId: r1.itineraryId,
     questions,
+    attemptId: uuidv7(),
+    attemptItemId: uuidv7(),
     caseId,
     caseVersionIds,
     courseId: r1.id,

@@ -22,6 +22,9 @@ import { modulesRoute } from "./routes/modulos/index";
 import { moduleRoute } from "./routes/modulos/module";
 import { studyRoute } from "./routes/modulos/study";
 import { rootRoute } from "./routes/root";
+import { attemptRoute } from "./routes/simulacros/attempt";
+import { simulationsRoute } from "./routes/simulacros/index";
+import { newSimulationRoute } from "./routes/simulacros/new";
 import "./styles/index.css";
 
 const router = createRouter({
@@ -39,6 +42,9 @@ const router = createRouter({
       modulesRoute,
       moduleRoute,
       studyRoute,
+      newSimulationRoute,
+      simulationsRoute,
+      attemptRoute,
       bankRoute,
       moduleBankRoute,
       casesBankRoute,

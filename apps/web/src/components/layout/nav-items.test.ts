@@ -113,13 +113,15 @@ describe("navFor", () => {
   });
 
   // Cubre: CA-BIB-12
-  it("solo Inicio, Módulos, Banco de preguntas, Biblioteca y Cursos tienen destino", () => {
+  // Cubre: CA-PRA-29
+  it("solo Inicio, Módulos, Simulacros, Banco de preguntas, Biblioteca y Cursos tienen destino", () => {
     const items = navFor(me({ admin: true, roles: ["resident"], platform: true })).flatMap(
       (section) => section.items,
     );
     expect(items.filter((item) => item.to).map((item) => [item.id, item.to])).toEqual([
       ["home", "/inicio"],
       ["modules", "/modulos"],
+      ["simulations", "/simulacros"],
       ["question-bank", "/banco"],
       ["library", "/biblioteca"],
       ["courses", "/cursos"],
@@ -135,6 +137,8 @@ describe("sectionTitle", () => {
     expect(sectionTitle("/modulos")).toBe("Módulos");
     expect(sectionTitle("/modulos/x")).toBe("Módulos");
     expect(sectionTitle("/casos/x")).toBe("Módulos");
+    expect(sectionTitle("/simulacros")).toBe("Simulacros");
+    expect(sectionTitle("/simulacros/x")).toBe("Simulacros");
     expect(sectionTitle("/banco")).toBe("Banco de preguntas");
     expect(sectionTitle("/banco/x")).toBe("Banco de preguntas");
     expect(sectionTitle("/biblioteca")).toBe("Biblioteca");

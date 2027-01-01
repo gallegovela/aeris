@@ -1,5 +1,6 @@
-// Rutas del estudio guiado. Todas `self` y sin recurso: quién puede estudiar cada
-// módulo lo decide el servicio con `moduleAccess`.
+// Rutas de la práctica: las del estudio guiado y, montadas aquí, las de simulacros.
+// Todas `self` y sin recurso: quién puede practicar cada módulo lo decide el
+// servicio con `moduleAccess`.
 import {
   confirmInputSchema,
   confirmResultSchema,
@@ -15,6 +16,7 @@ import type { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import type { AppDeps } from "../app.js";
 import { createRouter, defineRoute } from "../http/route.js";
+import { attemptRoutes } from "./attempts.routes.js";
 import {
   confirmAnswer,
   getStudyQuestion,
@@ -109,6 +111,8 @@ export function practiceRoutes(app: AppDeps): OpenAPIHono {
       return c.body(null, 204);
     },
   );
+
+  router.route("/", attemptRoutes(app));
 
   return router;
 }

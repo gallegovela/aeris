@@ -151,9 +151,9 @@ test("publicar y despublicar: el residente lo ve solo publicado", async ({
 });
 
 // Cubre: CA-MOD-14
-test("ficha: datos, actividades sin construir y enlaces externos", async ({ page, request }) => {
+test("ficha: datos, actividades y enlaces externos", async ({ page, request }) => {
   const name = unique("Ficha");
-  await addModule({ name, courses: ["R2"], questions: 1 });
+  await addModule({ name, courses: ["R2"], questions: 1, simulationsAllowed: true });
   await enterAs(page, request, { tutor: ["R2"] });
   await configure(page, name);
   await dialog(page).getByLabel("Temario trimestral").fill("Apendicitis\nColecistitis");
@@ -185,8 +185,8 @@ test("ficha: datos, actividades sin construir y enlaces externos", async ({ page
   for (const role of ["button", "link"] as const) {
     await expect(main.getByRole(role, { name: /^Continuar con el estudio/ })).toHaveCount(0);
     await expect(main.getByRole(role, { name: /^Casos clínicos/ })).toHaveCount(0);
+    await expect(main.getByRole(role, { name: /^Generar simulacro/ })).toHaveCount(0);
   }
-  await expect(main.getByRole("button", { name: /^Generar simulacro/ })).toHaveCount(0);
   const link = main.getByRole("link", { name: "Guía ficticia" });
   await expect(link).toHaveAttribute("href", "https://example.org/guia");
   await expect(link).toHaveAttribute("target", "_blank");
