@@ -77,7 +77,10 @@ describe("biblioteca", () => {
       if (!valme) throw new Error("Falta Valme");
       const email = uniqueEmail("biblioteca");
       await h.addMember(valme.id, email, { resident: "R1" });
-      const admin = await h.signIn("admin1@valme.example");
+      // Correos únicos: Mailpit es compartido y guarda enlaces de otras pruebas.
+      const adminEmail = uniqueEmail("biblioteca-admin");
+      await h.addMember(valme.id, adminEmail, { admin: true });
+      const admin = await h.signIn(adminEmail);
       const { itineraryId, courseId: r1 } = await h.courseNamed(valme.id, "R1");
       const { courseId: r2 } = await h.courseNamed(valme.id, "R2");
       const other = await createdModule(h, admin, itineraryId, {
