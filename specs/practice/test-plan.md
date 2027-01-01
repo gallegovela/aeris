@@ -52,12 +52,12 @@ La CI no está activa: estas comprobaciones son la regresión completa.
 ### PP-PRA-03 — Recorrido móvil
 - **Cubre**: CA-PRA-01, CA-PRA-04, CA-PRA-19, CA-PRA-21 · **Tipo**: Playwright
 - **Pasos**: `npm run test:stack:run -- npx playwright test e2e/study.spec.ts`
-- **Resultado esperado**: salida 0. Incluye «fallar y volver» (el avance sube una vez y se reabre la misma pregunta), «mapa y marcas» (favorita y dudosa persisten tras recargar, filtros, salto y «Volver a la primera pendiente»), «390» (la imagen se abre ampliada, «Acercar», sin desbordamiento) y «ficha» (el residente entra por «Continuar con el estudio»; el tutor no lo ve).
+- **Resultado esperado**: salida 0. Incluye «fallar y volver» (el avance sube una vez y se reabre la misma pregunta), «mapa y marcas» (favorita y dudosa marcadas una detrás de otra persisten **las dos** tras recargar, filtros, salto y «Volver a la primera pendiente»), «390» (la imagen se abre ampliada, «Acercar», sin desbordamiento) y «ficha» (el residente entra por «Continuar con el estudio»; el tutor no lo ve).
 
 ### PP-PRA-09 — Permisos y privacidad de las rutas de práctica
 - **Cubre**: CA-PRA-09, CA-REG-05, CA-REG-06, CA-REG-11 · **Tipo**: Vitest + BD
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/routes.test.ts apps/server/test/privacy.int.test.ts apps/server/test/architecture.test.ts`
-- **Resultado esperado**: salida 0; las rutas de práctica están declaradas como `self` y con sonda; ningún tutor, admin, otro residente ni `platform_admin` recibe datos del titular.
+- **Resultado esperado**: salida 0; las rutas de práctica están declaradas como `self` y con sonda; las sondas de escritura llegan a escribir (el segundo residente queda con confirmación, marca y cursor); ningún tutor, admin, otro residente ni `platform_admin` recibe datos del titular.
 
 ### PP-PRA-10 — Acceso al estudio
 - **Cubre**: CA-PRA-09, CA-PRA-13, CA-PRA-14 · **Tipo**: Vitest + BD
@@ -81,8 +81,8 @@ La CI no está activa: estas comprobaciones son la regresión completa.
 
 ### PP-PRA-14 — Marcas y cursor en la API
 - **Cubre**: CA-PRA-19 · **Tipo**: Vitest + BD
-- **Pasos**: el mismo fichero de PP-PRA-01.
-- **Resultado esperado**: «marcas»: se guardan, se sustituyen y vuelven en el estado.
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/study.int.test.ts`
+- **Resultado esperado**: salida 0. «marcas»: se guardan, se sustituyen y vuelven en el estado.
 
 ### PP-PRA-15 — Ficha sin «Próximamente» en el estudio
 - **Cubre**: CA-PRA-21, CA-MOD-14 · **Tipo**: Playwright
@@ -92,7 +92,7 @@ La CI no está activa: estas comprobaciones son la regresión completa.
 ### PP-PRA-16 — Sin dependencias nuevas ni migraciones
 - **Cubre**: RF-PRA-08 (alcance de la pieza) · **Tipo**: automático
 - **Pasos**: `git diff --stat origin/main...HEAD -- package-lock.json packages/db/migrations`
-- **Resultado esperado**: salida vacía. Si la rama incorporó «Casos clínicos», se admite lo que venga de `main`.
+- **Resultado esperado**: salida vacía.
 
 ### PP-PRA-17 — Barrera del repositorio privado
 - **Cubre**: CA-PRA-09 · **Tipo**: automático
@@ -143,6 +143,7 @@ La hace el workflow.
 
 ## Historial de cambios
 
+- 2027-01-01 — Revisión del arquitecto: PP-PRA-03 y 09 más precisos, PP-PRA-14 con el comando completo y PP-PRA-16 sin excepciones (#42)
 - 2027-01-01 — Casos del estudio guiado (PP-PRA-01..03 rehechos, 09 ampliado, 10..18), regresión completa G1..G5; simulacros separados (#42)
 - 2026-12-29 — PP-PRA-09: lo que 0b aplaza a este módulo (#9)
 - 2026-12-29 — La preparación usa el seed de pruebas `db:seed:test` (#6)

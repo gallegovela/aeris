@@ -26,7 +26,7 @@ Sin migraciones, sin cambios de esquema, sin dependencias npm nuevas y sin cambi
 | crear | `apps/web/src/hooks/use-study.ts` | consultas y escrituras |
 | modificar | `apps/web/src/{main.tsx,routes/modulos/module.tsx}` | ruta y enlace de la ficha |
 | crear | `packages/shared/src/study.test.ts`, `apps/server/test/study.{int,access.int,versions.int,completion.int,image.int}.test.ts`, `e2e/study.spec.ts` | pruebas |
-| modificar | `apps/server/test/support/privacy.ts`, `e2e/support/db.ts`, `e2e/modules.spec.ts` | sondas y pruebas existentes |
+| modificar | `apps/server/test/support/privacy.ts`, `apps/server/test/privacy.int.test.ts`, `e2e/support/db.ts`, `e2e/modules.spec.ts` | sondas y pruebas existentes |
 | modificar | `requisites.md` M07 | ver §Cambios en `requisites.md` |
 
 ### Contratos (`shared/practice.schema.ts`)
@@ -164,10 +164,13 @@ Textos exactos (los usa el e2e). Solo design tokens; sin desbordamiento a 390 px
 
 - `module.tsx`: «Continuar con el estudio» sale de la lista de «Próximamente». Con `module.progress !== null` (es `asResident`), `Button asChild` con `Link` a `/modulos/$moduleId/estudio`; si no, no se muestra.
 - Ruta `/modulos/$moduleId/estudio` bajo `campusRoute` (`studyRoute`; las migas siguen diciendo «Módulos»). Enlace «Volver a la ficha», `<h1>` «Estudio guiado», nombre del módulo y «Tu avance: D de T preguntas (P %)». Errores de carga → `role="alert"`.
-- `use-study.ts`: `useStudy(moduleId)`, `useStudyQuestion(moduleId, questionId | null)`, `useConfirm`, `useSaveCursor`, `useSaveMarks`; `retry: false`; claves `["study", membershipId, moduleId, "state" | "question", …]`. `useSaveCursor` y `useSaveMarks` usan `scope: { id }` de TanStack Query para que las escrituras no se adelanten entre sí.
-- La pregunta actual es estado de React, que se inicia **una sola vez** con `resumeQuestionId` cuando el estado llega con `isFetchedAfterMount` (nunca de una caché antigua; antes, «Cargando…»). Cada cambio por el mapa o los botones guarda el cursor (su fallo no muestra nada).
-- `StudyPanel`: «Pregunta {position}», botones `aria-pressed` «Favorita» y «Dudosa» (envían las dos marcas; al terminar invalidan el estado) y `QuestionView`, con `key={`${questionId}:${versionId}`}` para que una versión nueva borre la selección. `imageSrc` = `fileUrl(imageFileId)` o `imageUrl`. Con `answer`, `selected = answer.selected` y `solution = answer`. Debajo, «Anterior» y «Siguiente» (por `position`, sin depender del filtro; desactivados en los extremos).
-- Confirmar: al responder, sustituye la pregunta en la caché e invalida el estado y `["modules"]`. Sin actualización optimista. Con 409 `QuestionChanged`: invalida la pregunta y muestra el mensaje en `role="alert"`. Con 404: invalida el estado, muestra el mensaje y, si la pregunta ya no está en el mapa, pasa a `resumeQuestionId`. Otro error → `role="alert"` y se conserva la selección.
+- `use-study.ts`: `useStudy(moduleId)`, `useStudyQuestion(moduleId, questionId | null)`, `useConfirm(moduleId)`, `useSaveCursor(moduleId)`, `useSaveMarks(moduleId)`; `retry: false`; claves `["study", membershipId, moduleId, "state" | "question", …]`. Las **tres** escrituras comparten `scope: { id: `study:${membershipId}:${moduleId}` }` de TanStack Query: salen de una en una y en orden, así que un salto hecho con la confirmación en curso guarda el cursor después que ella.
+- `study.tsx` es quien usa las tres escrituras (nunca un componente que se desmonte al cambiar de pregunta) y quien guarda la pregunta actual y el aviso.
+- La pregunta actual es estado de React, que se inicia **una sola vez** con `resumeQuestionId` cuando el estado llega con `isFetchedAfterMount` (nunca de una caché antigua; antes, «Cargando…»). Cada cambio por el mapa o los botones guarda el cursor (su fallo no muestra nada) y borra el aviso.
+- `StudyPanel` (sin peticiones) recibe `question: StudyQuestion`, `marks: MarksInput` (las del estado), `savingMarks: boolean`, `notice: string | null`, `onMarks(marks: MarksInput)`, `onConfirm(selected: Letter)`, `onPrevious: (() => void) | null` y `onNext: (() => void) | null`. Muestra «Pregunta {position}», botones `aria-pressed` «Favorita» y «Dudosa», el aviso en `role="alert"`, `StudyAnswer` y, debajo, «Anterior» y «Siguiente» (por `position`, sin depender del filtro; desactivados con `null`, en los extremos).
+- **Marcas**: cada botón envía las dos, partiendo de `marks`. Los **dos** se desactivan mientras `useSaveMarks().isPending`, y el `onSuccess` de la mutación **devuelve** la promesa de invalidar el estado, de modo que sigue pendiente hasta tener las marcas nuevas. Así la segunda pulsación nunca borra la primera.
+- `StudyAnswer` (en `StudyPanel.tsx`) es quien guarda `selected` (`useState`) y pinta `QuestionView`, que es controlado. `StudyPanel` lo monta con `key={`${question.questionId}:${question.versionId}`}` para que una versión nueva borre la selección. `imageSrc` = `fileUrl(imageFileId)` o `imageUrl`. Con `answer`, `selected = answer.selected` y `solution = answer`.
+- **Confirmar**: borra el aviso; al responder, sustituye la pregunta en la caché e invalida el estado y `["modules"]`. Sin actualización optimista. Con 409 `QuestionChanged`: invalida la pregunta y pone el mensaje en el aviso, que vive en `study.tsx` (fuera de `StudyAnswer`) y por eso sigue visible al cargar la versión nueva. Con 404: invalida el estado, pone el aviso y, si la pregunta ya no está en el mapa, pasa a `resumeQuestionId` sin borrarlo. Otro error (también al guardar marcas) → aviso y se conserva la selección. El aviso de una pregunta que ya no es la actual no se muestra.
 - `StudyMap`: `<nav aria-label="Mapa de preguntas">`, botón «Volver a la primera pendiente» (desactivado sin pendientes), `<select>` «Filtro» («Todas», «Favoritas», «Dudosas», «Falladas») y una lista de botones en rejilla (`flex-wrap`, altura máxima con desplazamiento). Nombre accesible «Pregunta {position}: {pendiente|acertada|fallada}», más «, favorita» y «, dudosa»; la actual lleva `aria-current="step"`. El estado se distingue también sin color (✓, ✗, ★, ?). Filtro sin resultados: «Ninguna pregunta con ese filtro». Sin pendientes: «Has contestado todas las preguntas».
 
 ### Cambios en `requisites.md`
@@ -186,7 +189,11 @@ Respuesta, acierto, marcas y cursor solo salen en rutas `self` y de la membresí
 
 Soporte:
 
-- `support/privacy.ts`: sondas de las 5 operaciones, con `params` `{ moduleId: f.moduleId, questionId: f.questions[0].id }` y el `prepare` de `questionProbe` (la sonda del banco puede haber retirado la pregunta); cuerpos `{ selected: "A", versionId }`, `{ questionId }` y `{ favorite: true, doubtful: false }`. Ninguna entra en `PLATFORM_READ_OPERATIONS` ni en `ALLOWED_KEYS`.
+- `support/privacy.ts`: sondas de las 5 operaciones, con `params` `{ moduleId: f.moduleId, questionId: f.questions[0].id }`; cuerpos `{ selected: "A", versionId }`, `{ questionId }` y `{ favorite: true, doubtful: false }`. Ninguna entra en `PLATFORM_READ_OPERATIONS` ni en `ALLOWED_KEYS`. Comparten un `prepare` propio (`studyProbe`), porque las escrituras de práctica se recorren después de las de módulos y banco:
+  1. vuelve a publicar el módulo (la sonda de `unpublish` lo deja en borrador);
+  2. quita `retiredAt` de la pregunta (la sonda de `DELETE` la retira);
+  3. en `confirm`, lee la `currentVersionId` de la pregunta y la escribe en `body.versionId` (la sonda de `PUT` crea otra versión; el cuerpo se serializa después de `prepare`). **No** se restaura `currentVersionId` a la versión 1: en la segunda pasada la sonda de `PUT /api/questions/{id}` calcularía otra vez la versión 2, chocaría con la restricción única y fallaría como `ineffective-probe`.
+- `privacy.int.test.ts`, «la aplicación real no tiene faltas»: como el comprobador no exige éxito en las rutas `self`, comprueba además que las sondas escribieron: el segundo residente (`otherResidentMembershipId`) queda con una fila en `question_confirmation`, otra en `question_mark` y otra en `study_cursor`.
 - `e2e/support/db.ts`: `addModule` admite `numbered?: boolean` (enunciados «Pregunta ficticia N») e `imageUrl?: string` (en la primera pregunta). El e2e sirve esa imagen con `page.route`.
 - `e2e/modules.spec.ts` «ficha» (la ve un tutor): «Continuar con el estudio» sale del bucle de botones desactivados y se comprueba que no hay botón ni enlace con ese nombre.
 - `question-image.int.test.ts` sigue igual (quien no confirmó recibe 404 en la versión anterior).
@@ -203,6 +210,8 @@ Soporte:
 | CA-PRA-19 (puro) | `shared/src/study.test.ts` | unit |
 | CA-PRA-01, 04, 19, 21 | `e2e/study.spec.ts` («fallar y volver», «mapa y marcas», «390», «ficha») | Playwright |
 | CA-PRA-09 (CA-REG-05, 06, 11) | `routes.test.ts`, `privacy.int.test.ts`, `architecture.test.ts` | unit + BD |
+
+En `e2e/study.spec.ts`, «mapa y marcas» pulsa «Favorita» y enseguida «Dudosa», espera a que los botones vuelvan a estar activos, recarga y comprueba que **las dos** siguen marcadas.
 
 Las pruebas nuevas no dan por hecho que la base de datos esté vacía.
 
@@ -248,6 +257,7 @@ Errores: `SimulationsDisabled` 403 «Este módulo no admite simulacros.»; `Atte
 
 ## Historial de cambios
 
+- 2027-01-01 — Revisión del arquitecto: marcas sin pérdidas, `StudyAnswer` con la `key` y aviso fuera, un solo `scope` de escritura y sondas que llegan a escribir (#42)
 - 2027-01-01 — Estudio guiado diseñado contra el código (contratos, repositorios, acceso, confirmación, imagen confirmada y web); rutas bajo `/api/study/{moduleId}`; fuera la «vista de residente»; `AttemptConfig` sin tope (Q40) (#42)
 - 2026-12-30 — `ImageZoom` se sustituye por `ImageViewer` de `files` (#30)
 - 2026-12-29 — Usa `asOwner(actor)` y el repositorio de avance de 0b (#9)
