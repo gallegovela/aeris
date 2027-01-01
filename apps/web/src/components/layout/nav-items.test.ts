@@ -134,6 +134,7 @@ describe("sectionTitle", () => {
     expect(sectionTitle("/cursos/x")).toBe("Cursos");
     expect(sectionTitle("/modulos")).toBe("Módulos");
     expect(sectionTitle("/modulos/x")).toBe("Módulos");
+    expect(sectionTitle("/casos/x")).toBe("Módulos");
     expect(sectionTitle("/banco")).toBe("Banco de preguntas");
     expect(sectionTitle("/banco/x")).toBe("Banco de preguntas");
     expect(sectionTitle("/biblioteca")).toBe("Biblioteca");
