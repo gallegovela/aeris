@@ -48,6 +48,17 @@ export const ERRORS = {
   },
   NoQuestions: { status: 422, message: "Para publicar hace falta al menos una pregunta." },
   NoRecipients: { status: 422, message: "Para publicar hace falta al menos un destinatario." },
+  LastPublishedQuestion: {
+    status: 422,
+    message:
+      "Un módulo publicado no puede quedarse sin preguntas. Despublícalo antes de eliminar la última.",
+  },
+  CsvEncoding: { status: 422, message: "El fichero debe estar en UTF-8." },
+  CsvInvalid: {
+    status: 422,
+    message: "No se puede leer el CSV. Conserva la cabecera de la plantilla y revisa las comillas.",
+  },
+  CsvTooLarge: { status: 413, message: "El CSV supera 2 MB." },
   RecipientOutsideItinerary: {
     status: 422,
     message: "Los destinatarios deben ser del itinerario del módulo.",

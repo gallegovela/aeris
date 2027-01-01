@@ -78,7 +78,9 @@ test("catálogo: pestañas y buscador del docente; el residente, sin herramienta
   await expect(card(resident, late)).toContainText("0 de 2 preguntas");
   await expect(card(resident, draft)).toHaveCount(0);
   await expect(resident.getByRole("button", { name: /^Todos/ })).toHaveCount(0);
-  await expect(resident.getByRole("button", { name: /Banco de preguntas/ })).toHaveCount(0);
+  await expect(
+    resident.getByRole("main").getByRole("link", { name: /Banco de preguntas/ }),
+  ).toHaveCount(0);
   await expect(resident.getByRole("button", { name: /Configurar módulo/ })).toHaveCount(0);
   await expect(resident.getByRole("button", { name: "Crear módulo" })).toHaveCount(0);
   await context.close();
@@ -164,7 +166,7 @@ test("ficha: datos, actividades sin construir y enlaces externos", async ({ page
   await save(page);
   await expect(dialog(page)).toBeHidden();
 
-  await card(page, name).getByRole("link", { name }).click();
+  await card(page, name).getByRole("link", { name, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   const main = page.getByRole("main");
   await expect(main.getByRole("region", { name: "Temario" }).getByRole("listitem")).toHaveText([
@@ -174,7 +176,11 @@ test("ficha: datos, actividades sin construir y enlaces externos", async ({ page
   await expect(main.getByText("Inicio: 01/01/2026")).toBeVisible();
   await expect(main.getByText("Fecha límite: 31/03/2026")).toBeVisible();
   await expect(main.getByText("Banco piloto pendiente de revisión docente")).toBeVisible();
-  for (const action of ["Continuar con el estudio", "Casos clínicos", "Banco de preguntas"]) {
+  await expect(main.getByRole("link", { name: "Banco de preguntas" })).toHaveAttribute(
+    "href",
+    /^\/banco\/[0-9a-f-]{36}$/,
+  );
+  for (const action of ["Continuar con el estudio", "Casos clínicos"]) {
     const button = main.getByRole("button", { name: new RegExp(`^${action}`) });
     await expect(button).toBeDisabled();
     await expect(button).toContainText("Próximamente");
@@ -200,7 +206,7 @@ test("390: catálogo, diálogo y ficha no desbordan en un móvil", async ({ page
   expect(overflow).toBeLessThanOrEqual(0);
   await expectNoOverflow(page);
   await dialog(page).getByRole("button", { name: "Cerrar" }).click();
-  await card(page, name).getByRole("link", { name }).click();
+  await card(page, name).getByRole("link", { name, exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
   await expectNoOverflow(page);
 });

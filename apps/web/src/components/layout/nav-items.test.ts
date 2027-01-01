@@ -112,13 +112,14 @@ describe("navFor", () => {
     expect(labels(me({}))).toEqual([[null, ["Inicio"]]]);
   });
 
-  it("solo Inicio, Módulos y Cursos tienen destino", () => {
+  it("solo Inicio, Módulos, Banco de preguntas y Cursos tienen destino", () => {
     const items = navFor(me({ admin: true, roles: ["resident"], platform: true })).flatMap(
       (section) => section.items,
     );
     expect(items.filter((item) => item.to).map((item) => [item.id, item.to])).toEqual([
       ["home", "/inicio"],
       ["modules", "/modulos"],
+      ["question-bank", "/banco"],
       ["courses", "/cursos"],
     ]);
   });
@@ -131,6 +132,8 @@ describe("sectionTitle", () => {
     expect(sectionTitle("/cursos/x")).toBe("Cursos");
     expect(sectionTitle("/modulos")).toBe("Módulos");
     expect(sectionTitle("/modulos/x")).toBe("Módulos");
+    expect(sectionTitle("/banco")).toBe("Banco de preguntas");
+    expect(sectionTitle("/banco/x")).toBe("Banco de preguntas");
     expect(sectionTitle("/mi-perfil")).toBe("Mi perfil");
     expect(sectionTitle("/otra")).toBe("");
   });
