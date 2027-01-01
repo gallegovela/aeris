@@ -1,3 +1,18 @@
+export {
+  type AchievementRecord,
+  type AchievementValues,
+  countValidatedAchievements,
+  deletePendingAchievement,
+  type FileLinkError,
+  findAchievement,
+  findMemberStatus,
+  insertAchievement,
+  listAchievementsOf,
+  listHospitalAchievements,
+  listResidentEnrollments,
+  reviewAchievement,
+  updateAchievement,
+} from "./achievements.js";
 export { assertNotLastAdmin, isMinAdminViolation } from "./admins.js";
 export { defaultAlias } from "./alias.js";
 export { type AuditAction, recordAudit } from "./audit.js";

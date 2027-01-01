@@ -7,6 +7,7 @@ import {
   enrollment,
   ensureAccount,
   findCourses,
+  insertAchievement,
   insertFile,
   insertHospitalWithAdmins,
   invitation,
@@ -68,6 +69,8 @@ export interface Fixture {
   imageFileId: string;
   /** El contenido de esa imagen. */
   image: Buffer;
+  /** Logro `pending` del titular, con su fila `file` (sin objeto en el almacén). */
+  achievementId: string;
   /** Invitación pendiente de residente de R1, creada por el tutor. */
   invitationId: string;
   /** La deja como al principio, aunque se haya retirado. */
@@ -351,6 +354,29 @@ async function seed(db: Database, size: number): Promise<Fixture> {
     encrypted: false,
   });
 
+  const proofFileId = uuidv7();
+  await insertFile(db, {
+    id: proofFileId,
+    hospitalId,
+    ownerMembershipId: owner.id,
+    purpose: "achievement_proof",
+    mime: "application/pdf",
+    bytes: 1,
+    storageKey: `${hospitalId}/${proofFileId}`,
+    encrypted: true,
+  });
+  const achievementId = uuidv7();
+  await insertAchievement(db, {
+    id: achievementId,
+    hospitalId,
+    membershipId: owner.id,
+    category: "other",
+    title: "Logro ficticio",
+    doneOn: "2026-01-10",
+    description: null,
+    fileId: proofFileId,
+  });
+
   const [admin] = await db
     .select({ accountId: membership.accountId })
     .from(membership)
@@ -387,6 +413,7 @@ async function seed(db: Database, size: number): Promise<Fixture> {
     otherCourseId: r2.id,
     invitationId,
     restoreInvitation,
+    achievementId,
     storage,
     imageFileId,
     image,

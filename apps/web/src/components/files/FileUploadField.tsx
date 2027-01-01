@@ -14,6 +14,8 @@ type Props = {
   onChange: (ref: FileRef | null) => void;
   upload: (file: File) => Promise<FileRef>;
   disabled?: boolean;
+  /** `true` al empezar la subida y `false` al terminar, también si falla. */
+  onBusyChange?: (busy: boolean) => void;
   /** Vista del fichero ya subido. */
   children?: ReactNode;
 };
@@ -33,6 +35,7 @@ export function FileUploadField({
   onChange,
   upload,
   disabled = false,
+  onBusyChange,
   children,
 }: Props) {
   const id = useId();
@@ -49,12 +52,14 @@ export function FileUploadField({
     setError(invalid);
     if (invalid) return;
     setBusy(true);
+    onBusyChange?.(true);
     try {
       onChange(await upload(file));
     } catch (failure) {
       setError(messageOf(failure));
     } finally {
       setBusy(false);
+      onBusyChange?.(false);
     }
   }
 

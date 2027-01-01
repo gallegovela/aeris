@@ -69,6 +69,15 @@ export const ERRORS = {
     status: 422,
     message: "Los destinatarios deben ser del itinerario del módulo.",
   },
+  FutureDate: { status: 422, message: "La fecha de realización no puede ser posterior a hoy." },
+  CommentRequired: { status: 422, message: "Indica el motivo de la devolución." },
+  ProofAlreadyUsed: {
+    status: 409,
+    message: "Ese justificante ya está en otro logro. Adjunta el fichero de nuevo.",
+  },
+  NotEditable: { status: 409, message: "Este logro ya no se puede modificar." },
+  AlreadyReviewed: { status: 409, message: "Este logro ya está validado." },
+  AchievementChanged: { status: 409, message: "El logro ha cambiado. Revísalo antes de decidir." },
 } as const;
 
 export type ErrorCode = keyof typeof ERRORS;

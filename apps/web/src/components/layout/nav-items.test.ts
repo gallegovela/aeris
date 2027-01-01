@@ -113,7 +113,7 @@ describe("navFor", () => {
   });
 
   // Cubre: CA-BIB-12
-  it("solo Inicio, Módulos, Banco de preguntas, Biblioteca y Cursos tienen destino", () => {
+  it("tienen destino Inicio, Módulos, Banco, Biblioteca, Cursos y los dos Logros", () => {
     const items = navFor(me({ admin: true, roles: ["resident"], platform: true })).flatMap(
       (section) => section.items,
     );
@@ -122,7 +122,9 @@ describe("navFor", () => {
       ["modules", "/modulos"],
       ["question-bank", "/banco"],
       ["library", "/biblioteca"],
+      ["achievements", "/logros"],
       ["courses", "/cursos"],
+      ["achievement-review", "/logros/validacion"],
     ]);
   });
 });
@@ -138,6 +140,8 @@ describe("sectionTitle", () => {
     expect(sectionTitle("/banco")).toBe("Banco de preguntas");
     expect(sectionTitle("/banco/x")).toBe("Banco de preguntas");
     expect(sectionTitle("/biblioteca")).toBe("Biblioteca");
+    expect(sectionTitle("/logros")).toBe("Logros");
+    expect(sectionTitle("/logros/validacion")).toBe("Logros");
     expect(sectionTitle("/mi-perfil")).toBe("Mi perfil");
     expect(sectionTitle("/otra")).toBe("");
   });

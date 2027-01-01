@@ -4,6 +4,7 @@ import {
   addEnrollment,
   type CourseRecord,
   findCourses,
+  findEnrollments,
   findMemberByEmail,
   isUniqueViolation,
   listInvitations,
@@ -25,6 +26,7 @@ import {
   managedCourseIds,
   readScope,
   type ReadScope,
+  resolveEnrollments,
   type StudentsResponse,
 } from "@aeris/shared";
 import type { AppDeps } from "../app.js";
@@ -53,6 +55,20 @@ export async function loadCourse(
   const course = courses.find((c) => c.id === courseId);
   if (!course) throw new DomainError("NotFound");
   return { course, courses };
+}
+
+/** Los cursos ACTUALES como residente. */
+export async function residentCourseIds(
+  db: CourseDeps["db"],
+  hospitalId: string,
+  membershipId: string,
+  today: string,
+): Promise<string[]> {
+  const stored = await findEnrollments(db, hospitalId, membershipId);
+  const courses = await findCourses(db, hospitalId);
+  return resolveEnrollments(stored, courses, today)
+    .filter((e) => e.role === "resident")
+    .map((e) => e.courseId);
 }
 
 export async function listCourses(deps: CourseDeps, actor: Actor): Promise<CoursesResponse> {

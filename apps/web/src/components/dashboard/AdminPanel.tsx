@@ -1,9 +1,10 @@
 import type { AdminDashboard } from "@aeris/shared";
 import { useAdminDashboard } from "../../hooks/use-dashboard";
 import { ComingSoon } from "./ComingSoon";
+import { ReviewBlock } from "./ReviewBlock";
 import { Block, card, Pending, Stat, Stats } from "./Stat";
 
-const BLOCKS = ["Contenido", "Preguntas confirmadas", "Logros por validar"];
+const BLOCKS = ["Contenido", "Preguntas confirmadas"];
 
 function ActiveUsers({
   title,
@@ -28,6 +29,7 @@ function ActiveUsers({
 function Figures({ data }: { data: AdminDashboard }) {
   return (
     <>
+      <ReviewBlock value={data.achievementsToReview} />
       <Block title="Usuarios activos">
         <div className="grid gap-2 sm:grid-cols-2">
           <ActiveUsers title="Últimos 7 días" users={data.activeUsers.last7Days} />

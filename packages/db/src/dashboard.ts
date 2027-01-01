@@ -3,8 +3,8 @@
 import {
   type ActivityInvitation,
   type ActivityMember,
-  type AdminDashboard,
   type DashboardCourse,
+  type HospitalActivity,
   madridToday,
   type MembershipStatus,
   type PlatformDashboard,
@@ -116,7 +116,7 @@ export async function hospitalDashboard(
   db: Db,
   hospitalId: string,
   today: string,
-): Promise<AdminDashboard> {
+): Promise<HospitalActivity> {
   return summarizeHospital(await loadActivity(db, hospitalId, today));
 }
 
@@ -125,7 +125,7 @@ export async function tutorDashboard(
   hospitalId: string,
   tutor: { membershipId: string; courseIds: readonly string[] },
   today: string,
-): Promise<TutorDashboard> {
+): Promise<Omit<TutorDashboard, "achievementsToReview">> {
   return summarizeTutor({ ...(await loadActivity(db, hospitalId, today)), ...tutor });
 }
 

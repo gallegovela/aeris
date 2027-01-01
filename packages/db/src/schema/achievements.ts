@@ -11,6 +11,8 @@ import {
   smallint,
   text,
   timestamp,
+  integer,
+  unique,
   uuid,
 } from "drizzle-orm/pg-core";
 import { file, hospital, membership } from "./core.js";
@@ -34,8 +36,11 @@ export const achievement = pgTable(
     reviewedBy: uuid("reviewed_by"),
     reviewedAt: instant("reviewed_at"),
     createdAt: instant("created_at").notNull().defaultNow(),
+    /** Sube en cada edición y revisión: nadie revisa lo que no vio. */
+    revision: integer("revision").notNull().default(1),
   },
   (t) => [
+    unique("achievement_hospital_id_file_id_uq").on(t.hospitalId, t.fileId),
     check(
       "achievement_category_ck",
       sql`${t.category} in ('publication', 'research', 'congress', 'course', 'clinical_session', 'other')`,

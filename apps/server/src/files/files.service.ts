@@ -1,13 +1,5 @@
 // Ficheros: subida, lectura protegida y borrado. El hospital sale siempre del actor.
-import {
-  deleteFileRow,
-  findCourses,
-  findEnrollments,
-  findFile,
-  type FileRecord,
-  insertFile,
-  uuidv7,
-} from "@aeris/db";
+import { deleteFileRow, findFile, type FileRecord, insertFile, uuidv7 } from "@aeris/db";
 import {
   type Actor,
   can,
@@ -20,10 +12,10 @@ import {
   PROOF_MAX_BYTES,
   readScope,
   type ReadScope,
-  resolveEnrollments,
   rolesOf,
 } from "@aeris/shared";
 import type { AppDeps } from "../app.js";
+import { residentCourseIds } from "../courses/courses.service.js";
 import { logger } from "../logger.js";
 import { decrypt, encrypt } from "./crypto.js";
 import { type ImageMime, processImage } from "./image.js";
@@ -116,19 +108,6 @@ export async function uploadProof(deps: FilesDeps, actor: Actor, input: Buffer):
   });
 }
 
-/** Los cursos ACTUALES como residente. */
-async function residentCourseIds(
-  deps: FilesDeps,
-  hospitalId: string,
-  membershipId: string,
-): Promise<string[]> {
-  const stored = await findEnrollments(deps.db, hospitalId, membershipId);
-  const courses = await findCourses(deps.db, hospitalId);
-  return resolveEnrollments(stored, courses, madridToday(deps.now()))
-    .filter((e) => e.role === "resident")
-    .map((e) => e.courseId);
-}
-
 async function mayRead(
   deps: FilesDeps,
   actor: Actor,
@@ -139,7 +118,8 @@ async function mayRead(
   if (file.purpose === "achievement_proof") {
     const { ownerMembershipId } = file;
     if (ownerMembershipId === scope.membershipId) return true;
-    const courseIds = await residentCourseIds(deps, hospitalId, ownerMembershipId);
+    const today = madridToday(deps.now());
+    const courseIds = await residentCourseIds(deps.db, hospitalId, ownerMembershipId, today);
     return can(actor, "achievement.read", { hospitalId, ownerMembershipId, courseIds });
   }
   if (scope.asAdmin) return true;

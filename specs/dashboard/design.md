@@ -230,7 +230,7 @@ El contenedor pasa de `max-w-2xl` a `max-w-3xl`.
 | --- | --- |
 | `AdminPanel` | «Usuarios activos»: «Últimos 7 días» y «Últimos 30 días», cada uno «Total», «Administradores», «Tutores», «Residentes» · «Altas y suspensiones»: «Altas (30 días)», «Suspendidos» · «Invitaciones»: «Pendientes», «Sin usar más de 7 días», «Aceptadas (30 días)» · «Personas por curso»: tarjeta «{curso} · {itinerario}» con «Residentes», «Tutores» y, si `tutors === 0`, «Curso sin tutor» · `ComingSoon` |
 | `TutorPanel` | «Alumnos por curso»: tarjeta «{curso} · {itinerario}» con «Alumnos» (sin cursos: «No tienes cursos que gestionar») · «Actividad»: «Alumnos que han entrado en 7 días» · «Invitaciones»: «Mis invitaciones pendientes» · `ComingSoon` |
-| `ResidentPanel` | `ComingSoon` |
+| `ResidentPanel` | «Logros» ([achievements/design](../achievements/design.md) §Paneles) · `ComingSoon` |
 | `PlatformPanel` | «Todos los hospitales»: un `<li>` por hospital (nombre; «Activos (7 días)», «Activos (30 días)», «Altas (30 días)», «Residentes», «Tutores», «Cursos sin tutor», «Invitaciones pendientes», «Sin usar más de 7 días», «Aceptadas (30 días)», «Suspendidos») y, fuera de la lista, la tarjeta «Totales» con las mismas · «Los totales suman membresías: quien está en dos hospitales cuenta dos veces.» · sin hospital elegido: «Elige un hospital para ver su panel.» |
 
 En `PlatformPanel`, «Activos» es `activeUsers.*.total`.
@@ -304,7 +304,12 @@ Además:
 
 Ver [README](README.md) §Fuera de alcance.
 
+## Logros (#46)
+
+`adminDashboardSchema` y `tutorDashboardSchema` añaden `achievementsToReview`; `ResidentPanel` usa `GET /api/achievements/summary` y `ComingSoon` pierde los bloques de logros. Detalle en [achievements/design](../achievements/design.md) §Paneles.
+
 ## Historial de cambios
 
+- 2027-01-01 — Cifras de logros en los tres paneles (#46)
 - 2026-12-31 — Revisión del arquitecto: cuentas y datos de los e2e, cuentas de las invitaciones del seed, límites en los tests y redacción de la consulta entre hospitales (#33)
 - 2026-12-31 — Creado (#33)

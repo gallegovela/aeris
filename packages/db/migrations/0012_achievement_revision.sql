@@ -1,0 +1,2 @@
+ALTER TABLE "achievement" ADD COLUMN "revision" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
+ALTER TABLE "achievement" ADD CONSTRAINT "achievement_hospital_id_file_id_uq" UNIQUE("hospital_id","file_id");

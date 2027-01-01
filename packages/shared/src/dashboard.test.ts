@@ -162,7 +162,9 @@ describe("totales", () => {
       [member({ isAdmin: true, lastAccessOn: TODAY, createdOn: TODAY })],
       [invitation()],
     );
-    expect(adminDashboardSchema.parse(dashboard)).toEqual(dashboard);
+    // La cifra de logros la añade el servicio; no sale de la actividad.
+    const panel = { ...dashboard, achievementsToReview: 0 };
+    expect(adminDashboardSchema.parse(panel)).toEqual(panel);
     const figures = toFigures(dashboard);
     expect(hospitalFiguresSchema.parse(figures)).toEqual(figures);
     const totals = sumFigures([figures, figures]);

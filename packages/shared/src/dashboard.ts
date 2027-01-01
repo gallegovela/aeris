@@ -61,12 +61,15 @@ function activeUsers(members: readonly ActivityMember[], today: string, days: nu
   };
 }
 
+/** El panel del administrador sin la cifra de logros, que no sale de la actividad. */
+export type HospitalActivity = Omit<AdminDashboard, "achievementsToReview">;
+
 export function summarizeHospital({
   courses,
   members,
   invitations,
   today,
-}: Activity): AdminDashboard {
+}: Activity): HospitalActivity {
   const active = members.filter(isActive);
   const tutoring = active.map(effectiveTutorCourses);
   const monthAgo = addDays(today, -29);
@@ -107,7 +110,10 @@ export function summarizeTutor({
   today,
   membershipId,
   courseIds,
-}: Activity & { membershipId: string; courseIds: readonly string[] }): TutorDashboard {
+}: Activity & { membershipId: string; courseIds: readonly string[] }): Omit<
+  TutorDashboard,
+  "achievementsToReview"
+> {
   const active = members.filter(isActive);
   return {
     courses: courses
@@ -126,7 +132,7 @@ export function summarizeTutor({
 }
 
 /** Las cifras sin el detalle por curso. */
-export function toFigures(dashboard: AdminDashboard): HospitalFigures {
+export function toFigures(dashboard: HospitalActivity): HospitalFigures {
   const { activeUsers, newMembers30Days, invitations, suspended, people } = dashboard;
   return { activeUsers, newMembers30Days, invitations, suspended, people };
 }

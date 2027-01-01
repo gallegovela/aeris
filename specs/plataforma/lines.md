@@ -17,7 +17,7 @@ No se crean issues desde #2. El arquitecto decide el reparto.
 | L1 Identidad | 1a `module:auth` (incluye `GET /api/me`; depende de 0b, no de 0d); 1b `module:profiles` (depende además de 0e: necesita la barra lateral); 1c `module:landing` | M02, M17, M18, M01 | 0a, 0b (1b: además 0e) |
 | L2 Contenido | 2a `module:modules` (M04–M06); 2b `module:question-bank` (M10, con M05 bibliografía como recurso compartido); 2c `module:library` | M04, M05, M06, M10, M11 | L1 |
 | L3 Residente | 3a `module:practice` (motor + estudio M07 + simulacros M08, un solo hijo); 3b `module:clinical-cases` (M09) | M07, M08, M09, M19 | L2 |
-| L4 Seguimiento y logros | 4a `tracking`; 4b `achievements`; 4c `ranking` (tras 4a y 4b) | M12–M16 | L3 (4a), L1+`files` (4b) |
+| L4 Seguimiento y logros | 4a `tracking`; 4b `achievements`; 4c `ranking` (tras 4a y 4b) | M12–M16 | L3 (4a), `courses`+`files` (4b; no depende de `profiles`) |
 | Paneles de inicio | `dashboard` (#33); cada módulo posterior añade sus indicadores | `dashboard` (nuevo) | `layout` (#26) y consulta de plataforma (#27) |
 
 ## Grafo
@@ -39,7 +39,7 @@ flowchart TD
   L2b --> L3b[3b casos]
   L3a --> L4a[4a tracking]
   L0c --> L4b[4b logros]
-  L1b --> L4b
+  L1a --> L4b
   L4a & L4b --> L4c[4c ranking]
 ```
 
@@ -89,6 +89,7 @@ Línea L0, `module:plataforma`, depende de 0a-2: scripts de copia y restauració
 ## Historial de cambios
 
 - 2026-12-30 — Orden del contenido por olas y división de `practice` (Q36, Q37 de #1) (#31)
+- 2027-01-01 — `achievements` no depende de `profiles` (#46)
 - 2026-12-31 — Línea de paneles de inicio (#33)
 - 2026-12-29 — Orden de L0 y L1: `auth` depende de 0b y no de `hospitals`; 0c, 0d y 0e tras 1a; `GET /api/me` pasa a `auth`; definición de hecho de las piezas con endpoints (#9)
 - 2026-12-29 — 1b `profiles` depende de 0e `layout` (#9, revisión del arquitecto)
