@@ -32,11 +32,11 @@ Estructura común del campus: menú lateral según los roles, barra superior con
 | Campus | Banco de preguntas | — | ✓ | ✓ | no |
 | Campus | Biblioteca | ✓ | ✓ | ✓ | `/biblioteca` (#39) |
 | Formación | Mi progreso | ✓ | — | — | no |
-| Formación | Logros | ✓ | — | — | no |
+| Formación | Logros | ✓ | — | — | `/logros` (#46) |
 | Formación | Ranking anual | ✓ | — | — | no |
 | Tutoría | Cursos | — | ✓ | ✓ | `/cursos` |
 | Tutoría | Seguimiento | — | ✓ | ✓ | no |
-| Tutoría | Logros (validación) | — | ✓ | ✓ | no |
+| Tutoría | Logros (validación) | — | ✓ | ✓ | `/logros/validacion` (#46) |
 | Tutoría | Ranking anual | — | ✓ | ✓ | no |
 | Administración | Perfiles | — | — | ✓ | no |
 | Plataforma | Hospitales | solo administrador de plataforma | | | no |
@@ -78,6 +78,7 @@ Indicadores de Inicio y último acceso ([dashboard](../dashboard/README.md)); le
 
 - 2026-12-30 — «Módulos» construida en `/modulos` (#31)
 - 2027-01-01 — «Biblioteca» construida en `/biblioteca` (#39)
+- 2027-01-01 — «Logros» construidas en `/logros` y `/logros/validacion` (#46)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — Selector de hospital activo (Q9) y menú de plataforma (Q10); CA-NAV-07..09 (#2)
 - 2026-12-30 — Estructura del campus: RF-NAV-02..05 y 08 cambiados, RF-NAV-09..11, CA-NAV-10..17; retirados RF-NAV-07 y CA-NAV-01..03, 05, 07, 08 (#26)

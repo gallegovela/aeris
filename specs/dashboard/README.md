@@ -24,9 +24,11 @@ Cada persona ve en Inicio las cifras de su rol. El administrador de plataforma e
 
 | Panel | Bloques «Próximamente» |
 | --- | --- |
-| Administrador del hospital | Contenido · Preguntas confirmadas · Logros por validar |
-| Tutor | Preguntas confirmadas · Avance · Atención · Fechas límite · Logros por validar |
-| Residente | Continuar estudiando · Mis módulos · Mi actividad · Fecha límite · Puntos · Ranking · Logros |
+| Administrador del hospital | Contenido · Preguntas confirmadas |
+| Tutor | Preguntas confirmadas · Avance · Atención · Fechas límite |
+| Residente | Continuar estudiando · Mis módulos · Mi actividad · Fecha límite · Puntos · Ranking |
+
+  Los logros dejan de ser «Próximamente» (#46): administrador y tutor ven la cifra «Logros por validar» y el residente, el bloque «Logros» ([achievements](../achievements/README.md) RF-LOG-15, CA-LOG-18). Con ello, el panel del residente de RF-DSH-07 sí tiene esas cifras propias.
 
 - RF-DSH-09 — **Último acceso**: se guarda solo la última fecha (día de Europe/Madrid) **en la membresía**. La actualiza el servidor en cualquier petición con sesión y membresía `active` en el hospital de la sesión, con una escritura al día como máximo. Una membresía suspendida y la consulta de plataforma sin membresía no escriben. La fecha no sale en ninguna respuesta, para ningún rol.
 - RF-DSH-10 — **Cifras de plataforma** (solo ese rol): una fila por hospital activo y los totales. Cada fila lleva las cifras de RF-DSH-03 y 04 y, de personas, residentes, tutores y cursos sin tutor. Los totales suman membresías: quien está en dos hospitales cuenta dos veces, y la pantalla lo dice. Debajo va el panel de administrador del hospital elegido; sin hospital elegido, se pide elegir uno.
@@ -69,5 +71,6 @@ Indicadores de módulos sin construir; gráficas y comparación con periodos ant
 
 ## Historial de cambios
 
+- 2027-01-01 — RF-DSH-08: los bloques de logros pasan a tener cifras (#46)
 - 2026-12-31 — Riesgo de grupos pequeños ampliado al panel del administrador (#33)
 - 2026-12-31 — Creado: RF-DSH-01..13, CA-DSH-01..12 (#33)

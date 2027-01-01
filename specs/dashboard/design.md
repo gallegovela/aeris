@@ -304,7 +304,12 @@ Además:
 
 Ver [README](README.md) §Fuera de alcance.
 
+## Logros (#46)
+
+`adminDashboardSchema` y `tutorDashboardSchema` añaden `achievementsToReview`; `ResidentPanel` usa `GET /api/achievements/summary` y `ComingSoon` pierde los bloques de logros. Detalle en [achievements/design](../achievements/design.md) §Paneles.
+
 ## Historial de cambios
 
+- 2027-01-01 — Cifras de logros en los tres paneles (#46)
 - 2026-12-31 — Revisión del arquitecto: cuentas y datos de los e2e, cuentas de las invitaciones del seed, límites en los tests y redacción de la consulta entre hospitales (#33)
 - 2026-12-31 — Creado (#33)

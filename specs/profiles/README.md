@@ -37,8 +37,13 @@ Q11, Q15, Q16 y Q17 están resueltas (#1/#2). Al corregir un curso (RF-PER-06) e
 
 - Suspender usa `revokeHospitalAccess` en la misma transacción que el cambio de estado ([auth/design](../auth/design.md)).
 
+## Condiciones heredadas de `achievements` (#46)
+
+- La operación que borre una membresía tiene que borrar sus logros y sus justificantes (RF-LOG-07).
+
 ## Historial de cambios
 
+- 2027-01-01 — Borrado de logros al borrar la membresía, heredado de `achievements` (#46)
 - 2026-12-30 — Nombre y apellidos en Mi perfil y en el primer acceso: RF-PER-01 y 04, CA-PER-08 cambiados; RF-PER-08, CA-PER-10 y 11 (#20)
 - 2026-12-29 — Sin aprobación ni rechazo; inscripciones en lugar de rol y curso: RF-PER-01, 02, 04, 06, CA-PER-07; retirado CA-PER-01 (#13)
 - 2026-12-29 — Resuelto el significado de `course`; condiciones de rechazo y suspensión heredadas de `auth` (#11)

@@ -200,6 +200,7 @@ No hay proyecto móvil en `playwright.config.ts`: los casos móviles usan `page.
 
 ## Historial de cambios
 
+- 2027-01-01 — «Logros» enlaza a `/logros` y `/logros/validacion`; `sectionTitle` → «Logros» (#46)
 - 2027-01-01 — «Banco de preguntas» enlaza a `/banco` (#38)
 - 2026-12-30 — «Módulos» enlaza a `/modulos` (#31)
 - 2026-12-25 — Creado (#2)
