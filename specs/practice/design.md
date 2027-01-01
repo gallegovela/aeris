@@ -2,7 +2,7 @@
 
 Requisitos: [README](README.md) · Datos privados: [data-model](../plataforma/data-model.md) · Reglas: [rules-engine](../rules-engine/design.md) · Módulos: [modules](../modules/design.md) · Banco: [question-bank](../question-bank/design.md)
 
-Dos piezas (Q37): el **estudio guiado** (#42, detallado aquí) y los **simulacros** (ola 4, §Simulacros, provisional).
+Dos piezas (Q37): el **estudio guiado** (#42) y los **simulacros** (#47, §Simulacros).
 
 ## Estudio guiado (#42)
 
@@ -215,48 +215,246 @@ En `e2e/study.spec.ts`, «mapa y marcas» pulsa «Favorita» y enseguida «Dudos
 
 Las pruebas nuevas no dan por hecho que la base de datos esté vacía.
 
-## Simulacros (ola 4, provisional)
+## Simulacros (#47)
 
-Se revisará contra el código en su issue.
+Sin migraciones (las tablas `attempt` y `attempt_item` bastan), sin dependencias npm nuevas y sin cambios en `PERMISSIONS` (`attempt.use` ya existe). Una sola PR. En la interfaz se llama «simulacro»; en el código y las rutas, `attempt`.
 
-### Motor y esquemas
+### Ficheros
 
-`shuffleOptions(options, seed): { order: number[] }` (PRNG con semilla guardada) y los filtros de selección (tema y estado), reutilizando `shared/study.ts`.
+| Acción | Ruta | Contenido |
+| --- | --- | --- |
+| crear | `packages/shared/src/attempts.schema.ts` | contratos Zod |
+| crear | `packages/shared/src/attempts.ts` | selección y azar, puros |
+| modificar | `packages/shared/src/{errors,index}.ts` | tres errores y reexportación |
+| crear | `packages/db/src/private/attempts.ts` | único sitio que lee y escribe `attempt` y `attempt_item` |
+| modificar | `packages/db/src/private/index.ts` | `export * from "./attempts.js"` |
+| modificar | `packages/db/src/{questions,index}.ts` | `listSimulationPool`, `listVersionContents` |
+| crear | `apps/server/src/practice/access.ts` | acceso de residente, común a estudio y simulacros |
+| modificar | `apps/server/src/practice/study.service.ts` | usa `access.ts`; exporta `loadStudyItems` |
+| crear | `apps/server/src/practice/{attempts.service,attempts.routes,image-policy}.ts` | reglas, API e imagen |
+| modificar | `apps/server/src/practice/practice.routes.ts` | `router.route("/", attemptRoutes(app))` (así `routes.ts` no cambia) |
+| modificar | `apps/server/src/files/read-policies.ts` | compone la política de imagen |
+| crear | `apps/web/src/routes/simulacros/{index,new,attempt}.tsx` | historial, configuración e intento/revisión |
+| crear | `apps/web/src/components/simulations/{AttemptRunner,AttemptReview}.tsx` | intento abierto y corrección |
+| crear | `apps/web/src/hooks/use-attempts.ts` | consultas y escrituras |
+| modificar | `apps/web/src/main.tsx`, `routes/modulos/module.tsx`, `components/layout/{nav-items.ts,nav-items.test.ts}` | rutas, ficha y menú |
+| crear | `packages/shared/src/attempts.test.ts`, `apps/server/test/attempts.{int,authz.int,isolation.int,frozen.int,image.int}.test.ts`, `apps/server/test/support/attempts.ts`, `e2e/simulations.spec.ts` | pruebas |
+| modificar | `apps/server/test/support/{privacy,fixtures}.ts`, `apps/server/test/privacy.int.test.ts`, `e2e/support/db.ts` | sondas y datos de prueba |
+| modificar | `requisites.md` M08 | ver §Cambios en `requisites.md` (M08) |
+
+### Contratos (`shared/attempts.schema.ts`)
 
 ```ts
-export const AttemptConfig = z.object({ count: z.number().int().min(1), // sin tope (Q40): hasta todo el banco
-  topics: z.array(z.string()).optional(), status: z.enum(["all","answered","failed","favorite","doubtful"]),
-  shuffleOptions: z.boolean(), minutes: z.number().int().min(0).max(240) });
-export type AttemptView = { id; status:"open"|"submitted"|"expired"; deadlineAt:string|null; items: AttemptItemView[]; score?: number };
+export const simulationStatusSchema = z.enum(["all", "answered", "failed", "favorite", "doubtful"]);
+export const MAX_MINUTES = 525_600; // límite técnico: un año; evita fechas inválidas
+export const attemptConfigSchema = z.strictObject({
+  count: z.number().int().min(1),                 // sin tope (Q40)
+  topics: z.array(z.string()),                    // [] = todos
+  status: simulationStatusSchema,
+  shuffleOptions: z.boolean(),
+  minutes: z.number().int().min(0).max(MAX_MINUTES) }); // 0 = sin límite
+
+const moduleRefSchema = z.object({ id: z.uuid(), name: z.string() });
+const resultSchema = z.object({ correct: z.number().int(), score: z.number() });
+const statusSchema = z.enum(["open", "submitted", "expired"]);
+
+export const attemptSetupSchema = z.object({
+  module: moduleRefSchema,
+  total: z.number().int(),                        // preguntas vigentes
+  topics: z.array(z.string()) });                 // de las vigentes, sin repetir, por orden de aparición
+
+export const attemptSchema = z.object({
+  id: z.uuid(), module: moduleRefSchema, status: statusSchema,
+  createdAt: z.iso.datetime(), deadlineAt: z.iso.datetime().nullable(), closedAt: z.iso.datetime().nullable(),
+  remainingSeconds: z.number().int().nullable(),  // solo abierto con límite: ceil, mínimo 0
+  result: resultSchema.nullable(),                // `null` abierto
+  items: z.array(z.object({
+    itemId: z.uuid(), position: z.number().int(), topic: z.string(), stem: z.string(),
+    imageFileId: z.uuid().nullable(), imageUrl: z.string().nullable(),
+    /** `letter` es la letra DEL BANCO; el orden del array es el de presentación. */
+    options: z.array(z.object({ letter: letterSchema, text: z.string() })),
+    selected: letterSchema.nullable(),            // letra del banco
+    solution: z.object({ correct: letterSchema, explanation: z.string(), reference: z.string(),
+      sourceUrl: z.string().nullable() }).nullable() })) }); // `null` abierto
+
+export const attemptSummarySchema = z.object({
+  id: z.uuid(), module: moduleRefSchema, status: statusSchema,
+  createdAt: z.iso.datetime(), deadlineAt: z.iso.datetime().nullable(), closedAt: z.iso.datetime().nullable(),
+  total: z.number().int(), answered: z.number().int(), result: resultSchema.nullable() });
+export const attemptsResponseSchema = z.object({ attempts: z.array(attemptSummarySchema) });
+export const saveSelectionSchema = z.strictObject({ selected: letterSchema.nullable() });
+export const attemptModuleParamsSchema = z.object({ moduleId: z.uuid() });
+export const attemptParamsSchema = z.object({ attemptId: z.uuid() });
+export const attemptItemParamsSchema = z.object({ attemptId: z.uuid(), itemId: z.uuid() });
 ```
 
-### Servicio
+Tipos con `z.infer`: `SimulationStatus`, `AttemptConfig`, `AttemptSetup`, `Attempt`, `AttemptItemView`, `AttemptSummary`, `AttemptsResponse`.
 
-`apps/server/src/practice/attempts.service.ts`, con repositorio privado y el mismo acceso que el estudio: `createAttempt(actor, moduleId, config)` (congela `attempt_item.version_id` y `option_order`, `deadline_at = now()+minutes` o null; solo preguntas vigentes); `saveAnswer(actor, attemptId, itemId, selected|null)` (409 si cerrado; comprueba vencimiento); `submit`; `getAttempt` — **expira de forma perezosa**: si `now() > deadline_at` y abierto, corrige con `gradeAttempt` y `getVersionKeys` y lo marca `expired`; un intento cerrado **no recalcula**: nota guardada y `version_id` congelados; `listAttempts(actor, moduleId)`.
+Orden de las opciones: **abierto**, el de `option_order` (`option_order[i]` = índice del banco que se presenta en la posición `i`); **cerrado**, siempre el del banco. `selected` guarda la letra del banco, así que la corrección no traduce nada.
 
-### Endpoints (`x-audience: self`)
+### Funciones puras (`shared/attempts.ts`)
 
-| Método y ruta | Rol | Respuestas |
+```ts
+/** Temas (vacío = todos) y estado. `answered`: status distinto de "pending"; el resto, `filterStudyMap`. */
+export function filterPool<T extends StudyMapItem & { topic: string }>(
+  items: readonly T[], filter: { topics: readonly string[]; status: SimulationStatus }): T[];
+/** Fisher-Yates sobre una copia; `randomInt(n)` devuelve un entero en [0, n). */
+export function shuffled<T>(items: readonly T[], randomInt: (max: number) => number): T[];
+```
+
+### Repositorio privado (`packages/db/src/private/attempts.ts`)
+
+Todas reciben `PrivateScope` y filtran por `hospital_id` y `membership_id`. Id con `uuidv7()`.
+
+```ts
+export type StoredAttempt = { id: string; moduleId: string; status: "open" | "submitted" | "expired";
+  deadlineAt: Date | null; createdAt: Date; closedAt: Date | null; correctCount: number | null; score: number | null }; // `numeric` → Number
+export type StoredAttemptItem = { id: string; position: number; questionId: string; versionId: string;
+  optionOrder: number[]; selected: string | null };
+export function insertAttempt(tx, scope, input: { id: string; moduleId: string; config: AttemptConfig;
+  deadlineAt: Date | null; now: Date; items: Omit<StoredAttemptItem, "selected">[] }): Promise<void>; // ítems en lotes de 500
+export function findAttempt(db, scope, attemptId): Promise<StoredAttempt | null>;
+export function lockAttempt(tx, scope, attemptId): Promise<StoredAttempt | null>;        // SELECT … FOR UPDATE
+export function listAttemptRows(db, scope): Promise<(StoredAttempt & { total: number; answered: number })[]>; // created_at desc, id desc
+export function listAttemptItems(db, scope, attemptId): Promise<StoredAttemptItem[]>;    // por position
+export function findAttemptItem(db, scope, attemptId, itemId): Promise<StoredAttemptItem | null>;
+export function saveAttemptSelection(tx, scope, itemId, selected: string | null): Promise<void>;
+export function closeAttempt(tx, scope, attemptId, result: { status: "submitted" | "expired";
+  closedAt: Date; correctCount: number; score: number }): Promise<void>;                   // solo si sigue "open"
+/** Módulos de los intentos propios cuya versión congelada usa ese fichero. No filtra preguntas retiradas. */
+export function listAttemptImageModules(db, scope, fileId): Promise<string[]>;
+```
+
+`config` se guarda y **no se lee** (las filas de las fixtures no siguen el esquema).
+
+### Repositorio público (`questions.ts`)
+
+```ts
+/** Vigentes, por `position`, con la versión actual. */
+export function listSimulationPool(db, hospitalId, moduleId): Promise<{ questionId: string; versionId: string;
+  position: number; topic: string; optionCount: number }[]>;
+/** Por id de versión. Incluye preguntas retiradas; el tema es el actual de la pregunta. */
+export function listVersionContents(db, hospitalId, versionIds: readonly string[]):
+  Promise<Map<string, QuestionContent & { topic: string }>>;
+```
+
+### Acceso (`practice/access.ts`)
+
+```ts
+/** El módulo, si el actor lo ve como residente; si no, `null`. Las fechas no intervienen. */
+export function findResidentModule(db, actor, scope: PrivateScope, moduleId): Promise<ModuleRecord | null>;
+/** `asOwner` + `findResidentModule`; `null` → `NotFound`. */
+export function studyAccess(db, actor, moduleId): Promise<{ scope: PrivateScope; record: ModuleRecord }>;
+```
+
+Es la función `access` de `study.service.ts` movida tal cual; el estudio no cambia de comportamiento. En el mismo servicio, la construcción del mapa se extrae a `loadStudyItems(db, scope, moduleId): Promise<(StudyMapItem & { topic: string })[]>`, que usan `getStudyState` (que quita `topic` al responder) y la creación de simulacros. Así «falladas», «contestadas», «favoritas» y «dudosas» significan lo mismo en los dos.
+
+### Servicio (`practice/attempts.service.ts`)
+
+`AttemptDeps = { db; now: () => Date; randomInt: (max: number) => number }` (`crypto.randomInt` en las rutas).
+
+```ts
+export function getAttemptSetup(deps, actor, moduleId): Promise<AttemptSetup>;
+export function createAttempt(deps, actor, moduleId, config: AttemptConfig): Promise<Attempt>;
+export function listAttempts(deps, actor): Promise<AttemptsResponse>;
+export function getAttempt(deps, actor, attemptId): Promise<Attempt>;
+export function saveSelection(deps, actor, attemptId, itemId, selected: Letter | null): Promise<void>;
+export function submitAttempt(deps, actor, attemptId): Promise<Attempt>;
+```
+
+- **Setup y crear**: `studyAccess` → si `!record.simulationsAllowed`, `SimulationsDisabled`. El acceso va primero: quien no es residente recibe 404 aunque el módulo no admita simulacros.
+- **Crear**: `listSimulationPool` + `loadStudyItems` → `filterPool` → vacío: `NoQuestionsMatch` → `shuffled(pool)` y los primeros `min(count, pool.length)` (`position` 1..n en ese orden) → `optionOrder` = `[0..k-1]`, barajado con `shuffled` si `shuffleOptions` → `deadlineAt = minutes === 0 ? null : now + minutes * 60_000` → `insertAttempt` en una transacción. Devuelve la vista abierta.
+- **Vencido**: `status === "open" && deadlineAt !== null && now >= deadlineAt`.
+- **Cerrar** (función interna, dentro de una transacción con `lockAttempt`): si ya no está `open`, no hace nada. `listAttemptItems` + `getVersionKeys` → `gradeAttempt` (clave ausente → `Error`) → `closeAttempt`. Vencido: `status = "expired"`, `closedAt = deadlineAt`. Entrega: `"submitted"`, `closedAt = now`.
+- **Intento propio** (lo que comparten `get`, `save` y `submit`): `asOwner` → `findAttempt`, `null` → `NotFound` → `findResidentModule(record.moduleId)`, `null` → `NotFound`. No mira `simulationsAllowed` (RF-PRA-19).
+- **Ver**: si está vencido, cerrar; devolver la vista. Un intento cerrado **no recalcula**: nota guardada.
+- **Lista**: `listAttemptRows`; se descartan los de módulos donde `findResidentModule` da `null` (una vez por módulo distinto); de los visibles se cierran los vencidos y se releen. Sin paginación.
+- **Guardar** (transacción): `lockAttempt`; cerrado → resultado `closed`; vencido → cerrar y resultado `closed`; ítem que no es del intento → `NotFound`; letra cuyo índice no está en `optionOrder` → `ValidationError`; `saveAttemptSelection`. **Después del commit**, con `closed`, lanzar `AttemptClosed` (lanzarlo dentro desharía el cierre). No lee contenidos ni el resto de ítems (bancos grandes).
+- **Entregar** (transacción): `lockAttempt`; abierto → cerrar como vencido o entregado según la hora; cerrado → nada. Devuelve siempre 200 con la revisión (doble pulsación idempotente).
+- **Vista**: campo a campo. Abierto: `solution: null`, `result: null`, y no se copian `correct`, `explanation`, `reference` ni `sourceUrl`. `reference` nula → `""`.
+- Ninguna operación escribe en `question_confirmation`, `module_completion`, `question_mark` ni `study_cursor`.
+
+### Endpoints (`attempts.routes.ts`, `x-audience: self`, `auth: { action: "attempt.use" }` sin recurso)
+
+| Método y ruta | Cuerpo | Respuestas |
 | --- | --- | --- |
-| `POST /api/modules/:moduleId/attempts` | residente del módulo | 201 `AttemptView`; 403 simulacros no permitidos; 422 sin preguntas |
-| `GET /api/attempts?moduleId=` / `GET /api/attempts/:id` | titular | 200; 404 si no es titular |
-| `PUT /api/attempts/:id/items/:itemId` | titular | 204; 409 cerrado |
-| `POST /api/attempts/:id/submit` | titular | 200 corrección |
+| `GET /api/modules/{moduleId}/attempts/setup` | — | 200 `attemptSetupSchema`; 401; 403; 404; 422 |
+| `POST /api/modules/{moduleId}/attempts` | `attemptConfigSchema` | 201 `attemptSchema`; 401; 403 `SimulationsDisabled`; 404; 422 `NoQuestionsMatch` |
+| `GET /api/attempts` | — | 200 `attemptsResponseSchema`; 401; 403 |
+| `GET /api/attempts/{attemptId}` | — | 200 `attemptSchema`; 401; 403; 404; 422 |
+| `PUT /api/attempts/{attemptId}/items/{itemId}` | `saveSelectionSchema` | 204; 401; 403; 404; 409 `AttemptClosed`; 422 |
+| `POST /api/attempts/{attemptId}/submit` | — | 200 `attemptSchema`; 401; 403; 404; 422 |
 
-Errores: `SimulationsDisabled` 403 «Este módulo no admite simulacros.»; `AttemptClosed` 409 «El intento ya está cerrado.»; `NoQuestionsMatch` 422 «No hay preguntas con esos filtros.». Web: `simulacros/*`; temporizador del cliente solo informativo.
+403: membresía suspendida, sin membresía (incluida la consulta de plataforma) o sin rol. 404: lo ajeno y lo que el actor no puede estudiar.
+
+### Errores
+
+| Código | HTTP | Mensaje |
+| --- | --- | --- |
+| `SimulationsDisabled` | 403 | Este módulo no admite simulacros. |
+| `AttemptClosed` | 409 | El intento ya está cerrado. |
+| `NoQuestionsMatch` | 422 | No hay preguntas con esos filtros. |
+
+### Imágenes del intento (`practice/image-policy.ts`)
+
+`attemptImagePolicy: ImageReadPolicy`: sin membresía → `false`; `listAttemptImageModules(db, asOwner(actor), fileId)`; `true` si `findResidentModule` de alguno no es `null`. En `read-policies.ts`:
+
+```ts
+question_image: async (input) => (await questionImagePolicy(input)) || attemptImagePolicy(input),
+```
+
+`question-bank` no puede importar lo privado, por eso la política vive en `practice` (la barrera de `architecture.test.ts` no cambia).
+
+### Web
+
+Textos exactos (los usa el e2e). Solo design tokens; sin desbordamiento a 390 px; elementos nativos y `Button`, `Input`, `Label`. Errores de carga → `role="alert"`; antes, «Cargando…».
+
+- **Menú**: «Simulacros» → `/simulacros` (`NavItem.to` admite la ruta); `sectionTitle` de `/simulacros` y `/simulacros/x` → «Simulacros».
+- **Ficha**: con `module.progress !== null && module.simulationsAllowed`, enlace «Generar simulacro» a `/modulos/$moduleId/simulacro`; si no, nada. Desaparece «Próximamente».
+- **`/modulos/$moduleId/simulacro`** (`new.tsx`): «Volver a la ficha», `<h1>` «Generar simulacro», nombre del módulo, «N preguntas en el banco». Formulario (`react-hook-form` + `zodResolver(attemptConfigSchema)`): «Número de preguntas» (número, inicial = total), `<fieldset>` «Temas» con una casilla por tema y el texto «Sin marcar ninguno entran todos», `<select>` «Preguntas» («Todas», «Contestadas», «Falladas», «Favoritas», «Dudosas»), casilla «Mezclar opciones», «Tiempo en minutos (0 = sin límite)» (inicial 0), botón «Empezar simulacro» (desactivado mientras se envía). Al crear, navega a `/simulacros/$attemptId`; error → `role="alert"` y se conserva el formulario.
+- **`/simulacros`** (`index.tsx`): `<h1>` «Simulacros», `<ul aria-label="Historial de simulacros">`; cada elemento: módulo, fecha y hora (Europe/Madrid), «Abierto» | «Entregado» | «Vencido», «A de T contestadas», y en cerrados «Nota: 6,0» (un decimal, coma). Enlace «Continuar» o «Revisar» (`aria-label` «Continuar simulacro de {módulo}» / «Revisar simulacro de {módulo}»). Vacío: «Todavía no has hecho ningún simulacro. Genera uno desde la ficha de un módulo.» con enlace a `/modulos`.
+- **`/simulacros/$attemptId`** (`attempt.tsx`): «Volver a Simulacros», `<h1>` «Simulacro», módulo; `open` → `AttemptRunner`, si no → `AttemptReview`.
+- **`AttemptRunner`**: posición actual en estado de React (inicial: la primera sin contestar; si no hay, la primera). «Pregunta P de T», tema, enunciado, `ImageViewer`, radios «{letra de presentación A..F}. {texto}» (`name` por ítem; el `value` es la letra del banco), botón «Dejar en blanco», «Anterior», «Siguiente», `<nav aria-label="Mapa del simulacro">` con botones «Pregunta P: {contestada|en blanco}» (`aria-current="step"`, distinguible sin color). Con límite, «Tiempo restante: mm:ss» (`h:mm:ss` desde una hora), calculado desde `remainingSeconds` y `dataUpdatedAt`; al llegar a 0 invalida el intento (el servidor lo cierra). «Entregar simulacro» abre en la propia página «Has dejado N en blanco. ¿Entregar?» con «Sí, entregar» y «Seguir»; «Sí, entregar» se desactiva mientras haya guardados o la entrega en curso.
+- **`AttemptReview`**: «Nota: 6,0», «A aciertos de T», «Entregado» o «Vencido: corregido con lo guardado»; lista de todas las preguntas con las opciones en el orden del banco («{letra}. {texto}»), la elegida marcada «Tu respuesta», la correcta «Correcta», y «En blanco» si no hay; «Respuesta correcta»/«Respuesta incorrecta», comentario, referencia y enlace «Fuente» (`target="_blank" rel="noopener noreferrer"`). No reutiliza `QuestionView`, que es controlado, de una sola pregunta y con botón de confirmar.
+- **`use-attempts.ts`**: `useAttemptSetup(moduleId)`, `useCreateAttempt(moduleId)`, `useAttempts()`, `useAttempt(id)`, `useSaveSelection(id)`, `useSubmitAttempt(id)`; `retry: false`, `refetchOnMount: "always"`; claves `["attempts", membershipId, …]`. Guardar y entregar comparten `scope: { id: `attempt:${membershipId}:${id}` }` (salen en orden). Guardar es optimista sobre la caché (`onMutate` cancela consultas y pone `selected`; `onSuccess` lo repite); cualquier error invalida el intento y muestra el mensaje en `role="alert"` (con 409 la recarga enseña la revisión). Entregar sustituye la caché con la respuesta. Crear y entregar invalidan la lista.
+
+### Cambios en `requisites.md` (M08)
+
+En la misma PR: sustituir la línea «[PENDIENTE]: fórmula de la nota…» por «Nota = aciertos / total del intento × 10, sin penalización (Q4).» y añadir «Simula quien puede estudiar el módulo. Si deja de admitir simulacros, los ya creados se continúan y revisan.», «Los filtros de estado usan los datos del estudio guiado.» y «Con opciones mezcladas, la revisión las muestra en el orden del banco.».
+
+### Enlace desde «Mi progreso» (RF-SEG-01)
+
+Si al incorporar `main` existe la pantalla «Mi progreso», esta PR le añade el enlace «Historial de simulacros» a `/simulacros` y lo comprueba en `e2e/simulations.spec.ts`. Si no existe, no hace nada: lo añade seguimiento.
+
+### Seguridad y privacidad
+
+Todo sale solo en rutas `self` y de la membresía de la sesión. La solución y la nota no salen antes de cerrar. No se registran en el log cuerpos ni opciones elegidas. El temporizador del navegador es informativo.
 
 ### Pruebas
 
-| CA | Test | Tipo |
+Soporte:
+
+- `support/fixtures.ts`: el primer intento del titular y su primer ítem usan ids fijos entre estados `a` y `b` (`fixture.attemptId`, `fixture.attemptItemId`), para que las sondas apunten a un intento real ajeno.
+- `support/privacy.ts`: sondas de `GET …/attempts/setup`, `POST …/attempts` (cuerpo `{ count: 2, topics: [], status: "all", shuffleOptions: true, minutes: 0 }`; `prepare`: módulo publicado y con `simulationsAllowed: true`, primera pregunta sin retirar), `GET /api/attempts/{attemptId}`, `PUT …/items/{itemId}` (`{ selected: "A" }`) y `submit`. `GET /api/attempts` no necesita sonda. Ninguna entra en `PLATFORM_READ_OPERATIONS` ni en `ALLOWED_KEYS`.
+- `privacy.int.test.ts`: además, el segundo residente queda con al menos una fila en `attempt` (la sonda de creación escribió de verdad).
+- `e2e/support/db.ts`: `addModule` admite `simulationsAllowed?: boolean` y `correct` sigue siendo «A».
+- `nav-items.test.ts`: el caso de destinos añade `["simulations", "/simulacros"]` tras `modules` y actualiza su nombre.
+
+| CA | Test (el nombre debe contener) | Tipo |
 | --- | --- | --- |
-| CA-PRA-05/06/10 | `attempts.int.test.ts` (reloj inyectado) | Vitest + BD |
-| CA-PRA-07 | `grading.test.ts` | Vitest |
+| CA-PRA-05, 06, 07, 10, 23, 25, 27, 29, 31 | `attempts.int.test.ts` (reloj y azar inyectados: «sin solución», «vencido», «6,0», «no permitidos», «409», «filtros», «historial», «una vez») | Vitest + BD |
+| CA-PRA-09, 24, 30 | `attempts.authz.int.test.ts` («ajeno», «docente», «plataforma», «suspendido», «despublicado») | Vitest + BD |
 | CA-PRA-08 | `attempts.isolation.int.test.ts` | Vitest + BD |
-| CA-PRA-09 | `attempts.authz.int.test.ts` | Vitest + BD |
-| CA-PRA-11 | `attempts.frozen.int.test.ts` | Vitest + BD |
+| CA-PRA-11, 22 | `attempts.frozen.int.test.ts` («retirada y editada», «mezcladas») | Vitest + BD |
+| CA-PRA-26 | `attempts.image.int.test.ts` | Vitest + BD |
+| CA-PRA-25 (puro) | `shared/src/attempts.test.ts` | unit |
+| CA-PRA-05, 27, 28, 29 | `e2e/simulations.spec.ts` («generar y entregar», «historial», «390», «ficha») | Playwright |
+| CA-PRA-06 | `e2e/simulations.spec.ts` («vencido»: adelanta `deadline_at` en la BD y recarga) | Playwright |
+| CA-PRA-09 (CA-REG-05, 06, 11) | `routes.test.ts`, `privacy.int.test.ts`, `architecture.test.ts` | unit + BD |
 
 ## Historial de cambios
 
+- 2027-01-01 — Simulacros diseñados contra el código: contratos, repositorio privado, acceso común, vencimiento perezoso, imagen del intento y web; `max(240)` pasa a un límite técnico de un año (#47)
 - 2027-01-01 — Revisión del arquitecto: marcas sin pérdidas, `StudyAnswer` con la `key` y aviso fuera, un solo `scope` de escritura y sondas que llegan a escribir (#42)
 - 2027-01-01 — Estudio guiado diseñado contra el código (contratos, repositorios, acceso, confirmación, imagen confirmada y web); rutas bajo `/api/study/{moduleId}`; fuera la «vista de residente»; `AttemptConfig` sin tope (Q40) (#42)
 - 2026-12-30 — `ImageZoom` se sustituye por `ImageViewer` de `files` (#30)

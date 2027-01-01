@@ -207,6 +207,8 @@ Registrados con `app.route("/api", questionBankRoutes(deps))`.
 
 Desde #42 los candidatos incluyen además los módulos donde quien pide confirmó una versión con ese fichero ([practice](../practice/design.md) §Imagen de la versión confirmada).
 
+Desde #47, `IMAGE_READ_POLICIES.question_image` es `questionImagePolicy` **o** `attemptImagePolicy`, que vive en `practice` porque lee datos privados ([practice](../practice/design.md) §Imágenes del intento).
+
 ## `modules`
 
 `moduleCardSchema` añade `canReadBank: z.boolean()` = `access.staff` (coincide con `question.read`). La ficha lo hereda.
@@ -289,6 +291,7 @@ Las pruebas nuevas no dan por hecho que la base de datos esté vacía.
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2027-01-01 — Política de imagen compuesta con la de los simulacros (#47)
 - 2027-01-01 — La política de imagen incluye las versiones confirmadas (#42)
 - 2026-12-29 — Alcance del tutor por itinerario en todos los endpoints (#13)
 - 2026-12-29 — `QuestionInput` rechaza `imageFileId` e `imageUrl` a la vez (422) (#6)
