@@ -166,6 +166,7 @@ Sin `resource`, el servicio filtra por `membership.id` de la sesión (lo propio)
 | `enrollment.create` (#20) | A | — | — |
 | `module.read` | R T A | — | itinerary (el servicio de `modules` limita al residente a los publicados asignados) |
 | `module.write`, `module.publish`, `question.write`, `case.write` | T A | — | itinerary |
+| `question.read` (#38): leer, previsualizar y exportar el banco | T A | — | itinerary |
 | `study.use`, `attempt.use`, `case.decide`, `progress.read` | R T A | R T A | — |
 | `tracking.read` | T A | — | course |
 | `achievement.create` | R | R | — |
@@ -191,6 +192,7 @@ export const PLATFORM_READS = [
   "profile.list", "course.list", "course.read", "module.read",
   "tracking.read", "achievement.read", "ranking.read", "file.read",
   "dashboard.admin", // #33
+  "question.read", // #38
 ] as const satisfies readonly Action[];
 
 export type ReadScope = { hospitalId: string; membershipId: string | null; asAdmin: boolean };
@@ -431,6 +433,7 @@ Dos conexiones distintas, 20 rondas por caso. En cada ronda ambas hacen `BEGIN`,
 
 ## Historial de cambios
 
+- 2027-01-01 — Acción `question.read`, incluida en `PLATFORM_READS` ([question-bank](../question-bank/design.md)) (#38)
 - 2026-12-30 — Acción `image.upload` (#30)
 - 2026-12-31 — Acciones `dashboard.*`, `dashboard.admin` en `PLATFORM_READS`, `effectiveTutorCourses` exportada, `addDays` y regla `last-access` del test de privacidad ([dashboard](../dashboard/design.md)) (#33)
 - 2026-12-30 — `PLATFORM_READS`, `Actor.platformView`, `readScope`, acción `course.read`, guarda de `defineRoute` y prueba de privacidad con la consulta de plataforma (#27)
