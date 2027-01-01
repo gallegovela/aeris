@@ -29,8 +29,8 @@ Las pruebas usan solo datos ficticios y no dan por hecho que la base de datos es
 
 ### PP-BIB-01 — Recursos por perfil y aislamiento
 - **Cubre**: CA-BIB-01, CA-BIB-04, CA-BIB-05, CA-BIB-06, CA-BIB-07, CA-BIB-10 · **Tipo**: Vitest + BD
-- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/library.int.test.ts`
-- **Resultado esperado**: salida 0 y `Test Files  1 passed (1)`, sin pruebas omitidas, con los casos «piloto del residente», «no asignado», «tutor», «otro hospital», «consulta de plataforma», «empezado» y «suspendido».
+- **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/library.int.test.ts --reporter=verbose`
+- **Resultado esperado**: salida 0 y `Test Files  1 passed (1)`, sin pruebas omitidas, y la lista muestra como superados los casos «piloto del residente», «no asignado», «tutor», «otro hospital», «consulta de plataforma», «empezado» y «suspendido».
 
 ### PP-BIB-02 — Enlace no HTTPS
 - **Cubre**: CA-BIB-03 · **Tipo**: Vitest + BD
@@ -66,8 +66,8 @@ Las pruebas usan solo datos ficticios y no dan por hecho que la base de datos es
 
 ### PP-BIB-08 — `requisites.md`
 - **Cubre**: CA-BIB-13 · **Tipo**: documental
-- **Pasos**: `npm run test:stack:run -- sh -c 'grep -c "PENDIENTE.*ficheros subidos (PDF)" requisites.md; grep -c "resuelto (Q42 de #1)" requisites.md'`
-- **Resultado esperado**: imprime `0` y `1`.
+- **Pasos**: `npm run test:stack:run -- sh -c 'grep -c "PENDIENTE.*ficheros subidos (PDF)" requisites.md; grep -c "resuelto (Q42 de #1)" requisites.md; grep -c "categorías pendientes sin priorizar" requisites.md; grep -cE "^\| 2027-01-01 \| La Biblioteca sale sin categorías.*\| Biblioteca \(#39\) \| Arquitecto \|" requisites.md'`
+- **Resultado esperado**: imprime, en este orden, `0`, `1`, `2` (M11 y §5) y `1` (fila de §6).
 
 ### PP-BIB-09 — Regresión
 - **Cubre**: CA-BIB-12, CA-NAV-10, CA-NAV-11 · **Tipo**: automático

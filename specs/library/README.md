@@ -27,7 +27,7 @@ Con varios roles se suma lo que da cada uno.
 - RF-BIB-02 — Los recursos son la bibliografía del módulo (`module_link` con `kind=bibliography`): solo **enlaces HTTPS externos** (Q42), que se abren en otra pestaña con `rel="noopener noreferrer"`, sin incrustar ni precargar (#39).
 - RF-BIB-03 — Cada persona ve solo los recursos de los módulos de la tabla anterior, siempre de su hospital; lo garantiza el servidor (#39).
 - RF-BIB-04 — «Editar recursos», solo donde el actor puede editar el módulo, abre su configuración en la sección «Bibliografía»; al guardar, la Biblioteca se actualiza. La Biblioteca no tiene edición propia (#39).
-- RF-BIB-05 — Solo enlaces: sin ficheros subidos (Q42) ni categorías (#39).
+- RF-BIB-05 — Solo enlaces externos, sin ficheros subidos (Q42 de #1). La Biblioteca sale sin categorías, que quedan pendientes sin priorizar; el año va en el texto libre «fuente» (#39).
 - RF-BIB-06 — Con «Todos los módulos» solo aparecen los módulos con recursos. Quien puede editar un módulo sin recursos lo encuentra en el filtro por módulo, con «Sin recursos todavía.» y «Editar recursos» (#39).
 
 ## Criterios de aceptación
@@ -44,18 +44,18 @@ Con varios roles se suma lo que da cada uno.
 - CA-BIB-10 — Dado un residente que empezó un módulo publicado y cambió de curso, entonces ve sus recursos; si el módulo se despublica, deja de verlos (#39).
 - CA-BIB-11 — Dado quien puede editar un módulo, cuando pulsa «Editar recursos», entonces se abre su configuración en «Bibliografía» y, al guardar, la Biblioteca muestra el cambio; en un módulo sin recursos se llega por el filtro por módulo (#39).
 - CA-BIB-12 — Dado cualquier rol del hospital, cuando pulsa «Biblioteca» en el menú, entonces llega a la página con el filtro por módulo y el buscador, y cada recurso es un enlace externo (#39).
-- CA-BIB-13 — Dado `requisites.md`, entonces M11 no tiene [PENDIENTE] y §5, punto 6, consta como resuelto (Q42) (#39).
+- CA-BIB-13 — Dado `requisites.md`, entonces M11 no tiene [PENDIENTE]; M11 y §5, punto 6, dicen «solo enlaces» con las categorías pendientes sin priorizar (punto 6 «resuelto (Q42 de #1)»), y §6 registra esa decisión con fecha, módulo y autor (#39).
 
 ## Decisiones
 
 | Fecha | Decisión | Quién |
 | --- | --- | --- |
 | 2026-12-30 | La Biblioteca admite solo enlaces (Q42 de #1) | Responsable del proyecto |
-| 2027-01-01 | Sin categorías; el año va en el texto libre «fuente» | Arquitecto (#39) |
+| 2027-01-01 | La Biblioteca sale sin categorías, que quedan pendientes sin priorizar; el año va en el texto libre «fuente» | Arquitecto (#39) |
 
 ## Fuera de alcance
 
-Ficheros subidos, categorías, recursos fuera de un módulo, las «otras actividades» del módulo e indicadores de los paneles de Inicio.
+Ficheros subidos, categorías (pendientes sin priorizar), recursos fuera de un módulo, las «otras actividades» del módulo e indicadores de los paneles de Inicio.
 
 ## Historial de cambios
 

@@ -20,7 +20,7 @@ Solo lectura. Sin migraciones, sin cambios de esquema y sin dependencias npm nue
 | modificar | `apps/web/src/components/modules/ConfigureModuleDialog.tsx` | propiedad `section` |
 | modificar | `apps/web/src/hooks/use-modules.ts` | `useLibrary` |
 | modificar | `apps/web/src/{main.tsx,components/layout/nav-items.ts}` | ruta y menú |
-| modificar | `requisites.md` M11 y §5 | ver §Cambios en `requisites.md` |
+| modificar | `requisites.md` M11, §5 y §6 | ver §Cambios en `requisites.md` |
 | crear | `apps/server/test/library.int.test.ts`, `apps/web/src/components/library/library-view.test.ts`, `e2e/library.spec.ts` | pruebas |
 | modificar | `apps/server/test/support/privacy.ts`, `e2e/support/db.ts`, `e2e/layout.spec.ts`, `apps/web/src/components/layout/nav-items.test.ts` | pruebas |
 
@@ -126,14 +126,17 @@ Todas las consultas con `hospital_id`. El residente nunca recibe borradores (`mo
 
 En la misma PR:
 
-- M11, sustituir la línea «**[PENDIENTE]**: ¿solo enlaces externos o también ficheros subidos (PDF)? ¿categorías/etiquetas?» por: «Solo enlaces externos (Q42 de #1); sin categorías.»
-- §5, punto 6: «**Biblioteca**: resuelto (Q42 de #1): solo enlaces; sin categorías.»
+- M11, sustituir la línea «**[PENDIENTE]**: ¿solo enlaces externos o también ficheros subidos (PDF)? ¿categorías/etiquetas?» por: «Solo enlaces externos (Q42 de #1); categorías pendientes sin priorizar.»
+- §5, punto 6: «**Biblioteca**: resuelto (Q42 de #1): solo enlaces; categorías pendientes sin priorizar.»
+- §6, fila nueva al final de la tabla (la de Q42, que solo habla de enlaces, se queda como está):
 
-§6 ya recoge Q42.
+```md
+| 2027-01-01 | La Biblioteca sale sin categorías, que quedan pendientes sin priorizar; el año va en el texto libre «fuente». | Biblioteca (#39) | Arquitecto |
+```
 
 ## Pruebas
 
-- `test/support/privacy.ts`: sonda `"GET /api/library": (f) => ({ query: { moduleId: f.moduleId } })` y `"GET /api/library"` en `PLATFORM_READ_OPERATIONS`.
+- `test/support/privacy.ts`: sonda `"GET /api/library": () => ({})`, como la de `GET /api/modules` (sin `moduleId`, para barrer el listado completo que usa la web; el 404 y el aislamiento por identificador los cubre `library.int.test.ts`), y `"GET /api/library"` en `PLATFORM_READ_OPERATIONS`.
 - `library.int.test.ts` usa `withAuth`. Para el piloto: `seedTest(h.db)`, buscar el hospital `valme` y añadirle con `h.addMember` un residente R1 de correo único (no se entra con las cuentas del seed: Mailpit es compartido).
 - `e2e/support/db.ts`: `addModule` admite `bibliography?: { title: string; source?: string; url: string }[]` (posición desde 1, `kind = 'bibliography'`).
 - `e2e/layout.spec.ts`, caso «Próximamente»: usa «Seguimiento» en lugar de «Biblioteca».
