@@ -1,0 +1,1 @@
+ALTER TABLE "clinical_case_version" DROP COLUMN "published";

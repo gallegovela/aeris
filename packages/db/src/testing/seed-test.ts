@@ -178,11 +178,11 @@ async function seedContent(tx: Tx, hospitalId: string): Promise<void> {
   for (const { id, versionId, ...content } of CASES) {
     await tx
       .insert(clinicalCase)
-      .values({ id, hospitalId, moduleId: PILOT_MODULE_ID })
+      .values({ id, hospitalId, moduleId: PILOT_MODULE_ID, published: true })
       .onConflictDoNothing();
     await tx
       .insert(clinicalCaseVersion)
-      .values({ ...content, id: versionId, hospitalId, caseId: id, version: 1, published: true })
+      .values({ ...content, id: versionId, hospitalId, caseId: id, version: 1 })
       .onConflictDoNothing();
     await tx
       .update(clinicalCase)

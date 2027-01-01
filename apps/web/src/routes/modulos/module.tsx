@@ -46,7 +46,6 @@ function Sheet({ module }: { module: ModuleDetail }) {
   const { progress } = module;
   const actions = [
     ...(module.simulationsAllowed ? ["Generar simulacro"] : []),
-    "Casos clínicos",
   ];
 
   return (
@@ -103,6 +102,14 @@ function Sheet({ module }: { module: ModuleDetail }) {
             {action} <span className="text-xs font-normal">Próximamente</span>
           </Button>
         ))}
+        {/* Solo quien ve el módulo como residente; el docente entra por el banco. */}
+        {progress !== null && (
+          <Button asChild variant="outline">
+            <Link to="/modulos/$moduleId/casos" params={{ moduleId: module.id }}>
+              Casos clínicos
+            </Link>
+          </Button>
+        )}
         {module.canReadBank && (
           <Button asChild variant="outline">
             <Link to="/banco/$moduleId" params={{ moduleId: module.id }}>

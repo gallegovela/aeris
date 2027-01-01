@@ -180,12 +180,11 @@ test("ficha: datos, actividades sin construir y enlaces externos", async ({ page
     "href",
     /^\/banco\/[0-9a-f-]{36}$/,
   );
-  const cases = main.getByRole("button", { name: /^Casos clínicos/ });
-  await expect(cases).toBeDisabled();
-  await expect(cases).toContainText("Próximamente");
-  // Quien no es residente del módulo no estudia en él.
+  // Quien no es residente del módulo no estudia en él, y el docente entra a los
+  // casos por el banco, no por la ficha.
   for (const role of ["button", "link"] as const) {
     await expect(main.getByRole(role, { name: /^Continuar con el estudio/ })).toHaveCount(0);
+    await expect(main.getByRole(role, { name: /^Casos clínicos/ })).toHaveCount(0);
   }
   await expect(main.getByRole("button", { name: /^Generar simulacro/ })).toHaveCount(0);
   const link = main.getByRole("link", { name: "Guía ficticia" });

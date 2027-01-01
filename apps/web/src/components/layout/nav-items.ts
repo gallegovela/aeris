@@ -113,6 +113,7 @@ export function sectionTitle(pathname: string): string {
   if (pathname === "/inicio") return "Inicio";
   if (pathname === "/cursos" || pathname.startsWith("/cursos/")) return "Cursos";
   if (pathname === "/modulos" || pathname.startsWith("/modulos/")) return "Módulos";
+  if (pathname.startsWith("/casos/")) return "Módulos";
   if (pathname === "/banco" || pathname.startsWith("/banco/")) return "Banco de preguntas";
   if (pathname === "/biblioteca") return "Biblioteca";
   if (pathname === "/mi-perfil") return "Mi perfil";

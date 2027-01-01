@@ -1,0 +1,1 @@
+ALTER TABLE "clinical_case" ADD COLUMN "published" boolean DEFAULT false NOT NULL;

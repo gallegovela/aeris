@@ -225,7 +225,7 @@ Actividad voluntaria basada en situaciones clínicas ficticias.
 - **Residente**: lee el caso (con imagen opcional), toma **una decisión** y recibe la explicación docente. Se registra una decisión por **versión del caso**; si el caso se actualiza, puede resolverse de nuevo. No da puntos.
 - **Docente**: crear y editar casos dentro del módulo, añadir imagen, revisar antes de ofrecerlos. Cada edición genera nueva versión.
 - Sin datos identificativos de pacientes.
-- **[PENDIENTE]**: estructura exacta del caso (¿opciones cerradas como una pregunta o decisión libre?, ¿una o varias etapas?), y estado borrador/publicado por caso.
+- Estructura (Q41): una sola decisión entre 2 y 6 opciones, una de referencia, con explicación después; estado borrador o publicado. Publicar o despublicar no crea versión.
 
 ### M10 · Banco de preguntas (gestión docente)
 

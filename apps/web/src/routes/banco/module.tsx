@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { ConfigureModuleDialog } from "../../components/modules/ConfigureModuleDialog";
+import { BankTabs } from "../../components/question-bank/BankTabs";
 import { bankSummary, filterQuestions } from "../../components/question-bank/filter";
 import { ImportDialog } from "../../components/question-bank/ImportDialog";
 import { QuestionDialog } from "../../components/question-bank/QuestionDialog";
@@ -240,6 +241,7 @@ function ModuleBankPage() {
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
       <h1 className="font-serif text-3xl text-ink">Banco de preguntas</h1>
       <ModuleSelector moduleId={moduleId} />
+      <BankTabs moduleId={moduleId} current="questions" />
       {bank.error ? (
         <p role="alert" className="text-danger">
           {bank.error.message}

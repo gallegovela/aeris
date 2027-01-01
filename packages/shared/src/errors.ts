@@ -63,6 +63,8 @@ export const ERRORS = {
     status: 409,
     message: "La pregunta ha cambiado. Revísala y vuelve a responder.",
   },
+  AlreadyDecided: { status: 409, message: "Ya has resuelto esta versión del caso." },
+  CaseChanged: { status: 409, message: "El caso ha cambiado. Revísalo antes de decidir." },
   RecipientOutsideItinerary: {
     status: 422,
     message: "Los destinatarios deben ser del itinerario del módulo.",
