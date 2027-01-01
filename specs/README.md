@@ -23,7 +23,7 @@ Estados: `borrador` → `requisitos listos` → `diseñado` → `en desarrollo` 
 | [practice](practice/README.md) | PRA | M07 Estudio guiado + M08 Simulacros (motor común) | 4 Residente | diseñado (estudio) |
 | [clinical-cases](clinical-cases/README.md) | CAS | M09 Casos clínicos | 4 Residente | diseñado |
 | [tracking](tracking/README.md) | SEG | M12 Mi progreso + M13 Seguimiento docente | 5 Seguimiento | borrador |
-| [achievements](achievements/README.md) | LOG | M14 Logros + M15 Validación | 5 Seguimiento | diseñado |
+| [achievements](achievements/README.md) | LOG | M14 Logros + M15 Validación | 5 Seguimiento | en desarrollo |
 | [ranking](ranking/README.md) | RNK | M16 Ranking anual y baremo | 5 Seguimiento | borrador |
 | [dashboard](dashboard/README.md) | DSH | Paneles de inicio por rol, último acceso y consulta de plataforma (nuevo, #25) | 5 Seguimiento | diseñado |
 

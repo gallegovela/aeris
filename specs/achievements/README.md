@@ -1,6 +1,6 @@
 # Logros y validación (`LOG`) · M14 + M15
 
-Estado: diseñado
+Estado: en desarrollo
 Origen: `requisites.md` M14, M15, §4 «Méritos»; issues #2 y #46.
 Depende de: [files](../files/README.md) (justificantes), [courses](../courses/README.md) (curso actual y alcance del tutor), [rules-engine](../rules-engine/README.md) (permisos y fechas), [layout](../layout/README.md) (menú), [dashboard](../dashboard/README.md) (paneles). No depende de `profiles`.
 
