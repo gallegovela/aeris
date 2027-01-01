@@ -56,10 +56,10 @@ Sin JSX ni iconos.
 export type NavItemId = "home" | "modules" | "simulations" | "question-bank" | "library"
   | "progress" | "achievements" | "ranking" | "courses" | "tracking" | "achievement-review"
   | "staff-ranking" | "profiles" | "hospitals" | "platform-admins";
-export type NavItem = { id: NavItemId; label: string; to?: "/inicio" | "/cursos" }; // sin `to`: «Próximamente»
+export type NavItem = { id: NavItemId; label: string; to?: "/inicio" | "/cursos" | "/modulos" }; // sin `to`: «Próximamente»
 export type NavSection = { id: "top" | "campus" | "training" | "tutoring" | "admin" | "platform"; title: string | null; items: NavItem[] };
 export function navFor(me: Pick<MeResponse, "membership" | "platformRoles">): NavSection[];
-export function sectionTitle(pathname: string): string; // «Inicio», «Cursos» (también `/cursos/x`), «Mi perfil»; otro: «»
+export function sectionTitle(pathname: string): string; // «Inicio», «Cursos» (también `/cursos/x`), «Módulos» (también `/modulos/x`, #31), «Mi perfil»; otro: «»
 ```
 
 Una tabla constante declara cada opción una vez con `roles: ("admin"|"tutor"|"resident")[]` (o `"all"` / `"platform"`), en el orden de la tabla del README. `navFor` filtra por `membershipRoles` y `platformRoles` y omite las secciones vacías. Títulos: `null` (Inicio), «Campus», «Formación», «Tutoría», «Administración», «Plataforma». «Logros» y «Ranking anual» de Formación y de Tutoría son opciones distintas: quien es residente y tutor ve las dos.
@@ -114,6 +114,8 @@ En este orden, dentro de un `<div>`:
 | sin membresía activa (nula o suspendida) y con activas | un botón por hospital activo (`useSwitchHospital`) |
 | `invitations.length > 0` | enlace «Crear mi perfil» a `/acceso/perfil` |
 | `campusRole(me) != null` | «Próximamente verás aquí tu actividad.» |
+
+> **#33** cambia `navFor`, `hospitalChoices`, `AppShell` e Inicio (paneles y consulta de plataforma). Prevalece [dashboard/design](../dashboard/design.md) §Web.
 
 ## Entrada al campus
 
@@ -198,9 +200,11 @@ No hay proyecto móvil en `playwright.config.ts`: los casos móviles usan `page.
 
 ## Historial de cambios
 
+- 2026-12-30 — «Módulos» enlaza a `/modulos` (#31)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — `/api/me` con `memberships` y `platformRoles`, selector de hospital (Q9, Q10) (#2)
 - 2026-12-29 — `GET /api/me` pasa a `auth` (#9)
 - 2026-12-29 — `navFor` recibe la lista de roles (#13)
 - 2026-12-30 — Armazón del campus, `/inicio`, menú móvil y selector; sin vista de residente; `navFor(me)` (#26)
 - 2026-12-30 — Revisión del arquitecto: pruebas de cierre de sesión y de cada entrada a `/inicio`, posición del menú de usuario, usuario sin rol y datos de los e2e (#26)
+- 2026-12-31 — Remisión a `dashboard` para menú, selector, «Solo consulta» y paneles (#33)

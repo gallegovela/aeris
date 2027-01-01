@@ -54,7 +54,7 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 - **Pasos**:
   1. `npm run test:stack:run -- npx vitest run apps/web/src/components/layout/nav-items.test.ts -t "plataforma"`
   2. `npm run test:stack:run -- npx playwright test e2e/layout.spec.ts -g "solo de plataforma"`
-- **Resultado esperado**: salida 0; solo Inicio, Hospitales y Administradores de plataforma.
+- **Resultado esperado**: salida 0; sin hospital elegido, solo Inicio, Hospitales y Administradores de plataforma (con hospital elegido, ver PP-DSH-08, #33).
 
 ### ~~PP-NAV-07~~ (retirado #26: sustituido por PP-NAV-12)
 
@@ -68,7 +68,7 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 ### PP-NAV-09 — Opciones sin construir
 - **Cubre**: CA-NAV-11 · **Tipo**: Playwright
 - **Pasos**: `npm run test:stack:run -- npx playwright test e2e/layout.spec.ts -g "Próximamente"`
-- **Resultado esperado**: salida 0; «Módulos» está desactivada, muestra «Próximamente», no es un enlace y pulsarla no cambia la URL.
+- **Resultado esperado**: salida 0; «Biblioteca» (desde #31; antes «Módulos») está desactivada, muestra «Próximamente», no es un enlace y pulsarla no cambia la URL.
 
 ### PP-NAV-10 — Barra superior en escritorio
 - **Cubre**: CA-NAV-12, CA-NAV-15 · **Tipo**: Playwright
@@ -111,8 +111,10 @@ La hace el workflow.
 
 ## Historial de cambios
 
+- 2026-12-30 — PP-NAV-09 usa «Biblioteca» porque «Módulos» ya está construida (#31)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — PP-NAV-06/07 (Q9, Q10) (#2)
 - 2026-12-29 — `db:seed:test` y URL `aeris-web` (#6)
 - 2026-12-30 — PP-NAV-08..14, G2..G4; PP-NAV-05 pasa a Vitest; retirados PP-NAV-01, 02, 04 y 07 (#26)
 - 2026-12-30 — Revisión del arquitecto: PP-NAV-10 y 14 precisan el resultado esperado (#26)
+- 2026-12-31 — PP-NAV-06: solo sin hospital elegido (#33)

@@ -25,7 +25,30 @@ export {
   insertDefaultItinerary,
 } from "./courses.js";
 export { deleteFileRow, type FileRecord, findFile, insertFile } from "./files.js";
+export {
+  hospitalDashboard,
+  listHospitalFigures,
+  touchLastAccess,
+  tutorDashboard,
+} from "./dashboard.js";
 export { getVersionKeys, moduleProgress, recordConfirmation } from "./progress.js";
+export {
+  countQuestions,
+  findModule,
+  insertModule,
+  listModuleLinks,
+  listModuleRecipients,
+  listModuleRecords,
+  lockModule,
+  type ModuleFields,
+  type ModuleLink,
+  type ModuleRecord,
+  replaceModuleLinks,
+  replaceModuleRecipients,
+  setModulePublished,
+  startedModules,
+  updateModuleRecord,
+} from "./modules.js";
 export { createDb, createPool } from "./client.js";
 export { AdminsRequired, ensureAccount, insertHospitalWithAdmins, type Tx } from "./hospitals.js";
 export { uuidv7 } from "./id.js";

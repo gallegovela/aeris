@@ -1,11 +1,12 @@
-// Inicio provisional (RF-NAV-10): los indicadores llegan en una pieza posterior.
+// Inicio: bienvenida, estados de acceso (RF-NAV-10) y panel del rol (RF-DSH-01).
 import type { MeResponse } from "@aeris/shared";
 import { createRoute, Link } from "@tanstack/react-router";
+import { Dashboard } from "../components/dashboard/Dashboard";
 import { Button } from "../components/ui/button";
 import { useMe } from "../hooks/use-me";
 import { useSwitchHospital } from "../hooks/use-switch-hospital";
 import { grantLines } from "../lib/grant";
-import { campusRole, membershipRoles, ROLE_LABELS } from "../lib/roles";
+import { campusRole, membershipRoles, platformConsults, ROLE_LABELS } from "../lib/roles";
 import { campusRoute } from "./campus";
 
 function Home({ me }: { me: MeResponse }) {
@@ -16,11 +17,12 @@ function Home({ me }: { me: MeResponse }) {
   const current = membership?.status === "active" ? membership : null;
   const role = campusRole(me);
   const noAccess =
-    membership?.status === "suspended" ||
-    (!membership && active.length === 0 && invitations.length === 0 && !platform);
+    !platform &&
+    (membership?.status === "suspended" ||
+      (!membership && active.length === 0 && invitations.length === 0));
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-3 p-6 break-words">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-3 p-6 break-words">
       <h1 className="font-serif text-3xl text-ink">
         {account.firstName ? `Hola, ${account.firstName}` : "Hola"}
       </h1>
@@ -30,7 +32,7 @@ function Home({ me }: { me: MeResponse }) {
       {current && membershipRoles(me).length === 0 && <p>Sin cursos asignados</p>}
       {noAccess && <p>Acceso no disponible</p>}
       {!membership && active.length > 0 && !platform && <p>Elige un hospital</p>}
-      {!current && active.length > 0 && (
+      {!current && active.length > 0 && !platformConsults(me) && (
         <div className="flex flex-col gap-2">
           {active.map((m) => (
             <Button
@@ -54,9 +56,7 @@ function Home({ me }: { me: MeResponse }) {
           <Link to="/acceso/perfil">Crear mi perfil</Link>
         </Button>
       )}
-      {role && (
-        <p className="rounded-md bg-success-soft p-4">Próximamente verás aquí tu actividad.</p>
-      )}
+      <Dashboard me={me} />
     </div>
   );
 }

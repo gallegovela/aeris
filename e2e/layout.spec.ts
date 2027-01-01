@@ -77,11 +77,11 @@ test("las opciones sin construir salen como Próximamente y no navegan", async (
   await addValmeMember(email, { admin: true });
   await signIn(page, request, email);
 
-  const modules = mainNav(page).locator('[aria-disabled="true"]', { hasText: "Módulos" });
-  await expect(modules).toContainText("Próximamente");
-  await expect(mainNav(page).getByRole("link", { name: /Módulos/ })).toHaveCount(0);
+  const library = mainNav(page).locator('[aria-disabled="true"]', { hasText: "Biblioteca" });
+  await expect(library).toContainText("Próximamente");
+  await expect(mainNav(page).getByRole("link", { name: /Biblioteca/ })).toHaveCount(0);
   // Playwright no pulsa lo que está `aria-disabled` si no se fuerza.
-  await modules.click({ force: true });
+  await library.click({ force: true });
   await expect(page).toHaveURL(/\/inicio$/);
 });
 

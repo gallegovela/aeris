@@ -11,6 +11,7 @@ import {
   insertHospitalWithAdmins,
   invitation,
   membership,
+  moduleCourse,
   question,
   questionConfirmation,
   questionVersion,
@@ -33,6 +34,7 @@ import { withTempSchema } from "../../../../packages/db/src/testing/temp-schema.
 import { createMemoryStorage } from "../../src/files/storage.js";
 import { memberActor, platformActor, platformViewActor } from "./actors.js";
 import { pngImage } from "./files.js";
+import { ACCESS_DATE } from "./privacy.js";
 
 export type Database = ReturnType<typeof createDb>;
 
@@ -49,7 +51,10 @@ export interface Fixture {
   ownerMembershipId: string;
   /** Segundo residente, sin datos privados. */
   otherResidentMembershipId: string;
+  /** Publicado y asignado a R1. */
   moduleId: string;
+  /** El itinerario por defecto. */
+  itineraryId: string;
   questions: FixtureQuestion[];
   caseVersionIds: string[];
   /** R1 (el del tutor y los residentes) y R2 del itinerario por defecto. */
@@ -272,6 +277,11 @@ async function seed(db: Database, size: number): Promise<Fixture> {
   const tutor = await addMember(db, hospitalId, "tutor", "tutor");
   const owner = await addMember(db, hospitalId, "resident", "titular");
   const other = await addMember(db, hospitalId, "resident", "segundo");
+  // Una fecha reconocible: la prueba de privacidad comprueba que no sale.
+  await db
+    .update(membership)
+    .set({ lastAccessOn: ACCESS_DATE })
+    .where(eq(membership.hospitalId, hospitalId));
   const { moduleId, questions } = await createModule(db, hospitalId, size);
   const caseVersionIds = await createCaseVersions(db, hospitalId, moduleId);
 
@@ -288,6 +298,10 @@ async function seed(db: Database, size: number): Promise<Fixture> {
 
   const [r1, r2] = await findCourses(db, hospitalId);
   if (!r1 || !r2) throw new Error("El hospital no tiene cursos");
+  await db.update(studyModule).set({ published: true }).where(eq(studyModule.id, moduleId));
+  await db
+    .insert(moduleCourse)
+    .values({ hospitalId, moduleId, itineraryId: r1.itineraryId, courseId: r1.id });
   const invitationId = uuidv7();
   const invited = "invitado@fixture.example";
   async function restoreInvitation() {
@@ -360,6 +374,7 @@ async function seed(db: Database, size: number): Promise<Fixture> {
     ownerMembershipId: owner.id,
     otherResidentMembershipId: other.id,
     moduleId,
+    itineraryId: r1.itineraryId,
     questions,
     caseVersionIds,
     courseId: r1.id,

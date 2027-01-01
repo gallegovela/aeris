@@ -1,3 +1,4 @@
+import { ensureAccount, platformRoleAssignment } from "@aeris/db";
 import type { CoursesResponse, InvitationsResponse, StudentsResponse } from "@aeris/shared";
 import { describe, expect, it } from "vitest";
 import { type Harness, uniqueEmail, withAuth } from "./support/auth.js";
@@ -37,6 +38,57 @@ describe("panel del curso", () => {
         expect((await list(h, s.admin, foreign)).status).toBe(404);
         expect((await list(h, s.admin, "no-es-un-uuid")).status).toBe(422);
       }
+    });
+  });
+
+  const writes = async (h: Harness, cookie: string) => {
+    const response = await h.call("/api/courses", { cookie });
+    expect(response.status).toBe(200);
+    return (response.body as unknown as CoursesResponse).courses.map((c) => [
+      c.name,
+      c.inviteRoles,
+      c.canEnroll,
+    ]);
+  };
+  const NAMES = ["R1", "R2", "R3", "R4", "R5"];
+  const BOTH = ["resident", "tutor"];
+
+  // Cubre: CA-DSH-08
+  it("acciones que indica el servidor", async () => {
+    await withAuth(async (h) => {
+      const s = await staffed(h);
+      const platformEmail = uniqueEmail("plataforma");
+      const accountId = await h.db.transaction((tx) => ensureAccount(tx, platformEmail));
+      await h.db.insert(platformRoleAssignment).values({ accountId, role: "platform_admin" });
+      const signed = await h.signIn(platformEmail);
+      const switched = await h.call("/api/session/switch", {
+        method: "POST",
+        cookie: signed,
+        body: { hospitalId: s.hospital.id },
+      });
+
+      expect(await writes(h, s.admin)).toEqual(NAMES.map((name) => [name, BOTH, true]));
+      expect(await writes(h, s.tutor)).toEqual([
+        ["R1", ["resident"], false],
+        ["R2", ["resident"], false],
+      ]);
+      expect(await writes(h, switched.cookie)).toEqual(NAMES.map((name) => [name, [], false]));
+    });
+  });
+
+  // Cubre: CA-DSH-09
+  it("tutor con plataforma: escribe en su curso y no en los ajenos", async () => {
+    await withAuth(async (h) => {
+      const s = await staffed(h);
+      await h.db
+        .insert(platformRoleAssignment)
+        .values({ accountId: s.tutorMember.accountId, role: "platform_admin" });
+
+      expect(await writes(h, s.tutor)).toEqual(
+        NAMES.map((name) => [name, ["R1", "R2"].includes(name) ? ["resident"] : [], false]),
+      );
+      const data = { email: uniqueEmail("ajena"), alias: "Ajena" };
+      expect((await invite(h, s.tutor, s.courses.R3, data)).status).toBe(404);
     });
   });
 

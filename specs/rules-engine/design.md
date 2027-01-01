@@ -175,6 +175,9 @@ Sin `resource`, el servicio filtra por `membership.id` de la sesión (lo propio)
 | `rubric.write` | A | — | — |
 | `file.read` | R T A | — (`files` añade la comprobación de titular; justificantes: `achievement.read`) | — |
 | `image.upload` (#30) | T A | — | — (la imagen aún no pertenece a un itinerario) |
+| `dashboard.admin` (#33) | A | — | — |
+| `dashboard.tutor` (#33) | T | — | — (el servicio filtra por `tutorScope`) |
+| `dashboard.platform` (#33) | plataforma | — | — |
 
 `profile.approve` y `profile.reject` se eliminan (#13).
 
@@ -187,6 +190,7 @@ En `permissions.ts`:
 export const PLATFORM_READS = [
   "profile.list", "course.list", "course.read", "module.read",
   "tracking.read", "achievement.read", "ranking.read", "file.read",
+  "dashboard.admin", // #33
 ] as const satisfies readonly Action[];
 
 export type ReadScope = { hospitalId: string; membershipId: string | null; asAdmin: boolean };
@@ -374,6 +378,7 @@ export const PLATFORM_READ_OPERATIONS: readonly string[] = [
   "GET /api/courses",
   "GET /api/courses/{courseId}/students",
   "GET /api/courses/{courseId}/invitations",
+  "GET /api/dashboard/admin", // #33
 ];
 ```
 
@@ -427,6 +432,7 @@ Dos conexiones distintas, 20 rondas por caso. En cada ronda ambas hacen `BEGIN`,
 ## Historial de cambios
 
 - 2026-12-30 — Acción `image.upload` (#30)
+- 2026-12-31 — Acciones `dashboard.*`, `dashboard.admin` en `PLATFORM_READS`, `effectiveTutorCourses` exportada, `addDays` y regla `last-access` del test de privacidad ([dashboard](../dashboard/design.md)) (#33)
 - 2026-12-30 — `PLATFORM_READS`, `Actor.platformView`, `readScope`, acción `course.read`, guarda de `defineRoute` y prueba de privacidad con la consulta de plataforma (#27)
 - 2026-12-30 — Acciones `course.list`, `course.manage` y `enrollment.create` (#20)
 - 2026-12-29 — Actor con inscripciones y `isAdmin`, alcance por curso e itinerario, `canInvite`, curso actual sobre cursos como datos; sin `approve`/`reject` (#13)

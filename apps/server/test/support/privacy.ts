@@ -22,6 +22,22 @@ export type Probe = {
 const PROBE_EMAIL = "sonda@fixture.example";
 const NAMES = { firstName: "Nombre", lastName: "Ficticio" };
 
+const moduleBody = (f: Fixture) => ({
+  name: "Módulo ficticio",
+  cover: 1,
+  description: "",
+  syllabus: "",
+  courseIds: [f.courseId],
+  residentIds: [],
+  startDate: null,
+  dueDate: null,
+  mandatory: false,
+  simulationsAllowed: false,
+  pilotNotice: false,
+  activities: [],
+  bibliography: [],
+});
+
 /** Sondas por operación (`"GET /api/x/{id}"`): cada módulo añade las suyas. */
 export const PROBES: Record<string, (f: Fixture) => Probe> = {
   "POST /api/auth/magic-link": () => ({ body: { email: "nadie@fixture.example" } }),
@@ -32,6 +48,9 @@ export const PROBES: Record<string, (f: Fixture) => Probe> = {
     body: { hospitalId: f.hospitalId, alias: "sonda", ...NAMES },
   }),
   "GET /api/me": () => ({}),
+  "GET /api/dashboard/admin": () => ({}),
+  "GET /api/dashboard/tutor": () => ({}),
+  "GET /api/dashboard/platform": () => ({}),
   "PATCH /api/me/profile": () => ({ body: NAMES }),
   "GET /api/courses": () => ({}),
   "GET /api/courses/{courseId}/students": (f) => ({ params: { courseId: f.courseId } }),
@@ -64,6 +83,13 @@ export const PROBES: Record<string, (f: Fixture) => Probe> = {
         );
     },
   }),
+  "GET /api/modules": () => ({}),
+  "GET /api/modules/{id}": (f) => ({ params: { id: f.moduleId } }),
+  "GET /api/module-options": () => ({}),
+  "POST /api/modules": (f) => ({ body: { ...moduleBody(f), itineraryId: f.itineraryId } }),
+  "PUT /api/modules/{id}": (f) => ({ params: { id: f.moduleId }, body: moduleBody(f) }),
+  "POST /api/modules/{id}/publish": (f) => ({ params: { id: f.moduleId } }),
+  "POST /api/modules/{id}/unpublish": (f) => ({ params: { id: f.moduleId } }),
   "GET /api/auth/oidc/{provider}/start": () => ({ params: { provider: "google" } }),
   "GET /api/auth/oidc/{provider}/callback": () => ({ params: { provider: "google" } }),
   "POST /api/files/images": (f) => ({
@@ -85,7 +111,20 @@ export const PLATFORM_READ_OPERATIONS: readonly string[] = [
   "GET /api/courses/{courseId}/students",
   "GET /api/courses/{courseId}/invitations",
   "GET /api/files/{id}",
+  "GET /api/modules",
+  "GET /api/modules/{id}",
+  "GET /api/dashboard/admin",
 ];
+
+/** La fecha de último acceso no sale para nadie (RF-DSH-09). */
+export const ACCESS_DATE = "2001-02-03";
+const ACCESS_KEY = /last_?access/i;
+
+function hasAccessKey(value: unknown): boolean {
+  if (Array.isArray(value)) return value.some(hasAccessKey);
+  if (typeof value !== "object" || value === null) return false;
+  return Object.entries(value).some(([key, item]) => ACCESS_KEY.test(key) || hasAccessKey(item));
+}
 
 const PRIVATE_KEYS = [
   "selected",
@@ -186,6 +225,9 @@ export async function checkPrivacy(
 
         if (reply.text.includes("SENTINEL_")) fault("sentinel", who, op);
         const json = parse(reply.text);
+        if (reply.text.includes(ACCESS_DATE) || (json && hasAccessKey(json.value))) {
+          fault("last-access", who, op);
+        }
         const allowed = i.allowedKeys[keyOf(op)] ?? [];
         if (op.audience !== "self" && json && hasPrivateData(json.value, allowed)) {
           fault("private-key", who, op);

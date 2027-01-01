@@ -1,3 +1,4 @@
+import { membership } from "@aeris/db";
 import { createRoute, z } from "@hono/zod-openapi";
 import { and, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -95,6 +96,15 @@ function leakingApp(f: Fixture) {
     async (c) => c.json({ successRate: await successRate() }, 200),
   );
 
+  // La fecha de acceso de alguien, con un nombre inocuo.
+  router.openapi(defineRoute({ ...staff, method: "get", path: "/access", responses }), async (c) => {
+    const rows = await f.db
+      .select({ seen: membership.lastAccessOn })
+      .from(membership)
+      .where(eq(membership.id, f.ownerMembershipId));
+    return c.json({ seen: rows[0]?.seen }, 200);
+  });
+
   const app = appFor(f);
   app.route("/api/leak", router);
   return app;
@@ -135,6 +145,7 @@ describe("privacidad de las respuestas", () => {
           "differential tutor GET /api/leak/success",
           "differential admin GET /api/leak/success",
           "differential resident2 GET /api/leak/success-self",
+          "last-access tutor GET /api/leak/access",
         ]),
       );
     });

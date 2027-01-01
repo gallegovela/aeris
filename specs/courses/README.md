@@ -27,7 +27,7 @@ La base de datos, los permisos y el acceso trabajan con el modelo **Hospital →
 - RF-CUR-06 — `GET /api/me` e Inicio (`/inicio`, [layout](../layout/README.md)) muestran rol y cursos. El formulario del invitado muestra lo concedido sin poder cambiarlo y pide nombre, apellidos y alias (precargado con el propuesto y editable) (#20).
 - RF-CUR-07 — Quién invita a quién: el administrador concede, desde el panel de un curso, «residente» o «tutor»; el tutor, solo «residente» en sus cursos; el residente, nada. Las invitaciones de administrador quedan fuera del panel (#20).
 - RF-CUR-10 — **Panel del curso** (#20). El administrador ve todos los cursos de su hospital; el tutor, sus cursos como tutor efectivos (RF-CUR-04); el residente, ninguno. Un curso fuera del alcance o de otro hospital no existe (404).
-  En RF-CUR-10 a 12, el rol de plataforma **consulta** como el administrador, sin invitar, retirar ni inscribir (#27, [RF-HOS-09](../hospitals/README.md)).
+  En RF-CUR-10 a 12, el rol de plataforma **consulta** como el administrador, sin invitar, retirar ni inscribir (#27, [RF-HOS-09](../hospitals/README.md)). El servidor indica en cada curso qué se puede escribir y la interfaz oculta el resto (#33, [RF-DSH-12](../dashboard/README.md)).
 - RF-CUR-11 — **Alumnos del curso** (#20): los residentes cuyo curso **actual** es ese, con su estado. El tutor ve el alias; el administrador, además, nombre, apellidos y correo. Sin ningún dato de práctica.
 - RF-CUR-12 — **Invitaciones del curso** (#20): pendientes y aceptadas, con correo, alias, rol y estado. El administrador ve todas las del curso; el tutor, solo las que creó él. Las retiradas no se listan. Una pendiente se muestra en el curso que tendría hoy al aceptarla; una aceptada, en el curso concedido.
 - RF-CUR-13 — **Invitar** (#20): correo y alias obligatorios. El alias no puede estar usado (sin distinguir mayúsculas) por un miembro del hospital ni por otra invitación pendiente. Invitar crea la cuenta sin verificar si no existe. **Tener cuenta no da acceso.**
@@ -83,3 +83,4 @@ Invitar administradores; suspender o reactivar, pantalla de Perfiles y corregir 
 - 2026-12-29 — Revisión del arquitecto: RF-CUR-04 precisa el alcance del tutor (#13)
 - 2026-12-30 — Panel del curso, invitaciones y alumnos: RF-CUR-05..07 cambiados, RF-CUR-10..18, CA-CUR-02 cambiado, CA-CUR-14..26 (#20)
 - 2026-12-30 — Consulta de plataforma en el panel del curso (RF-CUR-10..12) (#27)
+- 2026-12-31 — Acciones de escritura indicadas por el servidor (RF-CUR-10..12) (#33)

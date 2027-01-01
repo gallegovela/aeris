@@ -23,6 +23,8 @@ const TABLES = [
   "question_version",
   "clinical_case",
   "clinical_case_version",
+  "invitation",
+  "invitation_course",
 ];
 
 async function counts(pool: Pool) {
@@ -90,6 +92,8 @@ describe("seed de pruebas", () => {
           module_link: 4,
           clinical_case: 2,
           platform_role_assignment: 1,
+          invitation: 3,
+          invitation_course: 3,
         });
         expect(
           await rows(

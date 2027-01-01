@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { DEFAULT_ITINERARY } from "@aeris/shared";
+import { addDays, DEFAULT_ITINERARY, madridToday } from "@aeris/shared";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { readDbEnv, runCli } from "../cli/env.js";
@@ -16,9 +16,16 @@ import {
   questionVersion,
   studyModule,
 } from "../schema/content.js";
-import { account, hospital, membership, platformRoleAssignment } from "../schema/core.js";
-import { enrollment } from "../schema/courses.js";
 import {
+  account,
+  hospital,
+  invitation,
+  membership,
+  platformRoleAssignment,
+} from "../schema/core.js";
+import { enrollment, invitationCourse } from "../schema/courses.js";
+import {
+  ACCESS_DAYS_AGO,
   ADMINS,
   BIBLIOGRAPHY,
   CASES,
@@ -29,12 +36,19 @@ import {
   PILOT_MODULE_ID,
   PLATFORM_EMAIL,
   QUESTIONS,
+  SEED_INVITATIONS,
 } from "./fixtures.js";
+
+/** Un instante de hace `days` días en Madrid. */
+function daysAgo(days: number): Date {
+  const now = new Date();
+  return days === 0 ? now : new Date(`${addDays(madridToday(now), -days)}T12:00:00Z`);
+}
 
 async function ensureMembership(
   tx: Tx,
   hospitalId: string,
-  input: { email: string; alias: string; isAdmin?: boolean },
+  input: { email: string; alias: string; isAdmin?: boolean; createdAt?: Date },
 ): Promise<string> {
   const accountId = await ensureAccount(tx, input.email);
   const [existing] = await tx
@@ -51,6 +65,7 @@ async function ensureMembership(
     alias: input.alias,
     isAdmin: input.isAdmin ?? false,
     status: "active",
+    ...(input.createdAt ? { createdAt: input.createdAt } : {}),
   });
   return id;
 }
@@ -75,7 +90,12 @@ function courseAt(courseIds: string[], position: number): string {
 }
 
 async function ensureMember(tx: Tx, hospitalId: string, member: FixtureMember): Promise<void> {
-  const membershipId = await ensureMembership(tx, hospitalId, member);
+  // Antiguos: quedan fuera de las altas recientes del panel.
+  const veteran = /^residente[345]@/.test(member.email);
+  const membershipId = await ensureMembership(tx, hospitalId, {
+    ...member,
+    ...(veteran ? { createdAt: daysAgo(90) } : {}),
+  });
   const { itineraryId, courseIds } = await ensureCourses(tx, hospitalId);
   for (const position of member.courses) {
     await tx
@@ -171,6 +191,62 @@ async function seedContent(tx: Tx, hospitalId: string): Promise<void> {
   }
 }
 
+/** Los accesos, solo donde no hay fecha. */
+async function seedAccess(tx: Tx, ids: Record<"valme" | "prueba", string>): Promise<void> {
+  for (const { hospital: slug, email, days } of ACCESS_DAYS_AGO) {
+    const accountId = await ensureAccount(tx, email);
+    await tx
+      .update(membership)
+      .set({ lastAccessOn: addDays(madridToday(new Date()), -days) })
+      .where(
+        and(
+          eq(membership.hospitalId, ids[slug]),
+          eq(membership.accountId, accountId),
+          isNull(membership.lastAccessOn),
+        ),
+      );
+  }
+}
+
+/** Invitaciones del tutor a R2; no crean membresías. */
+async function seedInvitations(tx: Tx, hospitalId: string): Promise<void> {
+  const { itineraryId, courseIds } = await ensureCourses(tx, hospitalId);
+  const [tutor] = await tx
+    .select({ id: membership.id })
+    .from(membership)
+    .innerJoin(account, eq(account.id, membership.accountId))
+    .where(and(eq(membership.hospitalId, hospitalId), eq(account.email, "tutor@valme.example")));
+  if (!tutor) throw new Error("Falta el tutor del seed");
+
+  for (const { id, email, alias, createdDaysAgo, usedDaysAgo } of SEED_INVITATIONS) {
+    // Como al invitar (RF-CUR-13).
+    await ensureAccount(tx, email);
+    const createdAt = daysAgo(createdDaysAgo);
+    const inserted = await tx
+      .insert(invitation)
+      .values({
+        id,
+        hospitalId,
+        email,
+        alias,
+        createdBy: tutor.id,
+        createdAt,
+        usedAt: usedDaysAgo === null ? null : daysAgo(usedDaysAgo),
+      })
+      .onConflictDoNothing()
+      .returning({ id: invitation.id });
+    if (inserted.length === 0) continue;
+    await tx.insert(invitationCourse).values({
+      hospitalId,
+      invitationId: id,
+      itineraryId,
+      courseId: courseAt(courseIds, 2),
+      role: "resident",
+      grantedOn: madridToday(createdAt),
+    });
+  }
+}
+
 /** Idempotente: solo inserta lo que falta y no sobrescribe. */
 export async function seedTest(db: NodePgDatabase): Promise<void> {
   if (process.env.NODE_ENV === "production") {
@@ -189,6 +265,8 @@ export async function seedTest(db: NodePgDatabase): Promise<void> {
       .onConflictDoNothing();
 
     await seedContent(tx, ids.valme);
+    await seedAccess(tx, ids);
+    await seedInvitations(tx, ids.valme);
 
     // Sin ellos, cada cuenta sembrada tendría que completar sus datos al entrar.
     const seeded = [

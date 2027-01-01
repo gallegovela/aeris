@@ -69,6 +69,9 @@ const MATRIX: Record<Action, { roles: Kind[]; own: Kind[] } | "platform"> = {
   "course.read": { roles: [T, A], own: [] },
   "course.manage": { roles: [T, A], own: [] },
   "enrollment.create": { roles: [A], own: [] },
+  "dashboard.admin": { roles: [A], own: [] },
+  "dashboard.tutor": { roles: [T], own: [] },
+  "dashboard.platform": "platform",
   "module.read": { roles: [R, T, A], own: [] },
   "module.write": { roles: [T, A], own: [] },
   "module.publish": { roles: [T, A], own: [] },
@@ -261,6 +264,7 @@ describe("consulta de plataforma", () => {
     "achievement.read",
     "ranking.read",
     "file.read",
+    "dashboard.admin",
   ];
   const courses = ["a1", "a2"].map((id, index) => ({ id, itineraryId: "a", position: index + 1 }));
 
@@ -317,6 +321,23 @@ describe("consulta de plataforma", () => {
     expect(readScope(actor("admin", "suspended"))).toBeNull();
     expect(managedCourseIds(viewer, courses)).toEqual(["a1", "a2"]);
     expect(canInvite(viewer, { admin: true, courses: [] })).toBe(false);
+  });
+});
+
+// Cubre: CA-DSH-05, CA-DSH-07, CA-DSH-08
+describe("paneles", () => {
+  it("el residente no alcanza ninguno", () => {
+    for (const action of ["dashboard.admin", "dashboard.tutor", "dashboard.platform"] as const) {
+      expect(decide(actor("resident"), action)).toBe("forbidden");
+    }
+  });
+
+  it("la consulta de plataforma lee el del administrador, no el del tutor", () => {
+    const viewer: Actor = { ...platformAdmin, platformView: { hospitalId: "h1" } };
+    expect(decide(viewer, "dashboard.admin")).toBe("allow");
+    expect(decide(viewer, "dashboard.tutor")).toBe("forbidden");
+    expect(decide(viewer, "dashboard.platform")).toBe("allow");
+    expect(decide(platformAdmin, "dashboard.admin")).toBe("forbidden");
   });
 });
 

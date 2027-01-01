@@ -46,6 +46,12 @@ export const ERRORS = {
     status: 409,
     message: "Esa inscripción no es compatible con las que ya tiene.",
   },
+  NoQuestions: { status: 422, message: "Para publicar hace falta al menos una pregunta." },
+  NoRecipients: { status: 422, message: "Para publicar hace falta al menos un destinatario." },
+  RecipientOutsideItinerary: {
+    status: 422,
+    message: "Los destinatarios deben ser del itinerario del módulo.",
+  },
 } as const;
 
 export type ErrorCode = keyof typeof ERRORS;
