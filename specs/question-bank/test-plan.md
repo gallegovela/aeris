@@ -75,7 +75,7 @@ La CI no está activa: estas comprobaciones son la regresión completa.
 ### PP-BNK-08 — Imagen para el residente
 - **Cubre**: CA-BNK-13 · **Tipo**: Vitest + BD
 - **Pasos**: `npm run test:stack:run -- npx vitest run apps/server/test/question-image.int.test.ts`
-- **Resultado esperado**: salida 0; 200 publicado y asignado; 404 en borrador, no asignado, pregunta retirada e imagen solo en una versión anterior.
+- **Resultado esperado**: salida 0; 200 publicado y asignado; 404 en borrador, no asignado, pregunta retirada e imagen solo en una versión anterior no confirmada (la confirmada se prueba en PP-PRA-12).
 
 ### PP-BNK-09 — e2e: crear, publicar, editar y eliminar
 - **Cubre**: CA-BNK-08, CA-BNK-12, CA-BNK-16 · **Tipo**: Playwright
@@ -110,6 +110,7 @@ La hace el workflow.
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2027-01-01 — PP-BNK-08: imagen de una versión confirmada, en PP-PRA-12 (#42)
 - 2026-12-29 — La preparación usa el seed de pruebas `db:seed:test` (#6)
 - 2027-01-01 — Casos para CA-BNK-08..17, regresión completa, consulta de plataforma, imágenes, CSV y dependencia; PP-BNK-06 deja de filtrar por nombre (#38)
 - 2027-01-01 — Revisión del arquitecto: PP-BNK-04 (7 operaciones con recurso), PP-BNK-09 (cabecera al publicar), PP-BNK-11 y PP-BNK-12 (comandos) (#38)

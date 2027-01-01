@@ -205,6 +205,8 @@ Registrados con `app.route("/api", questionBankRoutes(deps))`.
 1. `questionsUsingImage(db, hospitalId, fileId)`; vacío → `false`.
 2. Para cada módulo: `findModule`, `listModuleRecipients(db, hospitalId, moduleId)` y `startedModules(db, hospitalId, actor.membership.id)`; `true` si algún `moduleAccess(actor, { hospitalId, ...record, ...destinatarios }, started.has(moduleId)).asResident`.
 
+Desde #42 los candidatos incluyen además los módulos donde quien pide confirmó una versión con ese fichero ([practice](../practice/design.md) §Imagen de la versión confirmada).
+
 ## `modules`
 
 `moduleCardSchema` añade `canReadBank: z.boolean()` = `access.staff` (coincide con `question.read`). La ficha lo hereda.
@@ -287,6 +289,7 @@ Las pruebas nuevas no dan por hecho que la base de datos esté vacía.
 ## Historial de cambios
 
 - 2026-12-25 — Creado (#2)
+- 2027-01-01 — La política de imagen incluye las versiones confirmadas (#42)
 - 2026-12-29 — Alcance del tutor por itinerario en todos los endpoints (#13)
 - 2026-12-29 — `QuestionInput` rechaza `imageFileId` e `imageUrl` a la vez (422) (#6)
 - 2026-12-30 — Contrato de `files` para las imágenes (#30)
