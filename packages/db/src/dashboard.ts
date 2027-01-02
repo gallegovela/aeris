@@ -13,7 +13,7 @@ import {
   summarizeHospital,
   summarizeTutor,
   toFigures,
-  type TutorDashboard,
+  type TutorActivity,
 } from "@aeris/shared";
 import { and, eq, isNull, lt, or } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
@@ -125,7 +125,7 @@ export async function tutorDashboard(
   hospitalId: string,
   tutor: { membershipId: string; courseIds: readonly string[] },
   today: string,
-): Promise<TutorDashboard> {
+): Promise<TutorActivity> {
   return summarizeTutor({ ...(await loadActivity(db, hospitalId, today)), ...tutor });
 }
 

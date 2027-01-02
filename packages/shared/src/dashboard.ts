@@ -1,6 +1,6 @@
 // Cálculo puro de las cifras de los paneles (RF-DSH-03 a 06 y 10). Todas las
 // fechas son días `YYYY-MM-DD` de Europe/Madrid.
-import type { AdminDashboard, HospitalFigures, TutorDashboard } from "./dashboard.schema.js";
+import type { AdminDashboard, HospitalFigures, TutorActivity } from "./dashboard.schema.js";
 import { addDays, daysBetween } from "./dates.js";
 import type { Enrollment } from "./enrollment.js";
 import { effectiveTutorCourses, type MembershipStatus, rolesOf } from "./permissions.js";
@@ -107,7 +107,7 @@ export function summarizeTutor({
   today,
   membershipId,
   courseIds,
-}: Activity & { membershipId: string; courseIds: readonly string[] }): TutorDashboard {
+}: Activity & { membershipId: string; courseIds: readonly string[] }): TutorActivity {
   const active = members.filter(isActive);
   return {
     courses: courses
