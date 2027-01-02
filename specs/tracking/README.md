@@ -1,6 +1,6 @@
 # Mi progreso y Seguimiento (`SEG`) · M12 + M13
 
-Estado: diseñado
+Estado: en desarrollo
 Origen: `requisites.md` M12, M13, §4 «Seguimiento»; issues #2, #48.
 Depende de: [rules-engine](../rules-engine/README.md), [practice](../practice/README.md), [modules](../modules/README.md), [courses](../courses/README.md)
 
