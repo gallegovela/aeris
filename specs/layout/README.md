@@ -31,11 +31,11 @@ Estructura común del campus: menú lateral según los roles, barra superior con
 | Campus | Simulacros | ✓ | — | — | no |
 | Campus | Banco de preguntas | — | ✓ | ✓ | no |
 | Campus | Biblioteca | ✓ | ✓ | ✓ | `/biblioteca` (#39) |
-| Formación | Mi progreso | ✓ | — | — | no |
+| Formación | Mi progreso | ✓ | — | — | `/mi-progreso` (#48) |
 | Formación | Logros | ✓ | — | — | no |
 | Formación | Ranking anual | ✓ | — | — | no |
 | Tutoría | Cursos | — | ✓ | ✓ | `/cursos` |
-| Tutoría | Seguimiento | — | ✓ | ✓ | no |
+| Tutoría | Seguimiento | — | ✓ | ✓ | `/seguimiento` (#48) |
 | Tutoría | Logros (validación) | — | ✓ | ✓ | no |
 | Tutoría | Ranking anual | — | ✓ | ✓ | no |
 | Administración | Perfiles | — | — | ✓ | no |
@@ -76,6 +76,7 @@ Indicadores de Inicio y último acceso ([dashboard](../dashboard/README.md)); le
 
 ## Historial de cambios
 
+- 2027-01-01 — «Mi progreso» y «Seguimiento» construidas (#48)
 - 2026-12-30 — «Módulos» construida en `/modulos` (#31)
 - 2027-01-01 — «Biblioteca» construida en `/biblioteca` (#39)
 - 2026-12-25 — Creado (#2)

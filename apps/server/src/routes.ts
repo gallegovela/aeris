@@ -13,6 +13,7 @@ import { meRoutes } from "./me/me.routes.js";
 import { moduleRoutes } from "./modules/modules.routes.js";
 import { practiceRoutes } from "./practice/practice.routes.js";
 import { questionBankRoutes } from "./question-bank/question-bank.routes.js";
+import { trackingRoutes } from "./tracking/tracking.routes.js";
 
 // Vale tanto desde `src/` como desde `dist/`.
 const webDist = fileURLToPath(new URL("../../web/dist", import.meta.url));
@@ -30,6 +31,7 @@ export function registerRoutes(app: OpenAPIHono, deps: AppDeps): void {
   app.route("/api", dashboardRoutes(deps));
   app.route("/api", libraryRoutes(deps));
   app.route("/api", casesRoutes(deps));
+  app.route("/api", trackingRoutes(deps));
 
   const assets = serveStatic({ root: webDist });
   const index = serveStatic({ root: webDist, path: "index.html" });

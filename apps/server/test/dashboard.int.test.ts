@@ -13,6 +13,8 @@ import {
   type PlatformDashboard,
   platformDashboardSchema,
   sumFigures,
+  type TrackingResponse,
+  trackingSummary,
   type TutorDashboard,
   tutorDashboardSchema,
 } from "@aeris/shared";
@@ -20,6 +22,7 @@ import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { type Harness, uniqueEmail, withAuth } from "./support/auth.js";
 import { invite, staffed } from "./support/courses.js";
+import { addQuestions, confirm, createdModule, publish, residentOf } from "./support/modules.js";
 
 const PANELS = ["admin", "tutor", "platform"] as const;
 
@@ -170,6 +173,8 @@ describe("paneles", () => {
         "activeResidents7Days",
         "courses",
         "pendingInvitations",
+        "progress",
+        "residentsAtRisk",
       ]);
       expect(dashboard.courses.map((c) => Object.keys(c).sort())).toEqual(
         Array(2).fill(["courseId", "courseName", "itineraryName", "residents"]),
@@ -181,6 +186,43 @@ describe("paneles", () => {
       expect(dashboard.activeResidents7Days).toBe(1);
       expect(dashboard.pendingInvitations).toBe(1);
       expect((await h.call("/api/dashboard/admin", { cookie: s.tutor })).status).toBe(403);
+    });
+  });
+
+  // Cubre: CA-SEG-14
+  it("avance y atención: coinciden con las filas del seguimiento del tutor", async () => {
+    await withAuth(async (h) => {
+      const s = await staffed(h);
+      const { itineraryId } = await h.courseNamed(s.hospital.id, "R1");
+      const moduleId = await createdModule(h, s.admin, itineraryId, {
+        courseIds: [s.courses.R1, s.courses.R3],
+        mandatory: true,
+        startDate: "2026-01-01",
+        dueDate: "2026-12-31",
+      });
+      const questions = await addQuestions(h, s.hospital.id, moduleId, 4);
+      expect((await publish(h, s.admin, moduleId)).status).toBe(204);
+      const behind = await residentOf(h, s.hospital.id, "R1");
+      const done = await residentOf(h, s.hospital.id, "R1");
+      // Fuera de sus cursos: no cuenta.
+      const foreign = await residentOf(h, s.hospital.id, "R3");
+      for (const q of questions) await confirm(h, s.hospital.id, done.membershipId, q);
+      for (const q of questions.slice(0, 2)) {
+        await confirm(h, s.hospital.id, foreign.membershipId, q);
+      }
+
+      const dashboard = await read<TutorDashboard>(h, s.tutor, "tutor");
+      const response = await h.call("/api/tracking", { cookie: s.tutor });
+      const { rows } = response.body as unknown as TrackingResponse;
+
+      expect(rows.map((row) => row.membershipId).sort()).toEqual(
+        [behind.membershipId, done.membershipId].sort(),
+      );
+      expect(dashboard.progress).toEqual(trackingSummary(rows).progress);
+      expect(dashboard.progress).toEqual({ done: 4, total: 8 });
+      expect(dashboard.residentsAtRisk).toBe(trackingSummary(rows).residentsAtRisk);
+      expect(dashboard.residentsAtRisk).toBe(1);
+      expect(JSON.stringify(dashboard)).not.toMatch(/Alias |@|Ficticio/);
     });
   });
 

@@ -24,8 +24,14 @@ export const tutorDashboardSchema = z.strictObject({
   courses: z.array(z.strictObject({ ...course, residents: count })),
   activeResidents7Days: count,
   pendingInvitations: count,
+  /** Suma de las filas del seguimiento de sus cursos (RF-SEG-11). */
+  progress: z.strictObject({ done: count, total: count }),
+  residentsAtRisk: count,
 });
 export type TutorDashboard = z.infer<typeof tutorDashboardSchema>;
+
+/** Lo que sale de la actividad; el avance y la atención los suma el servicio. */
+export type TutorActivity = Omit<TutorDashboard, "progress" | "residentsAtRisk">;
 
 export const platformDashboardSchema = z.strictObject({
   hospitals: z.array(

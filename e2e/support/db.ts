@@ -134,21 +134,23 @@ type ModuleOptions = {
   /** Imagen por enlace de la primera pregunta. */
   imageUrl?: string;
   dueDate?: string;
+  mandatory?: boolean;
   bibliography?: { title: string; source?: string; url: string }[];
 };
 
 /** Módulo de Valme; devuelve su id. */
 export async function addModule(options: ModuleOptions): Promise<string> {
   const { name, courses, published = false, questions = 0, dueDate = null } = options;
-  const { bibliography = [], numbered = false, imageUrl = null } = options;
+  const { bibliography = [], numbered = false, imageUrl = null, mandatory = false } = options;
   return withDb(async (client) => {
     const id = randomUUID();
     const result = await client.query(
-      `insert into module (id, hospital_id, itinerary_id, name, cover, published, due_date)
-       select $1, i.hospital_id, i.id, $2, 1, $3, $4
+      `insert into module
+         (id, hospital_id, itinerary_id, name, cover, published, due_date, mandatory)
+       select $1, i.hospital_id, i.id, $2, 1, $3, $4, $6
        from itinerary i join hospital h on h.id = i.hospital_id
        where h.slug = 'valme' and i.name = $5`,
-      [id, name, published, dueDate, ITINERARY],
+      [id, name, published, dueDate, ITINERARY, mandatory],
     );
     if (result.rowCount !== 1) throw new Error("Falta el hospital Valme: ejecuta db:seed:test");
     for (const course of courses) {
@@ -196,6 +198,17 @@ export async function addModule(options: ModuleOptions): Promise<string> {
       ]);
     }
     return id;
+  });
+}
+
+/** Un día anterior a cualquier fecha límite guardada, aunque queden de otra ejecución. */
+export async function earlierThanAnyDueDate(): Promise<string> {
+  return withDb(async (client) => {
+    const result = await client.query<{ day: string }>(
+      `select to_char(least(min(due_date), date '2000-01-01') - 1, 'YYYY-MM-DD') as day
+       from module`,
+    );
+    return result.rows[0]?.day ?? "1999-12-31";
   });
 }
 

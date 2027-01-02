@@ -17,6 +17,22 @@ export type ModuleAccess = {
   asResident: boolean;
 };
 
+/** Publicado, con alguna inscripción de residente y: su curso, asignación individual o empezado. */
+export function isAssigned(
+  module: Pick<ModuleTarget, "published" | "courseIds" | "residentIds">,
+  /** `courseIds`: los actuales, como residente. */
+  resident: { membershipId: string; courseIds: readonly string[] },
+  started: boolean,
+): boolean {
+  return (
+    module.published &&
+    resident.courseIds.length > 0 &&
+    (resident.courseIds.some((id) => module.courseIds.includes(id)) ||
+      module.residentIds.includes(resident.membershipId) ||
+      started)
+  );
+}
+
 /** `started`: tiene alguna pregunta confirmada del módulo. Las fechas no intervienen. */
 export function moduleAccess(actor: Actor, module: ModuleTarget, started: boolean): ModuleAccess {
   const scope = readScope(actor);
@@ -36,12 +52,7 @@ export function moduleAccess(actor: Actor, module: ModuleTarget, started: boolea
   const myCourses =
     own?.enrollments.filter((e) => e.role === "resident").map((e) => e.courseId) ?? [];
   const asResident =
-    module.published &&
-    own !== null &&
-    myCourses.length > 0 &&
-    (myCourses.some((id) => module.courseIds.includes(id)) ||
-      module.residentIds.includes(own.id) ||
-      started);
+    own !== null && isAssigned(module, { membershipId: own.id, courseIds: myCourses }, started);
 
   const canEdit = can(actor, "module.write", {
     hospitalId: module.hospitalId,

@@ -96,13 +96,9 @@ test("tutor: solo sus cursos y sus invitaciones", async ({ page, request }) => {
   await expect(courses).toContainText(`R2 · ${ITINERARY}`);
   await expect(region(page, "Actividad")).toContainText("Alumnos que han entrado en 7 días");
   await expect(region(page, "Invitaciones")).toContainText("Mis invitaciones pendientes");
-  await expectComingSoon(page, [
-    "Preguntas confirmadas",
-    "Avance",
-    "Atención",
-    "Fechas límite",
-    "Logros por validar",
-  ]);
+  await expect(region(page, "Avance")).toContainText("Preguntas hechas");
+  await expect(region(page, "Atención")).toContainText("Residentes con retraso o fuera de plazo");
+  await expectComingSoon(page, ["Preguntas confirmadas", "Fechas límite", "Logros por validar"]);
 });
 
 // Cubre: CA-DSH-05
@@ -113,15 +109,10 @@ test("residente: bienvenida, curso y bloques Próximamente", async ({ page, requ
 
   await expect(page.getByRole("heading", { level: 1, name: "Hola, Nombre" })).toBeVisible();
   await expect(line(page, `Residente · R2 · ${ITINERARY}`)).toBeVisible();
-  await expectComingSoon(page, [
-    "Continuar estudiando",
-    "Mis módulos",
-    "Mi actividad",
-    "Fecha límite",
-    "Puntos",
-    "Ranking",
-    "Logros",
-  ]);
+  for (const name of ["Continuar estudiando", "Mis módulos", "Fecha límite"]) {
+    await expect(region(page, name)).toBeVisible();
+  }
+  await expectComingSoon(page, ["Mi actividad", "Puntos", "Ranking", "Logros"]);
   for (const path of ["admin", "tutor", "platform"]) {
     expect((await page.request.get(`/api/dashboard/${path}`)).status()).toBe(403);
   }

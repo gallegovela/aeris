@@ -38,6 +38,7 @@ export {
   recordModuleCompletion,
 } from "./progress.js";
 export { type BibliographyRow, listBibliography } from "./library.js";
+export { countConfirmationsByMembershipModule, listTrackedResidents } from "./tracking.js";
 export {
   countQuestions,
   findModule,

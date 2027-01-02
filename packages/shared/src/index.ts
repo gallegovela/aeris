@@ -21,6 +21,8 @@ export * from "./practice.schema.js";
 export * from "./questions.schema.js";
 export * from "./ranking.js";
 export * from "./study.js";
+export * from "./tracking.js";
+export * from "./tracking.schema.js";
 
 export const APP_NAME = "AERIS" as const;
 

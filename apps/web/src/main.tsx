@@ -21,7 +21,9 @@ import { myProfileRoute } from "./routes/mi-perfil";
 import { modulesRoute } from "./routes/modulos/index";
 import { moduleRoute } from "./routes/modulos/module";
 import { studyRoute } from "./routes/modulos/study";
+import { progressRoute } from "./routes/mi-progreso";
 import { rootRoute } from "./routes/root";
+import { trackingRoute } from "./routes/seguimiento";
 import "./styles/index.css";
 
 const router = createRouter({
@@ -45,6 +47,8 @@ const router = createRouter({
       caseListRoute,
       caseRoute,
       libraryRoute,
+      progressRoute,
+      trackingRoute,
     ]),
   ]),
 });

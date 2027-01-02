@@ -77,11 +77,11 @@ test("las opciones sin construir salen como Próximamente y no navegan", async (
   await addValmeMember(email, { admin: true });
   await signIn(page, request, email);
 
-  const tracking = mainNav(page).locator('[aria-disabled="true"]', { hasText: "Seguimiento" });
-  await expect(tracking).toContainText("Próximamente");
-  await expect(mainNav(page).getByRole("link", { name: /Seguimiento/ })).toHaveCount(0);
+  const profiles = mainNav(page).locator('[aria-disabled="true"]', { hasText: "Perfiles" });
+  await expect(profiles).toContainText("Próximamente");
+  await expect(mainNav(page).getByRole("link", { name: /Perfiles/ })).toHaveCount(0);
   // Playwright no pulsa lo que está `aria-disabled` si no se fuerza.
-  await tracking.click({ force: true });
+  await profiles.click({ force: true });
   await expect(page).toHaveURL(/\/inicio$/);
 });
 

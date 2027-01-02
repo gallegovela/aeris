@@ -23,7 +23,14 @@ export type NavItemId =
 export type NavItem = {
   id: NavItemId;
   label: string;
-  to?: "/inicio" | "/cursos" | "/modulos" | "/banco" | "/biblioteca";
+  to?:
+    | "/inicio"
+    | "/cursos"
+    | "/modulos"
+    | "/banco"
+    | "/biblioteca"
+    | "/mi-progreso"
+    | "/seguimiento";
 };
 
 export type NavSection = {
@@ -58,7 +65,7 @@ const MENU: (Omit<NavSection, "items"> & { items: (NavItem & { roles: Roles })[]
     id: "training",
     title: "Formación",
     items: [
-      { id: "progress", label: "Mi progreso", roles: resident },
+      { id: "progress", label: "Mi progreso", to: "/mi-progreso", roles: resident },
       { id: "achievements", label: "Logros", roles: resident },
       { id: "ranking", label: "Ranking anual", roles: resident },
     ],
@@ -68,7 +75,7 @@ const MENU: (Omit<NavSection, "items"> & { items: (NavItem & { roles: Roles })[]
     title: "Tutoría",
     items: [
       { id: "courses", label: "Cursos", to: "/cursos", roles: staff },
-      { id: "tracking", label: "Seguimiento", roles: staff },
+      { id: "tracking", label: "Seguimiento", to: "/seguimiento", roles: staff },
       { id: "achievement-review", label: "Logros", roles: staff },
       { id: "staff-ranking", label: "Ranking anual", roles: staff },
     ],
@@ -117,5 +124,7 @@ export function sectionTitle(pathname: string): string {
   if (pathname === "/banco" || pathname.startsWith("/banco/")) return "Banco de preguntas";
   if (pathname === "/biblioteca") return "Biblioteca";
   if (pathname === "/mi-perfil") return "Mi perfil";
+  if (pathname === "/mi-progreso") return "Mi progreso";
+  if (pathname === "/seguimiento") return "Seguimiento";
   return "";
 }

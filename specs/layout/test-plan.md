@@ -68,7 +68,7 @@ Requisitos: [README](README.md) · Diseño: [design](design.md)
 ### PP-NAV-09 — Opciones sin construir
 - **Cubre**: CA-NAV-11 · **Tipo**: Playwright
 - **Pasos**: `npm run test:stack:run -- npx playwright test e2e/layout.spec.ts -g "Próximamente"`
-- **Resultado esperado**: salida 0; «Seguimiento» (desde #39; antes «Biblioteca») está desactivada, muestra «Próximamente», no es un enlace y pulsarla no cambia la URL.
+- **Resultado esperado**: salida 0; «Perfiles» (desde #48; antes «Seguimiento») está desactivada, muestra «Próximamente», no es un enlace y pulsarla no cambia la URL.
 
 ### PP-NAV-10 — Barra superior en escritorio
 - **Cubre**: CA-NAV-12, CA-NAV-15 · **Tipo**: Playwright
@@ -111,6 +111,7 @@ La hace el workflow.
 
 ## Historial de cambios
 
+- 2027-01-01 — PP-NAV-09 usa «Perfiles» porque «Seguimiento» ya está construida (#48)
 - 2026-12-30 — PP-NAV-09 usa «Biblioteca» porque «Módulos» ya está construida (#31)
 - 2026-12-25 — Creado (#2)
 - 2026-12-26 — PP-NAV-06/07 (Q9, Q10) (#2)

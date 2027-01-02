@@ -1,5 +1,11 @@
 // Estudio guiado (RF-PRA-01 a 08).
-import { type Letter, type MarksInput, progressPercent, type StudyQuestion } from "@aeris/shared";
+import {
+  firstPending,
+  type Letter,
+  type MarksInput,
+  progressPercent,
+  type StudyQuestion,
+} from "@aeris/shared";
 import { createRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { StudyMap } from "../../components/study/StudyMap";
@@ -16,7 +22,7 @@ import { campusRoute } from "../campus";
 
 type Notice = { questionId: string | null; message: string };
 
-function Study({ moduleId }: { moduleId: string }) {
+function Study({ moduleId, fromPending }: { moduleId: string; fromPending: boolean }) {
   const state = useStudy(moduleId);
   // `undefined`: todavía sin posición.
   const [current, setCurrent] = useState<string | null | undefined>(undefined);
@@ -28,7 +34,9 @@ function Study({ moduleId }: { moduleId: string }) {
 
   // Una sola vez y con el estado recién pedido, nunca con uno antiguo de la caché.
   if (current === undefined && state.data && state.isFetchedAfterMount && !state.error) {
-    setCurrent(state.data.resumeQuestionId);
+    // «Retomar» abre la primera pendiente, sin guardar el cursor (RF-SEG-10).
+    const pending = fromPending ? firstPending(state.data.items) : null;
+    setCurrent(pending ?? state.data.resumeQuestionId);
   }
 
   function goTo(questionId: string) {
@@ -124,11 +132,14 @@ function Study({ moduleId }: { moduleId: string }) {
 
 function StudyPage() {
   const { moduleId } = studyRoute.useParams();
-  return <Study key={moduleId} moduleId={moduleId} />;
+  const { desde } = studyRoute.useSearch();
+  return <Study key={moduleId} moduleId={moduleId} fromPending={desde === "pendiente"} />;
 }
 
 export const studyRoute = createRoute({
   getParentRoute: () => campusRoute,
   path: "/modulos/$moduleId/estudio",
+  validateSearch: (search: Record<string, unknown>): { desde?: "pendiente" } =>
+    search.desde === "pendiente" ? { desde: "pendiente" } : {},
   component: StudyPage,
 });

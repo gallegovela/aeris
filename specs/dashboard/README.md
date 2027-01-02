@@ -19,14 +19,18 @@ Cada persona ve en Inicio las cifras de su rol. El administrador de plataforma e
   - **Suspendidos**: membresías suspendidas.
 - RF-DSH-05 — **Personas por curso**: residentes y tutores con membresía `active`, por **curso actual** (la misma función que la sesión). Los tutores son los de alcance efectivo ([courses](../courses/README.md) RF-CUR-04). Salen todos los cursos, también los vacíos, y cada curso sin tutor efectivo lleva el aviso «Curso sin tutor».
 - RF-DSH-06 — **Panel del tutor**: alumnos por curso, solo de sus cursos efectivos; un único total de alumnos de esos cursos que entraron en los últimos 7 días (sin desglose por curso ni por persona); y el número de invitaciones pendientes que creó.
-- RF-DSH-07 — **Panel del residente**: la bienvenida y su curso actual (ya los da `GET /api/me`). No tiene cifras.
+- RF-DSH-07 — **Panel del residente**: la bienvenida y su curso actual (ya los da `GET /api/me`) y los bloques «Continuar estudiando», «Mis módulos» y «Fecha límite», que salen de sus datos de Mi progreso ([tracking](../tracking/README.md) RF-SEG-11, #48).
 - RF-DSH-08 — Lo que depende de módulos sin construir sale como «Próximamente», sin cifras ni datos de ejemplo:
 
 | Panel | Bloques «Próximamente» |
 | --- | --- |
 | Administrador del hospital | Contenido · Preguntas confirmadas · Logros por validar |
-| Tutor | Preguntas confirmadas · Avance · Atención · Fechas límite · Logros por validar |
-| Residente | Continuar estudiando · Mis módulos · Mi actividad · Fecha límite · Puntos · Ranking · Logros |
+| Tutor | Preguntas confirmadas · Fechas límite · Logros por validar |
+| Residente | Mi actividad · Puntos · Ranking · Logros |
+
+  Cuando logros (#46) esté en `main`, sus bloques dejan de ser «Próximamente» en todos los paneles ([tracking/design](../tracking/design.md) §Convivencia con logros).
+
+- RF-DSH-14 — El panel del tutor muestra además «Avance» y «Atención» ([tracking](../tracking/README.md) RF-SEG-11), de las filas de sus cursos efectivos y sin nombres ni alias (#48).
 
 - RF-DSH-09 — **Último acceso**: se guarda solo la última fecha (día de Europe/Madrid) **en la membresía**. La actualiza el servidor en cualquier petición con sesión y membresía `active` en el hospital de la sesión, con una escritura al día como máximo. Una membresía suspendida y la consulta de plataforma sin membresía no escriben. La fecha no sale en ninguna respuesta, para ningún rol.
 - RF-DSH-10 — **Cifras de plataforma** (solo ese rol): una fila por hospital activo y los totales. Cada fila lleva las cifras de RF-DSH-03 y 04 y, de personas, residentes, tutores y cursos sin tutor. Los totales suman membresías: quien está en dos hospitales cuenta dos veces, y la pantalla lo dice. Debajo va el panel de administrador del hospital elegido; sin hospital elegido, se pide elegir uno.
@@ -49,7 +53,7 @@ Cada persona ve en Inicio las cifras de su rol. El administrador de plataforma e
 - CA-DSH-02 — Dados datos ficticios con fechas conocidas, cuando el administrador abre Inicio, entonces cada cifra coincide con su definición, incluidos los límites de 7 y 30 días en Europe/Madrid y una persona con dos roles.
 - CA-DSH-03 — Dado un curso sin tutor efectivo, entonces el administrador ve el aviso.
 - CA-DSH-04 — Dado un tutor, entonces ve solo sus cursos efectivos y sus invitaciones pendientes, y la respuesta no incluye nombres, correos ni alias de personas, ni fechas de acceso.
-- CA-DSH-05 — Dado un residente, entonces ve la bienvenida, su curso actual y los bloques «Próximamente», y las rutas de paneles de gestión le responden 403.
+- CA-DSH-05 — Dado un residente, entonces ve la bienvenida, su curso actual, sus bloques de progreso (CA-SEG-18) y los bloques «Próximamente», y las rutas de paneles de gestión le responden 403 (#48).
 - CA-DSH-06 — Dado un miembro activo que usa el campus, entonces su último acceso queda en el día de hoy, con una sola escritura aunque haga varias peticiones; un suspendido y una consulta de plataforma sin membresía no escriben nada.
 - CA-DSH-07 — Dado un administrador de plataforma, entonces ve una fila por hospital activo y los totales; cualquier otro rol recibe 403.
 - CA-DSH-08 — Dado un administrador de plataforma, cuando elige en el selector un hospital ajeno, entonces ve su panel, el menú de consulta, sus cursos y alumnos, y ninguna acción de escritura.
@@ -69,5 +73,6 @@ Indicadores de módulos sin construir; gráficas y comparación con periodos ant
 
 ## Historial de cambios
 
+- 2027-01-01 — «Avance» y «Atención» del tutor y bloques de progreso del residente: RF-DSH-07, 08 y CA-DSH-05 cambiados, RF-DSH-14 (#48)
 - 2026-12-31 — Riesgo de grupos pequeños ampliado al panel del administrador (#33)
 - 2026-12-31 — Creado: RF-DSH-01..13, CA-DSH-01..12 (#33)

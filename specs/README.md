@@ -22,7 +22,7 @@ Estados: `borrador` → `requisitos listos` → `diseñado` → `en desarrollo` 
 | [library](library/README.md) | BIB | M11 Biblioteca (solo enlaces) | 3 Contenido | en desarrollo |
 | [practice](practice/README.md) | PRA | M07 Estudio guiado + M08 Simulacros (motor común) | 4 Residente | diseñado (estudio) |
 | [clinical-cases](clinical-cases/README.md) | CAS | M09 Casos clínicos | 4 Residente | diseñado |
-| [tracking](tracking/README.md) | SEG | M12 Mi progreso + M13 Seguimiento docente | 5 Seguimiento | borrador |
+| [tracking](tracking/README.md) | SEG | M12 Mi progreso + M13 Seguimiento docente | 5 Seguimiento | en desarrollo |
 | [achievements](achievements/README.md) | LOG | M14 Logros + M15 Validación | 5 Seguimiento | borrador |
 | [ranking](ranking/README.md) | RNK | M16 Ranking anual y baremo | 5 Seguimiento | borrador |
 | [dashboard](dashboard/README.md) | DSH | Paneles de inicio por rol, último acceso y consulta de plataforma (nuevo, #25) | 5 Seguimiento | diseñado |
@@ -42,6 +42,7 @@ La carpeta de un módulo se resuelve por la etiqueta del issue: `module:platafor
 
 ## Historial de cambios
 
+- 2027-01-01 — `tracking` diseñado: Mi progreso, Seguimiento y cifras de Inicio; ajustes en `dashboard`, `layout` y `practice` (#48)
 - 2027-01-01 — `practice`: estudio guiado diseñado; ajustes en `question-bank` (imagen de la versión confirmada) y `modules` («Continuar con el estudio») (#42)
 - 2027-01-01 — `clinical-cases` diseñado: edición, publicación, vista previa y decisión; acción `case.read` en `rules-engine`; `published` pasa a `clinical_case` (#43)
 - 2027-01-01 — `library` diseñado: lecturas por módulo con la regla de acceso de `modules`; «Biblioteca» deja de estar en «Próximamente» en `layout` (#39)
