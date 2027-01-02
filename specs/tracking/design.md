@@ -24,7 +24,7 @@ Sin migraciones, sin cambios de esquema, sin dependencias npm nuevas y sin cambi
 | modificar | `apps/web/src/components/dashboard/{Stat,TutorPanel,ResidentPanel,Dashboard}.tsx` | cifras de Inicio |
 | modificar | `apps/web/src/main.tsx`, `components/layout/nav-items.ts` | rutas, menú y migas |
 | crear | `packages/shared/src/tracking.test.ts`, `apps/server/test/{tracking,tracking.scope}.int.test.ts`, `e2e/tracking.spec.ts` | pruebas |
-| modificar | `apps/server/test/support/privacy.ts`, `apps/server/test/dashboard.int.test.ts`, `packages/shared/src/dashboard.test.ts`, `apps/web/src/components/layout/nav-items.test.ts`, `e2e/{dashboard,layout}.spec.ts`, `e2e/support/db.ts` | sondas y pruebas existentes |
+| modificar | `apps/server/test/support/{privacy,fixtures}.ts`, `apps/server/test/dashboard.int.test.ts`, `packages/shared/src/dashboard.test.ts`, `apps/web/src/components/layout/nav-items.test.ts`, `e2e/{dashboard,layout}.spec.ts`, `e2e/support/db.ts` | sondas, fixture y pruebas existentes |
 
 ## Modelo de datos
 
@@ -156,7 +156,7 @@ Rutas con `defineRoute`. Quien no es residente recibe `{ rows: [] }` en `/api/pr
 
 ### Inicio del tutor
 
-`dashboard.schema.ts` añade a `tutorDashboardSchema`: `progress: z.strictObject({ done: count, total: count })` y `residentsAtRisk: count`. `export type TutorActivity = Omit<TutorDashboard, "progress" | "residentsAtRisk">`: es lo que devuelven `summarizeTutor` y el repositorio `tutorDashboard`.
+`dashboard.schema.ts` añade a `tutorDashboardSchema`: `progress: z.strictObject({ done: count, total: count })` y `residentsAtRisk: count`. `export type TutorActivity = Omit<TutorDashboard, "progress" | "residentsAtRisk">`: es lo que devuelven `summarizeTutor` y el repositorio `tutorDashboard`. Con logros (#46) en `main`, `TutorActivity` omite además `achievementsToReview`, que suma el servicio ([Convivencia con logros](#convivencia-con-logros-46)).
 
 `tutorDashboardFor` = `{ ...tutorDashboard(...), ...trackingSummary(await hospitalRows(deps, hospitalId, courseIds)) }`, con `courseIds = tutorScope(actor).courseIds` aunque también sea administrador.
 
@@ -168,7 +168,7 @@ Rutas con `defineRoute`. Quien no es residente recibe `{ rows: [] }` en `/api/pr
 
 ### `/mi-progreso` (`progressRoute`, hija de `campusRoute`)
 
-`<h1>Mi progreso</h1>`. Una `ProgressCard` por fila: `<h2>` nombre del módulo · «{itinerario} · {curso}» · «{percent} %» · «{done} hechas · {missingToComplete} pendientes» · `StateLabel` · si `state === "behind"`, «Faltan {missingForPace} para el ritmo» · «Inicio: {fecha}» · «Fecha límite: {fecha}» · si `total > 0`, enlace «Retomar» a `/modulos/$moduleId/estudio?desde=pendiente`. Sin filas: «No tienes módulos asignados». Cargando y error como `Pending`.
+`<h1>Mi progreso</h1>`. Una `ProgressCard` por fila: `<h2>` nombre del módulo · «{itinerario} · {curso}» (con `courseName === ""`, solo «{itinerario}», sin separador) · «{percent} %» · «{done} hechas · {missingToComplete} pendientes» · `StateLabel` · si `state === "behind"`, «Faltan {missingForPace} para el ritmo» · «Inicio: {fecha}» · «Fecha límite: {fecha}» · si `total > 0`, enlace «Retomar» a `/modulos/$moduleId/estudio?desde=pendiente`. Sin filas: «No tienes módulos asignados». Cargando y error como `Pending`.
 
 Si al incorporar `main` existe la ruta `/simulacros`, bajo el título va el enlace «Historial de simulacros»; si no existe, no se añade nada.
 
@@ -197,7 +197,22 @@ La posición inicial pasa a ser `desde === "pendiente" ? (firstPending(state.dat
   - `Block` «Continuar estudiando»: nombre de `nextToStudy` y enlace «Retomar»; si es `null`, «No tienes módulos pendientes».
   - `Block` «Mis módulos»: lista «{módulo}», «{percent} %», `StateLabel`, y enlace «Ver mi progreso»; sin filas, «No tienes módulos asignados».
   - `Block` «Fecha límite»: «{módulo} · {fecha}» de `nextDue`; si es `null`, «Sin fechas límite próximas».
+  - Mientras `useProgress` no tiene datos (cargando o error), cada uno de los tres bloques lleva su título y, dentro, `<Pending error={progress.error} />`. Los textos de vacío solo salen con respuesta.
   - `ComingSoon`: «Mi actividad», «Puntos», «Ranking», «Logros».
+
+### Convivencia con logros (#46)
+
+La PR #49 toca el mismo panel, esquema y specs de `dashboard`. Lo descrito arriba y en [dashboard](../dashboard/design.md) es sin logros; al incorporar `main` se mira si ya están:
+
+| | Sin logros en `main` | Con logros en `main` |
+| --- | --- | --- |
+| Claves del panel del tutor | `activeResidents7Days`, `courses`, `pendingInvitations`, `progress`, `residentsAtRisk` | las mismas y `achievementsToReview` |
+| `TutorActivity` | `Omit<TutorDashboard, "progress" \| "residentsAtRisk">` | omite además `achievementsToReview` |
+| `tutorDashboardFor` | actividad + `trackingSummary` | actividad + `trackingSummary` + `achievementsToReview` |
+| `TutorPanel` · «Próximamente» | «Preguntas confirmadas», «Fechas límite», «Logros por validar» | «Preguntas confirmadas», «Fechas límite» (se conserva `ReviewBlock`) |
+| `ResidentPanel` · «Próximamente» | «Mi actividad», «Puntos», «Ranking», «Logros» | «Mi actividad», «Puntos», «Ranking» (se conserva el bloque «Logros» con sus cifras) |
+
+Si logros llega primero, esta pieza conserva lo suyo (cifras, bloques y pruebas) y añade lo de progreso; las expectativas de `e2e/dashboard.spec.ts` y `dashboard.int.test.ts` son las de la segunda columna.
 
 ### Menú y migas
 
@@ -213,7 +228,8 @@ Sin errores de dominio propios.
 - `/api/progress` no admite parámetros: solo el propio.
 - Respuestas construidas campo a campo y `strictObject`; sin nombres, correos ni datos privados.
 - `apps/server/src/tracking/` no puede importar `@aeris/db/private` (ESLint y `architecture.test.ts` ya lo impiden).
-- `test/support/privacy.ts`: sondas `"GET /api/progress"` (vacía) y `"GET /api/tracking"` (con `prepare` que pone el módulo de la fixture `published` y `mandatory`, para que la respuesta tenga filas); `PLATFORM_READ_OPERATIONS` añade `"GET /api/tracking"`.
+- `test/support/privacy.ts`: sondas `"GET /api/progress"` y `"GET /api/tracking"`, ambas vacías (`() => ({})`, **sin `prepare`**); `PLATFORM_READ_OPERATIONS` añade `"GET /api/tracking"`.
+- `test/support/fixtures.ts`: el módulo de la fixture, que ya se publica, pasa a crearse además obligatorio (`.set({ published: true, mandatory: true })`), para que el seguimiento tenga filas. No puede hacerlo la sonda: la prueba diferencial compara dos barridos de lecturas y cambiar el módulo a mitad del primero daría fallos `differential` en `GET /api/modules/{id}` y `GET /api/dashboard/tutor`.
 
 ## Tests por criterio de aceptación
 
@@ -232,7 +248,7 @@ Entre comillas, el texto que debe contener el nombre. Datos ficticios sembrados 
 | 12 | `tracking.scope.int.test.ts` («alcance del tutor») | BD |
 | 13 | `e2e/tracking.spec.ts` («retomar:») | Playwright |
 | 14 | `tracking.test.ts` («avance y atención»); `dashboard.int.test.ts` («avance y atención»: coinciden con `/api/tracking`) ; `e2e` («tutor:») | unit + BD + Playwright |
-| 15 | `tracking.scope.int.test.ts` («consulta de plataforma»: misma respuesta que el administrador); `e2e` («plataforma:») | BD + Playwright |
+| 15 | `tracking.scope.int.test.ts` («consulta de plataforma»: misma respuesta que el administrador; y, con `listOperations(app)` de `support/inventory.ts`, las operaciones cuya ruta es `/api/tracking` o `/api/progress` son exactamente `GET /api/progress` y `GET /api/tracking`); `e2e` («plataforma:») | BD + Playwright |
 | 16 | `tracking.scope.int.test.ts` («no obligatorio»); `e2e` («no obligatorio:») | BD + Playwright |
 | 17 | `e2e/tracking.spec.ts` («390:»: Mi progreso, Seguimiento, Inicio de residente y de tutor) | Playwright |
 | 18 | `tracking.test.ts` («continuar y fecha límite»); `e2e` («residente:») | unit + Playwright |
@@ -243,6 +259,7 @@ Cuentas `uniqueEmail` con `addValmeMember`/`addMember`, `ownIp()`, módulos prop
 
 ## Historial de cambios
 
+- 2027-01-02 — Revisión del arquitecto: módulo obligatorio en la fixture y sondas sin `prepare`, convivencia con logros, «Mi progreso» sin curso, Inicio del residente mientras carga y comprobación de rutas solo `GET` (#48)
 - 2027-01-01 — Diseño completo: contratos, cálculo compartido, «Retomar» y cifras de Inicio; se retira `resumeQuestionId` de la fila y el filtro `profileId` pasa a `membershipId` (#48)
 - 2026-12-29 — Inscripciones y alcance del tutor (#13)
 - 2026-12-26 — `membership_id` (Q9), retiradas fuera de numerador y total (Q14) (#2)

@@ -74,7 +74,7 @@ export const tutorDashboardSchema = z.strictObject({
   pendingInvitations: count,
   progress: z.strictObject({ done: count, total: count }),   // #48, tracking
   residentsAtRisk: count,                                    // #48, tracking
-});
+});   // con logros (#46) en `main`, además `achievementsToReview`: tracking/design §Convivencia con logros
 export const platformDashboardSchema = z.strictObject({
   hospitals: z.array(z.strictObject({ hospitalId: z.uuid(), hospitalName: z.string(),
     figures: hospitalFiguresSchema })),

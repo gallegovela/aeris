@@ -28,6 +28,8 @@ Cada persona ve en Inicio las cifras de su rol. El administrador de plataforma e
 | Tutor | Preguntas confirmadas · Fechas límite · Logros por validar |
 | Residente | Mi actividad · Puntos · Ranking · Logros |
 
+  Cuando logros (#46) esté en `main`, sus bloques dejan de ser «Próximamente» en todos los paneles ([tracking/design](../tracking/design.md) §Convivencia con logros).
+
 - RF-DSH-14 — El panel del tutor muestra además «Avance» y «Atención» ([tracking](../tracking/README.md) RF-SEG-11), de las filas de sus cursos efectivos y sin nombres ni alias (#48).
 
 - RF-DSH-09 — **Último acceso**: se guarda solo la última fecha (día de Europe/Madrid) **en la membresía**. La actualiza el servidor en cualquier petición con sesión y membresía `active` en el hospital de la sesión, con una escritura al día como máximo. Una membresía suspendida y la consulta de plataforma sin membresía no escriben. La fecha no sale en ninguna respuesta, para ningún rol.

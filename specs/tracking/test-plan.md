@@ -71,14 +71,14 @@ Solo datos ficticios; no se da por hecho que la base esté vacía. Los ficheros 
 - **Pasos**:
   1. `npm run test:stack:run -- npx vitest run apps/server/test/dashboard.int.test.ts`
   2. `npm run test:stack:run -- npx playwright test e2e/tracking.spec.ts -g "tutor:"`
-- **Resultado esperado**: salida 0. «avance y atención»: `progress` y `residentsAtRisk` coinciden con las filas de `/api/tracking` del mismo tutor; las claves de la respuesta son exactamente `activeResidents7Days`, `courses`, `pendingInvitations`, `progress`, `residentsAtRisk`.
+- **Resultado esperado**: salida 0. «avance y atención»: `progress` y `residentsAtRisk` coinciden con las filas de `/api/tracking` del mismo tutor; las claves de la respuesta son exactamente `activeResidents7Days`, `courses`, `pendingInvitations`, `progress`, `residentsAtRisk`; si logros (#46) ya está en `main`, además `achievementsToReview`.
 
 ### PP-SEG-09 — Consulta de plataforma
 - **Cubre**: CA-SEG-15 · **Tipo**: Vitest + BD + Playwright
 - **Pasos**:
   1. `npm run test:stack:run -- npx vitest run apps/server/test/tracking.scope.int.test.ts apps/server/test/routes.test.ts`
   2. `npm run test:stack:run -- npx playwright test e2e/tracking.spec.ts -g "plataforma:"`
-- **Resultado esperado**: salida 0; «consulta de plataforma»: la misma respuesta que el administrador; las rutas de seguimiento son solo `GET`.
+- **Resultado esperado**: salida 0; «consulta de plataforma»: la misma respuesta que el administrador, y las únicas operaciones de `/api/tracking` y `/api/progress` son sus dos `GET`.
 
 ### PP-SEG-10 — Módulo no obligatorio
 - **Cubre**: CA-SEG-16 · **Tipo**: Playwright
@@ -125,14 +125,15 @@ console.log("B",p.status,!!m,m.total>=1,(await api("/api/tracking",{c:r})).statu
 const t=await login("tutor@valme.example");
 const s=await api("/api/tracking",{c:t});const text=await s.text(),d=JSON.parse(text);
 const names=d.residents.map((x)=>x.alias);
-console.log("C",s.status,names.includes("Residente 1"),names.includes("Residente 3"),/@|firstName|lastName|email|selected|isCorrect|favorite|doubtful|score/.test(text));
+const K="alias,courseName,done,dueDate,membershipId,missingForPace,missingToComplete,moduleId,moduleName,percent,startDate,state,total";
+console.log("C",s.status,names.includes("Residente 1"),names.includes("Residente 3"),d.rows.length>0&&d.rows.every((x)=>Object.keys(x).sort().join()===K),/(tutor|residente\d)@valme\.example|Apellidos ficticios/.test(text));
 const late=await (await api("/api/tracking?onlyBehind=true",{c:t})).json();
 console.log("D",late.rows.every((x)=>x.state==="behind"||x.state==="overdue"),(await api("/api/tracking?moduleId=x",{c:t})).status);
 })();
 '
 ```
 
-- **Resultado esperado**, línea a línea: `A 401 401`; `B 200 true true 403`; `C 200 true false false`; `D true 422`.
+- **Resultado esperado**, línea a línea: `A 401 401`; `B 200 true true 403`; `C 200 true false true false`; `D true 422`. En la línea C: claves de cada fila exactamente las de `trackingRowSchema`, y ningún correo sembrado ni apellidos. No se busca cualquier `@`, porque los e2e crean alias que lo contienen.
 
 ### PP-SEG-15 — Sin dependencias nuevas ni migraciones
 - **Cubre**: RNF-SEG-01 · **Tipo**: automático
@@ -154,6 +155,7 @@ La hace el workflow.
 
 ## Historial de cambios
 
+- 2027-01-02 — Revisión del arquitecto: PP-SEG-08 con logros, PP-SEG-09 y línea C de PP-SEG-14 (#48)
 - 2027-01-01 — Plan rehecho sobre el diseño: PP-SEG-G1..G4, PP-SEG-01..06 actualizados (nombres de las pruebas) y PP-SEG-07..15 (#48)
 - 2026-12-29 — PP-SEG-06 (#13)
 - 2026-12-29 — La preparación usa el seed de pruebas `db:seed:test` (#6)

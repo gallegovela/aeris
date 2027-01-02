@@ -55,14 +55,14 @@ En los casos con `vitest -t` o `playwright -g`, «salida 0» exige además que *
 - **Pasos**:
   1. `npm run test:stack:run -- npx vitest run apps/server/test/dashboard.int.test.ts -t "panel del tutor"`
   2. `npm run test:stack:run -- npx playwright test e2e/dashboard.spec.ts -g "tutor:"`
-- **Resultado esperado**: salida 0; solo sus cursos efectivos; las claves de la respuesta son exactamente `courses`, `activeResidents7Days`, `pendingInvitations`, `progress`, `residentsAtRisk` (las dos últimas desde #48).
+- **Resultado esperado**: salida 0; solo sus cursos efectivos; las claves de la respuesta son exactamente `courses`, `activeResidents7Days`, `pendingInvitations`, `progress`, `residentsAtRisk` (las dos últimas desde #48); si logros (#46) ya está en `main`, además `achievementsToReview`.
 
 ### PP-DSH-05 — Residente sin paneles de gestión
 - **Cubre**: CA-DSH-05 · **Tipo**: Vitest + BD + Playwright
 - **Pasos**:
   1. `npm run test:stack:run -- npx vitest run apps/server/test/dashboard.int.test.ts -t "residente sin paneles"`
   2. `npm run test:stack:run -- npx playwright test e2e/dashboard.spec.ts -g "residente:"`
-- **Resultado esperado**: salida 0; 403 en las tres rutas; bienvenida, curso actual y los cuatro bloques «Próximamente» (desde #48; los de progreso se prueban en PP-SEG-12).
+- **Resultado esperado**: salida 0; 403 en las tres rutas; bienvenida, curso actual y los bloques «Próximamente» (desde #48; los de progreso se prueban en PP-SEG-12): sin logros (#46) en `main`, cuatro («Mi actividad», «Puntos», «Ranking», «Logros»); con logros, tres («Mi actividad», «Puntos», «Ranking») y además el bloque «Logros» con sus cifras.
 
 ### PP-DSH-06 — Último acceso
 - **Cubre**: CA-DSH-06 · **Tipo**: Vitest + BD
