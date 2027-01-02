@@ -112,6 +112,8 @@ export const PROBES: Record<string, (f: Fixture) => Probe> = {
   "GET /api/dashboard/admin": () => ({}),
   "GET /api/dashboard/tutor": () => ({}),
   "GET /api/dashboard/platform": () => ({}),
+  "GET /api/progress": () => ({}),
+  "GET /api/tracking": () => ({}),
   "PATCH /api/me/profile": () => ({ body: NAMES }),
   "GET /api/courses": () => ({}),
   "GET /api/courses/{courseId}/students": (f) => ({ params: { courseId: f.courseId } }),
@@ -222,6 +224,7 @@ export const PLATFORM_READ_OPERATIONS: readonly string[] = [
   "GET /api/modules/{id}/questions/export",
   "GET /api/modules/{id}/cases/manage",
   "GET /api/cases/{id}/manage",
+  "GET /api/tracking",
 ];
 
 /** La fecha de último acceso no sale para nadie (RF-DSH-09). */

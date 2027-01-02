@@ -50,7 +50,7 @@ type Recipients = { courseIds: string[]; residentIds: string[] };
 
 const NO_RECIPIENTS: Recipients = { courseIds: [], residentIds: [] };
 
-function byModule(rows: Awaited<ReturnType<typeof listModuleRecipients>>) {
+export function byModule(rows: Awaited<ReturnType<typeof listModuleRecipients>>) {
   const map = new Map<string, Recipients>();
   const of = (moduleId: string) => {
     let found = map.get(moduleId);

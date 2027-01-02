@@ -303,7 +303,11 @@ async function seed(db: Database, size: number): Promise<Fixture> {
 
   const [r1, r2] = await findCourses(db, hospitalId);
   if (!r1 || !r2) throw new Error("El hospital no tiene cursos");
-  await db.update(studyModule).set({ published: true }).where(eq(studyModule.id, moduleId));
+  // Obligatorio: así el seguimiento tiene filas.
+  await db
+    .update(studyModule)
+    .set({ published: true, mandatory: true })
+    .where(eq(studyModule.id, moduleId));
   await db
     .insert(moduleCourse)
     .values({ hospitalId, moduleId, itineraryId: r1.itineraryId, courseId: r1.id });
