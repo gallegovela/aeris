@@ -31,7 +31,7 @@ export function Dashboard({ me }: { me: MeResponse }) {
     <div className={stack}>
       {panel === "admin" && <AdminPanel scope={scope} />}
       {panel === "tutor" && <TutorPanel scope={scope} />}
-      {panel === "resident" && <ResidentPanel />}
+      {panel === "resident" && <ResidentPanel scope={scope} />}
     </div>
   );
 }

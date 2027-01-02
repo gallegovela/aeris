@@ -3,13 +3,7 @@ import { useTutorDashboard } from "../../hooks/use-dashboard";
 import { ComingSoon } from "./ComingSoon";
 import { Block, card, Pending, Stat, Stats } from "./Stat";
 
-const BLOCKS = [
-  "Preguntas confirmadas",
-  "Avance",
-  "Atención",
-  "Fechas límite",
-  "Logros por validar",
-];
+const BLOCKS = ["Preguntas confirmadas", "Fechas límite", "Logros por validar"];
 
 function Figures({ data }: { data: TutorDashboard }) {
   return (
@@ -41,6 +35,16 @@ function Figures({ data }: { data: TutorDashboard }) {
         <Stats>
           <Stat label="Mis invitaciones pendientes" value={data.pendingInvitations} />
         </Stats>
+      </Block>
+      <Block title="Avance">
+        <dl>
+          <Stat label="Preguntas hechas" value={`${data.progress.done} / ${data.progress.total}`} />
+        </dl>
+      </Block>
+      <Block title="Atención">
+        <dl>
+          <Stat label="Residentes con retraso o fuera de plazo" value={data.residentsAtRisk} />
+        </dl>
       </Block>
     </>
   );

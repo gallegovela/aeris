@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 export const card = "min-w-0 rounded-md border border-line bg-white p-4 break-words";
 
 /** Va dentro de un `<dl>`. */
-export function Stat({ label, value }: { label: string; value: number }) {
+export function Stat({ label, value }: { label: string; value: number | string }) {
   return (
     <div className="min-w-0">
       <dt className="text-sm text-muted">{label}</dt>
